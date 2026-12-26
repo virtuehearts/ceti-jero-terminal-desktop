@@ -1,0 +1,1 @@
+{"dependencies":{"@whiskeysockets/baileys":"6.7.18"},"description":"WhatsApp linked-device bridge for Mya (CETI Jero Terminal desktop). Baileys: pure WebSocket protocol, no headless Chrome.","engines":{"node":">=18"},"name":"ceti-whatsapp-bridge","private":true,"type":"module","version":"0.5.1"}

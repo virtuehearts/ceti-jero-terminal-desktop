@@ -138,5 +138,10 @@
     "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/d0976223747697cb51e056d85c532013931fe52e/mmproj-model-f16.gguf",
     "8c0fb064b019a6972856aaae2c7e4792858af3ca4561be2dbf649123ba6c40cb",
     851251104
+  ],
+  "node": [
+    "https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip",
+    "55b639295920b219bb2acbcfa00f90393a2789095b7323f79475c9f34795f217",
+    34906389
   ]
 }

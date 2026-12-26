@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.5.1 preview (2026-12-26) — WhatsApp linked-device bridge
+
+Jero picked the bridge route: "Linked-device bridge — QR scan, my
+number", then "Yes — go ahead with 0.5.1 WhatsApp bridge".
+
+- Bridge process `bridge/whatsapp/bridge.mjs`: Baileys 6.7.18 pinned
+  (package-lock committed), chosen over whatsapp-web.js — pure
+  WebSocket multi-device protocol, no headless Chrome download/RAM.
+  Private Node 22.14.0 pin in `assets.json` (sha256-verified);
+  setup installs Node into `runtime/node` and bridge deps via
+  `npm ci` locally — no global installs. segno pinned for QR render.
+- Supervisor `node/wa_bridge.py`: real pairing states (not paired /
+  awaiting scan with live QR / paired masked / reconnecting),
+  reconnect with backoff in the bridge, logout/unpair wipes the
+  local session, auto-reconnect on app launch when paired. Session
+  auth only in `runtime/whatsapp-session/` (gitignored); state file
+  carries masked number + last message time, never QR/session keys.
+- Control `node/wa_control.py`: self-chat/allowlist only, strangers
+  silent by default, reply marker + sent-id loop guard, rate-limited
+  human-pace replies. Commands round-trip into signed proposals and
+  signed decisions through policy tiers — fail closed when the laptop
+  identity is not in trusted_approvers; publish/spend/destructive
+  need approve -> confirm from the same sender within 10 minutes.
+  Gallery replies carry the latest image + sidecar summary.
+- App: Connections gets a WhatsApp block (state, QR, start/stop/
+  unpair, pairing steps, ban-risk note); command-center Links panel
+  shows the real state.
+- Ban risk documented plainly in README: unofficial route, Jero's
+  number, mitigations listed, Business API as fallback.
+- Tests: 121 node/harness + 17 app = 138, incl. 27 new fixture-event
+  bridge tests. Live scan is Jero's laptop step — not claimed here.
+
 ## 0.5 preview (2026-12-26) — Mya command center for CETI
 
 Jero: "Make it feel more like Mya inside of an app .. like a command

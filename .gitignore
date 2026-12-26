@@ -13,6 +13,11 @@ hub*.sqlite-*
 __pycache__/
 *.pyc
 node-state/
+# WhatsApp bridge: deps + session auth state never commit
+node_modules/
+bridge/whatsapp/node_modules/
+runtime/whatsapp-session/
+whatsapp-session/
 seen-nonces.json
 ledger.jsonl
 # Local model / render caches

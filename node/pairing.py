@@ -98,12 +98,20 @@ def qr_data_uri(payload):
         return None
 
 
-def render_pairing_page(pairing, qr_uri=None, fixture=False):
+def render_pairing_page(pairing, qr_uri=None, fixture=False,
+                        masked="", last_message_label=""):
     esc = lambda v: html.escape(str(v), quote=True)
     if pairing.state == "linked":
-        inner = ("<p>WhatsApp linked. Session persists locally on the "
+        inner = ("<p>WhatsApp linked"
+                 + (f" as {esc(masked)}" if masked else "")
+                 + ". Session persists locally on the "
                  "laptop, untracked, never in the repo.</p>"
-                 "<p>Revoke from the laptop console to unlink.</p>")
+                 + (f"<p>Last message: {esc(last_message_label)}</p>"
+                    if last_message_label else "")
+                 + "<p>Message yourself on WhatsApp to command Mya: "
+                 "status · pending · queue render &lt;prompt&gt; · "
+                 "help.</p>"
+                 "<p>Unpair from the app Links panel to unlink.</p>")
     elif pairing.state in ("qr_shown", "scanned"):
         uri = qr_uri if qr_uri is not None else qr_data_uri(pairing.payload)
         label = "FIXTURE payload — demo only, not a live session" \

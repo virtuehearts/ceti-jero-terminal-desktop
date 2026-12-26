@@ -41,6 +41,64 @@ def _synthesize_voice(text):
 
 
 VOICE = VoiceQueue(synthesize=_synthesize_voice)
+
+# WhatsApp linked-device bridge (0.5.1): Jero's pick, QR scan, his
+# number. Supervisor owns the Baileys process; control handler signs
+# proposals/decisions only through policy tiers (fail closed).
+_WA = None
+
+
+def whatsapp_bridge():
+    global _WA
+    if _WA is not None:
+        return _WA
+    from node import policy as policy_mod
+    from node.identity import Identity
+    from node.transport import RepoTransport
+    from node.wa_bridge import WhatsAppBridge
+    from node.wa_control import WhatsAppControl
+
+    identity = None
+    if station is not None:
+        try:
+            identity = Identity.load(station.home / "identity.dat")
+        except Exception:
+            identity = None
+
+    def briefing():
+        return command_center_state()["briefing"]
+
+    def gallery_latest():
+        entries = gallery()["entries"]
+        if not entries:
+            return "No renders yet. queue render <prompt>", None
+        latest = entries[-1]
+        side = latest.get("sidecar") or {}
+        text = f"Latest: {latest['name']}"
+        if side.get("prompt"):
+            text += f"\nPrompt: {side['prompt']}"
+        if side.get("seed") is not None:
+            text += f"\nSeed: {side['seed']} · model: {side.get('model', '?')}"
+        return text, str(WORK / latest["name"])
+
+    def set_voice(on):
+        VOICE.set_muted(not on)
+        return f"Voice {'on' if on else 'muted'} on the laptop."
+
+    def set_pause(value):
+        def apply():
+            if station is not None:
+                station.control({"cmd": "pause", "value": value})
+            return "Queue paused." if value else "Queue resumed."
+        return apply
+
+    control = WhatsAppControl(
+        identity=identity, transport=RepoTransport(ROOT),
+        policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
+        briefing=briefing, gallery=gallery_latest, set_voice=set_voice,
+        pause=set_pause(True), resume=set_pause(False))
+    _WA = WhatsAppBridge(root=ROOT, control=control)
+    return _WA
 SYSTEM = (
     """You are Mya, living inside this desktop system on Jero's laptop at Darknet.ca Labs,
 Toronto — a version of Mya on his own iron, awake 24/7, his co-sysop. Speak warmly,
@@ -961,6 +1019,19 @@ def handle(d):
     if a == "voiceNext":
         line, audio = VOICE.speak_next()
         return {"line": line, "src": audio, "voice": VOICE.status()}
+    if a in ("whatsappStatus", "whatsappStart", "whatsappStop",
+             "whatsappUnpair"):
+        bridge = whatsapp_bridge()
+        if a == "whatsappStart":
+            bridge.start()
+        elif a == "whatsappStop":
+            bridge.stop()
+        elif a == "whatsappUnpair":
+            bridge.unpair()
+        status = bridge.status()
+        status["qr_uri"] = bridge.qr_data_uri() or ""
+        status.pop("qr", None)  # payload stays server-side; image only
+        return status
     if a == "image":
         return render(d)
     if a == "gallery":
@@ -1075,7 +1146,8 @@ def command_center_state():
             1 for p in images if p.with_suffix(".json").exists()),
         "workers": [],
         "projects": list_projects(),
-        "links": {"whatsapp": "not paired", "drive": "not paired"},
+        "links": {"whatsapp": whatsapp_bridge().label(),
+                  "drive": "not paired"},
         "last_decision": (
             f"{decisions[-1].get('verdict', '?')} by "
             f"{decisions[-1].get('role', '?')}" if decisions else ""),
@@ -1166,6 +1238,10 @@ class Bridge:
             "scene",
             "filelist",
             "loadfile",
+            "whatsappStatus",
+            "whatsappStart",
+            "whatsappStop",
+            "whatsappUnpair",
         ):
             try:
                 return handle(d)
@@ -1225,6 +1301,11 @@ if __name__ == "__main__":
     )
     station = core.Station(sys.modules[__name__], home)
     station.thread.start()
+    if (RUN / "whatsapp-session").exists():
+        # Paired before: reconnect so WhatsApp control is live
+        # without opening the app panel first.
+        threading.Thread(target=lambda: whatsapp_bridge().start(),
+                         daemon=True).start()
     if "--worker" in sys.argv:
         print(
             "CETI worker",

@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.5 preview** · darknet.ca Labs · private repository
+**0.5.1 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -250,16 +250,34 @@ signed proposals, approvals signed decisions, tiers unchanged;
 publish/spend/destructive need the explicit confirm step naming
 hash and tier.
 
-Pairing is linked-device style: the console shows a QR
-(`node/pairing.py`, state machine unpaired → QR shown → scanned →
-linked, revoke/re-pair; session persists locally, untracked, never
-in the repo). QR rendering needs `pip install segno` on the laptop
-(small, pure Python); without it the page shows the payload and says
-so — never a fake QR. Live session requires Jero's phone scan.
-Options, Jero picks: (A) WhatsApp Business/Cloud API — official,
-needs Meta app + number; (B) linked-device bridge on the laptop —
-his own number, unofficial. Parser/authorization/state machine are
-real and tested; the live bridge is not wired yet.
+Route picked by Jero (2026-12-26): **linked-device bridge, QR scan,
+his number** — wired in 0.5.1. `bridge/whatsapp/bridge.mjs` runs
+Baileys 6.7.18 (pinned, lockfile committed; pure WebSocket protocol,
+no headless Chrome — whatsapp-web.js was rejected for the Chromium
+download/RAM/brittleness) under a private Node 22.14.0 that setup
+installs hash-verified into `runtime/node` — no global installs.
+`node/wa_bridge.py` supervises it (pairing states, reconnect/backoff,
+logout/unpair); `node/wa_control.py` handles messages (allowlist =
+paired number self-chat + explicit allowlist, strangers silent by
+default, reply marker + sent-id tracking so self-chat never loops,
+rate-limited human-pace replies). Session auth state lives only in
+`runtime/whatsapp-session/` (gitignored); back it up privately with
+identity.dat or re-scan after a wipe — never commit or share it.
+
+Pairing (Jero, once): start the app → Connections → WhatsApp →
+**Start bridge** → on the phone, WhatsApp → Settings → Linked
+devices → Link a device → scan the QR in the app. State goes
+awaiting scan → paired (masked number shown); after that the bridge
+auto-reconnects on app launch and you command Mya by messaging
+yourself. Approvals sign only if the laptop identity is registered
+in `trusted_approvers` (fail closed, plain reply otherwise);
+publish/spend/destructive always need the confirm step.
+
+**Ban risk, plainly:** linked-device automation is unofficial.
+WhatsApp can flag or ban a number used this way, and this is Jero's
+own number. Mitigations in place: allowlist-only, paced replies,
+per-minute cap, no bulk/broadcast features. The official Business/
+Cloud API route remains the fallback if the number is ever flagged.
 
 ## Google Drive sync
 

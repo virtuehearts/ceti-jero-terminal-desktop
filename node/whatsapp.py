@@ -11,10 +11,10 @@ Unknown senders are refused outright. Publish/spend/destructive need an
 explicit confirmation step naming hash and tier; a single message
 never signs them.
 
-Pairing options (Jero picks, none chosen silently — see README):
-  A. WhatsApp Business / Cloud API: official, needs Meta app + number.
-  B. Linked-device bridge on the laptop: uses his own number, unofficial.
-This module is the parser + authorization gate both options share.
+Route picked by Jero 2026-12-26: linked-device bridge on the laptop
+(QR scan, his number) — bridge/whatsapp/bridge.mjs (Baileys) +
+node/wa_bridge.py supervisor + node/wa_control.py handler. This
+module stays the shared parser + authorization gate.
 """
 
 import re

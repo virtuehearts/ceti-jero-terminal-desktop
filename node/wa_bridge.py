@@ -1,0 +1,244 @@
+"""WhatsApp linked-device bridge supervisor (0.5.1).
+
+Owns the Node/Baileys bridge process (bridge/whatsapp/bridge.mjs),
+its pairing state, and the reply path. Session auth state lives only
+in runtime/whatsapp-session (gitignored, laptop-local); the state
+file node-state/whatsapp.json carries display state only — masked
+number, last message time, never QR payloads or session keys.
+
+States: not_paired -> awaiting_scan (QR live) -> paired; close with
+a session on disk is "disconnected" (reconnecting), logged_out
+returns to not_paired and needs a fresh scan.
+"""
+
+import json
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from . import pairing as pairing_mod
+from .wa_control import RateLimiter, WhatsAppControl, mask_number, \
+    normalize_number
+
+ROOT = Path(__file__).resolve().parent.parent
+BRIDGE_DIR = ROOT / "bridge" / "whatsapp"
+
+
+def find_node(root=ROOT):
+    """Bundled Node first (runtime/node), then PATH. No globals."""
+    import shutil
+    for cand in (root / "runtime" / "node" / "node.exe",
+                 root / "runtime" / "node" / "bin" / "node"):
+        if cand.exists():
+            return str(cand)
+    return shutil.which("node")
+
+
+class WhatsAppBridge:
+    def __init__(self, root=ROOT, control=None, node=None,
+                 clock=time.time, popen=subprocess.Popen):
+        self.root = Path(root)
+        self.session_dir = self.root / "runtime" / "whatsapp-session"
+        self.state_path = self.root / "node-state" / "whatsapp.json"
+        self.control = control or WhatsAppControl()
+        self.node = node
+        self.clock = clock
+        self.popen = popen
+        self.proc = None
+        self.state = "not_paired"
+        self.qr_payload = ""
+        self.paired_number = ""
+        self.last_message_at = None
+        self.last_error = ""
+        self.limiter = RateLimiter(clock=clock)
+        self._lock = threading.Lock()
+        self._load_state()
+
+    # -- persisted display state ---------------------------------------
+    def _load_state(self):
+        try:
+            data = json.loads(self.state_path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return
+        self.paired_number = data.get("paired_number", "")
+        self.last_message_at = data.get("last_message_at")
+        if self.paired_number and self.session_dir.exists():
+            self.state = "disconnected"
+            self.control.paired_number = normalize_number(
+                self.paired_number)
+
+    def _save_state(self):
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        self.state_path.write_text(json.dumps({
+            "state": self.state,
+            "paired_number": self.paired_number,
+            "last_message_at": self.last_message_at,
+        }, indent=2) + "\n", "utf-8")
+
+    def status(self):
+        return {
+            "state": self.state,
+            "label": self.label(),
+            "paired_masked": mask_number(self.paired_number)
+            if self.paired_number else "",
+            "last_message_at": self.last_message_at,
+            "running": bool(self.proc and self.proc.poll() is None),
+            "qr": self.qr_payload if self.state == "awaiting_scan" else "",
+            "error": self.last_error,
+        }
+
+    def label(self):
+        return {
+            "not_paired": "not paired",
+            "awaiting_scan": "awaiting scan",
+            "paired": f"paired {mask_number(self.paired_number)}"
+            if self.paired_number else "paired",
+            "disconnected": "paired, reconnecting",
+        }.get(self.state, self.state)
+
+    # -- lifecycle -------------------------------------------------------
+    def start(self):
+        with self._lock:
+            if self.proc and self.proc.poll() is None:
+                return self.status()
+            node = self.node or find_node(self.root)
+            if not node:
+                self.last_error = ("Node runtime not found. Run setup "
+                                   "(Start .cmd) — it installs a "
+                                   "private Node under runtime/.")
+                return self.status()
+            if not (BRIDGE_DIR / "node_modules").exists():
+                self.last_error = ("Bridge dependencies not installed. "
+                                   "Run setup — it installs them "
+                                   "locally under bridge/whatsapp/.")
+                return self.status()
+            self.session_dir.mkdir(parents=True, exist_ok=True)
+            self.proc = self.popen(
+                [node, str(BRIDGE_DIR / "bridge.mjs"),
+                 str(self.session_dir)],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True,
+                cwd=str(BRIDGE_DIR))
+            self.last_error = ""
+            if self.state == "not_paired":
+                self.state = "awaiting_scan"
+            threading.Thread(target=self._reader, daemon=True).start()
+            self._save_state()
+            return self.status()
+
+    def stop(self):
+        with self._lock:
+            if self.proc and self.proc.poll() is None:
+                self._send({"cmd": "shutdown"})
+                try:
+                    self.proc.wait(timeout=5)
+                except Exception:
+                    self.proc.kill()
+            self.proc = None
+            if self.state == "awaiting_scan" and not self.paired_number:
+                self.state = "not_paired"
+                self.qr_payload = ""
+            elif self.state == "paired":
+                self.state = "disconnected"
+            self._save_state()
+            return self.status()
+
+    def unpair(self):
+        """Logout + wipe the local session. Re-pair needs a fresh scan."""
+        with self._lock:
+            if self.proc and self.proc.poll() is None:
+                self._send({"cmd": "logout"})
+                time.sleep(0.5)
+                self._send({"cmd": "shutdown"})
+                try:
+                    self.proc.wait(timeout=5)
+                except Exception:
+                    self.proc.kill()
+            self.proc = None
+            import shutil
+            shutil.rmtree(self.session_dir, ignore_errors=True)
+            self.state = "not_paired"
+            self.qr_payload = ""
+            self.paired_number = ""
+            self.control.paired_number = ""
+            self._save_state()
+            return self.status()
+
+    # -- bridge protocol -------------------------------------------------
+    def _send(self, obj):
+        if self.proc and self.proc.stdin:
+            try:
+                self.proc.stdin.write(json.dumps(obj) + "\n")
+                self.proc.stdin.flush()
+            except (OSError, ValueError):
+                pass
+
+    def _reader(self):
+        proc = self.proc
+        if not proc or not proc.stdout:
+            return
+        for line in proc.stdout:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            self.handle_event(event)
+
+    def handle_event(self, event):
+        """One bridge event. Public for fixture tests."""
+        kind = event.get("type")
+        if kind == "qr":
+            self.qr_payload = event.get("data", "")
+            if self.state != "paired":
+                self.state = "awaiting_scan"
+        elif kind == "connection":
+            if event.get("state") == "open":
+                self.state = "paired"
+                self.qr_payload = ""
+                me = normalize_number(event.get("me", ""))
+                if me:
+                    self.paired_number = me
+                    self.control.paired_number = me
+                self._save_state()
+            elif event.get("state") == "close" and self.state == "paired":
+                self.state = "disconnected"
+                self._save_state()
+        elif kind == "logged_out":
+            self.state = "not_paired"
+            self.qr_payload = ""
+            self.paired_number = ""
+            self.control.paired_number = ""
+            self._save_state()
+        elif kind == "sent":
+            self.control.note_sent(event.get("id", ""))
+        elif kind == "error":
+            self.last_error = event.get("message", "")
+        elif kind == "message":
+            self.last_message_at = int(self.clock())
+            self._save_state()
+            reply = self.control.handle(event)
+            if reply:
+                self._deliver(reply)
+
+    def _deliver(self, reply):
+        delay = self.limiter.delay_before_next()
+        if not self.limiter.allow():
+            return  # dropped, counted — never burst
+        if delay > 0:
+            time.sleep(delay)
+        if reply.get("image"):
+            self._send({"cmd": "sendImage", "to": reply["to"],
+                        "path": str(reply["image"]),
+                        "caption": reply.get("text", "")})
+        else:
+            self._send({"cmd": "send", "to": reply["to"],
+                        "text": reply.get("text", "")})
+
+    def qr_data_uri(self):
+        if not self.qr_payload:
+            return None
+        return pairing_mod.qr_data_uri(self.qr_payload)
