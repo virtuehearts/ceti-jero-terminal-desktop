@@ -45,6 +45,10 @@ PANEL_TARGETS = {
     "ledger": "tasks",
     "links": "settings",
     "hardware": "settings",
+    "dev": "tasks",
+    "skills": "reference",
+    "edit": "canvas",
+    "github": "settings",
 }
 
 
@@ -227,6 +231,23 @@ def panels(state):
          "target": PANEL_TARGETS["hardware"],
          "lines": hardware.utilisation_lines(
              state, preset=state.get("hardware_preset", "balanced"))},
+        {"id": "dev", "title": "DEV // GAME TAKEOVER",
+         "target": PANEL_TARGETS["dev"],
+         "lines": [state.get("dev_label") or "Jero Terminal repo: not pointed yet",
+                   "read/plan/edit/test/screenshot/commit mya/* branch",
+                   "merge + push: Jero tap"]},
+        {"id": "skills", "title": "SKILLS // MY PLAYBOOKS",
+         "target": PANEL_TARGETS["skills"],
+         "lines": [f"{state.get('skills_count', 0)} skill(s) loaded",
+                   "new skill: Jero first approval · signed + versioned"]},
+        {"id": "edit", "title": "EDIT // IMAGE WORKSHOP",
+         "target": PANEL_TARGETS["edit"],
+         "lines": ["MOSS img2img · inpaint · upscale · bg-swap",
+                   "jtpixel + uncensored LoRA stack · sidecar provenance"]},
+        {"id": "github", "title": "GITHUB // PAIRING · UPLOAD",
+         "target": PANEL_TARGETS["github"],
+         "lines": [state.get("github_label") or "GitHub: not paired",
+                   "deploy key per repo · browser route · uploads Jero-tier"]},
         {"id": "links", "title": "LINKS // WHATSAPP · DRIVE",
          "target": PANEL_TARGETS["links"],
          "lines": [f"WhatsApp: {links.get('whatsapp', 'not paired')}",
@@ -251,6 +272,10 @@ PANEL_ART = {
     "ledger": "World/assets/logo-emblem.webp",
     "links": "World/assets/confrontation.webp",
     "hardware": "World/assets/new8.webp",
+    "dev": "World/assets/title.webp",
+    "skills": "World/assets/archive.webp",
+    "edit": "World/assets/new4.webp",
+    "github": "World/assets/signal.webp",
 }
 SCENE_ART = "World/assets/new0.webp"
 

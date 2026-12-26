@@ -85,6 +85,26 @@ def classify(envelope, policy=None):
     if float(cost.get("spend_usd") or 0) > 0:
         escalate("jero", "any paid spend is Jero-only")
 
+    if job_type == "github_upload" or payload.get("push") or payload.get("merge"):
+        escalate("jero", "GitHub push/merge/upload is Jero-only")
+    if job_type == "skill_write":
+        if payload.get("new_skill"):
+            escalate("jero", "new skill needs Jero first approval")
+        else:
+            escalate("mya", "skill refinement")
+    if job_type == "dev_task":
+        escalate("mya", "dev task on mya/* branch; merge/push Jero")
+    if job_type == "image_edit":
+        escalate("mya", "image edit job")
+    if job_type == "story_edit":
+        if payload.get("rating") == "r_rated":
+            if payload.get("provider") not in (None, "local"):
+                escalate("jero", "R-rated story refuses cloud routing")
+            else:
+                escalate("mya", "R-rated story edit, local uncensored only")
+        else:
+            escalate("mya", "canon story edit")
+
     if job_type == "render_batch":
         cap = caps.get("render_batch", {})
         images = int(payload.get("images") or cost.get("images") or 0)

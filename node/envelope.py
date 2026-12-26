@@ -32,6 +32,11 @@ JOB_TYPES = (
     "destructive",
     "custom",
     "qemu_worker",
+    "dev_task",
+    "skill_write",
+    "image_edit",
+    "github_upload",
+    "story_edit",
 )
 
 # Cloud routes the desktop app already knows (v0.3 online routes).

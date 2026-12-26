@@ -1146,6 +1146,9 @@ def command_center_state():
             1 for p in images if p.with_suffix(".json").exists()),
         "workers": [],
         "projects": list_projects(),
+        "skills_count": len(__import__("node.skills", fromlist=["skills"]).list_skills(ROOT / "skills")),
+        "github_label": "GitHub: not paired",
+        "dev_label": "Jero Terminal repo: point me at it in Missions",
         "links": {"whatsapp": whatsapp_bridge().label(),
                   "drive": "not paired"},
         "last_decision": (

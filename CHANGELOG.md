@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6 preview (2026-12-26) — dev, skills, editing, GitHub, story
+
+Jero: take over Jero Terminal game development, add skills, image
+editing, "a copy of you almost"; GitHub update via pairing/uploading/
+browser; uncensored R-rated story editing. Explicit go-ahead after
+plain telling.
+
+- Dev mode `node/devmode.py`: read/plan/edit/test/screenshot/
+  commit-branch loop, diff view data, allowlisted test/lint runners,
+  receipts. Commits only on `mya/*` branches; merge/push Jero-tier
+  in code. Routing explicit: local Heretic first, cloud free only
+  for hard planning with named provider/model, no silent switch.
+- Skills `node/skills.py` + `skills/`: SKILL.md registry, load/list/
+  write/refine, versioned + node-signed. New skill = signed job,
+  Jero first approval; refinement = Mya-tier. Starters shipped.
+- Image editing `node/image_edit.py`: MOSS img2img/inpaint/upscale/
+  bg-swap job validation + sd-cli args, jtpixel + uncensored LoRA
+  stack, 6 GB presets, sidecars with source hash/ops/LoRAs.
+- GitHub `node/github_pair.py`: pairing state machine, per-repo
+  deploy key (private local gitignored, public shown for Jero),
+  device-flow OAuth option, bundled-Chromium browser tasks
+  (create repo / add deploy key, Jero 2FA), push/PR payloads
+  Jero-tier, main push refused automatic.
+- Story `node/story.py`: canon/R-rated branch toggle; R-rated local
+  uncensored only, cloud refused in code + policy, never
+  auto-publish, adults-only prompt guard, canon stays clean.
+- New signed job types: dev_task, skill_write, image_edit,
+  github_upload, story_edit, with policy tiers.
+- Command center gains Dev / Skills / Edit / GitHub panels.
+- Tests: 128 node/harness + 17 app = 145, incl. fixture dev loop
+  commit-branch, skills sign/approve, edit sidecar, GitHub pairing
+  state machine (no live GitHub), R-rated refuses cloud.
+- Laptop proof remaining: live Heretic dev session on the game repo,
+  MOSS edit generation, GitHub deploy-key add + first push/PR,
+  browser route with 2FA.
+
 ## 0.5.1 preview (2026-12-26) — WhatsApp linked-device bridge
 
 Jero picked the bridge route: "Linked-device bridge — QR scan, my

@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.5.1 preview** · darknet.ca Labs · private repository
+**0.6 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -22,6 +22,24 @@ block ledger: OK
 ```
 
 ## What is here
+
+- **Dev mode + skills + image editing + GitHub + story (0.6):**
+  Mya takes over Jero Terminal game development — read/plan/edit/
+  test/screenshot/commit on `mya/*` branches with diff + receipts;
+  merge and push are Jero-tier, enforced in code. Skills registry
+  (`skills/*/SKILL.md`, versioned + signed; new skill needs Jero's
+  first approval, refinements are Mya-tier; starters: render-batch,
+  renpy-scene, kaggle-launch, x-post-draft). Image editing: MOSS
+  img2img/inpaint/upscale/bg-swap with jtpixel + uncensored LoRA
+  stacking, 6 GB presets, sidecars recording source hash + ops.
+  GitHub pairing like Mya-here: per-repo deploy key generated on the
+  laptop (private key in `runtime/github/`, gitignored, never leaves
+  the laptop; public key shown for Jero to add), device-flow OAuth
+  option (token local only), bundled-Chromium browser route for
+  repo-create/deploy-key with Jero present for 2FA; pushes/uploads/
+  releases are Jero-tier jobs. Story rating toggle: canon branch
+  clean, R-rated branch edited with local uncensored models only —
+  never cloud, never auto-published, adults-only enforced.
 
 - **Command center (`node/command_center.py`, 0.5):** the app's
   front door — Mya at the center (world artwork, voice, briefing
