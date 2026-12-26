@@ -379,9 +379,9 @@ class RegistryTerminalTests(unittest.TestCase):
         self.assertIn("block ledger: OK", laptop_page)
         self.assertIn("Read-only", laptop_page)
         # JT-98 console style, Mya alive from real state
-        for marker in ("JT-98", "NODE CONSOLE", "MOCK HARDWARE",
+        for marker in ("JT-98", "NODE CONSOLE", "MYA // DESKTOP SYSTEM",
                        "TERMINAL READY", "NODE>", "KEYBOARD // INPUT DECK",
-                       "Mya:", "simulated"):
+                       "Mya:", "VOX", "DESKTOP SYSTEM"):
             self.assertIn(marker, laptop_page)
         approvals = (self.root / "terminal" / "approvals.html").read_text()
         self.assertIn("APPROVALS // DECISION QUEUE", approvals)

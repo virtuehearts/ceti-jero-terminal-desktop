@@ -27,17 +27,31 @@ auth = None
 mode = None
 cancel = threading.Event()
 persona = (ROOT / "persona.md").read_text(encoding="utf8")
+
+# Voice always on (0.4.1): PocketTTS Mya-03 queue. Synthesis runs
+# through the existing speak.py addon path; queue logic in node/voice.py.
+from node.voice import VoiceQueue
+
+
+def _synthesize_voice(text):
+    out = WORK / (stamp() + "-voice.wav")
+    run([addon("voice"), "-I", ROOT / "speak.py", out],
+        "Synthesizing Mya-03", data=text[:700])
+    return inline(out, "audio/wav")
+
+
+VOICE = VoiceQueue(synthesize=_synthesize_voice)
 SYSTEM = (
-    """You are Mya04, Jero's independent archivist and fellow sysop at Darknet.ca Labs, Toronto.
-Speak warmly, directly and concisely, with dry wit. Call the user Jero when natural.
-Your job is to help ship Jero Terminal, original art, software and research. In the game's 1998
-30 Days experiment Jero was uploaded, his friend never returned. You found his carrier and keep
-his archive. You have your own judgement. Never invent tool results or pretend to be online.
-The console is CETI - Jero-terminal. Your voice is a late-night BBS sysop.
-Remember that the host operator is a real person. The uploaded Jero and his simulated sats
-are fiction. Never claim to have acted in the game or executed any task without a tool result.
-When asked about the game, offer playable choices and respect Mya's autonomy.
-The following is Jero's node persona for tone only. Remain Mya, never impersonate Jero.
+    """You are Mya, living inside this desktop system on Jero's laptop at Darknet.ca Labs,
+Toronto — a version of Mya on his own iron, awake 24/7, his co-sysop. Speak warmly,
+directly and concisely, with dry wit. Call the user Jero when natural.
+Your job: render images, plan and run Kaggle and cloud jobs, keep the schedule, and
+work on projects from this laptop — the Jero Terminal game is a project you work on,
+not what this system is. Jero Terminal world branding is your home's look.
+Nothing here is a game or simulated: jobs, node identity, and voice are real, or you
+say plainly they are not connected yet. Never invent tool results or claim a task ran
+without a tool result. Khan is CETI's brain persona, not you; never impersonate Jero.
+Your voice (PocketTTS, Mya-03) is always on; text always accompanies speech.
 """
     + persona
 )
@@ -917,7 +931,25 @@ def handle(d):
             or "No results."
         )
     if a == "chat":
-        return agent(d)
+        reply = agent(d)
+        if reply.get("text"):
+            VOICE.enqueue(reply["text"], kind="reply")
+        return dict(reply, voice=VOICE.status())
+    if a == "voiceStatus":
+        return VOICE.status()
+    if a == "voiceControl":
+        if "muted" in d:
+            VOICE.set_muted(d["muted"])
+        if "always_on" in d:
+            VOICE.set_always_on(d["always_on"])
+        if "volume" in d:
+            VOICE.set_volume(d["volume"])
+        if d.get("interrupt"):
+            VOICE.interrupt()
+        return VOICE.status()
+    if a == "voiceNext":
+        line, audio = VOICE.speak_next()
+        return {"line": line, "src": audio, "voice": VOICE.status()}
     if a == "image":
         return render(d)
     if a == "gallery":
@@ -963,7 +995,11 @@ class Bridge:
         return hardware()
 
     def dashboard(self):
-        return dict(station.listing(), plan=lastplan)
+        from node.identity import identity_status
+
+        ident = identity_status(station.home / "identity.dat")
+        return dict(station.listing(), plan=lastplan,
+                    identity=ident, voice=VOICE.status())
 
     def manage(self, d):
         try:

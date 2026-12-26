@@ -77,7 +77,7 @@ def _esc(value):
     return html.escape(str(value), quote=True)
 
 
-def render_gallery(entries, title="Image gallery"):
+def render_gallery(entries, title="Image gallery", state=None):
     cards = []
     for entry in entries:
         name = entry["image"].name
@@ -120,9 +120,10 @@ document.getElementById('filter').addEventListener('input', function (e) {{
 }});
 </script>
 """
-    state = {"node_id": "gallery", "display_name": "Gallery",
-             "role": "images", "gallery_images": len(entries),
-             "gallery_sidecars": sidecars}
+    state = dict(state or {})
+    state.setdefault("display_name", "Gallery")
+    state["gallery_images"] = len(entries)
+    state["gallery_sidecars"] = sidecars
     return console.page(title, "GALLERY // TERMINAL READY", state,
                         body_html=body)
 

@@ -71,6 +71,10 @@ def _state(machine, jobs, ledger_ok, ledger_height):
             f"{last['verdict']} by {last.get('role', '?')} — "
             f"{last.get('reason', '')}".strip(" —") if last else ""),
         "jobs": job_rows,
+        "identity_status": machine.get("identity_status", "present"),
+        "voice_on": machine.get("voice_on", True),
+        "voice_muted": machine.get("voice_muted", False),
+        "projects": machine.get("projects", []),
     }, decided, done
 
 
@@ -98,8 +102,8 @@ def render_machine_page(machine, proposals, decisions, results,
         f"<td>{_esc(r['next_run'])}</td></tr>" for r in schedules)
     hb_label = _esc(hb.age_label(heartbeat_record, now=now))
     links = links or {}
-    wa = _esc(links.get("whatsapp", "not paired (simulated)"))
-    drive = _esc(links.get("drive", "not paired (simulated)"))
+    wa = _esc(links.get("whatsapp", "not paired"))
+    drive = _esc(links.get("drive", "not paired"))
     body = f"""
 <div class="panel"><h2>{_esc(machine['display_name'].upper())} // MACHINE</h2>
 <p>{_esc(machine['node_id'])} · {_esc(machine.get('fingerprint', ''))}
@@ -208,8 +212,14 @@ def render_approvals(machines, proposals, decisions, results,
 Console commands never execute jobs.</p></div>
 """
     last = decisions[-1] if decisions else None
+    first = machines[0] if machines else {}
     state = {
-        "node_id": "approvals", "display_name": "Approvals",
+        "node_id": first.get("node_id", ""),
+        "fingerprint": first.get("fingerprint", ""),
+        "identity_status": first.get("identity_status",
+                                     "present" if first else "missing"),
+        "voice_on": first.get("voice_on", True),
+        "display_name": "Approvals",
         "role": "decisions", "queued": pending, "pending": pending,
         "ledger_height": ledger_height,
         "ledger_state": "OK" if ledger_ok else "CHECK FAILED",

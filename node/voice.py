@@ -1,0 +1,169 @@
+"""Mya's voice: PocketTTS (Mya-03), always on by default.
+
+This is the queue logic, not the synthesizer. The desktop app injects
+a `synthesize(text) -> audio_ref` callable (the speak.py / PocketTTS
+path); this module decides what gets spoken, in what order, and when
+to stop. Text is always shown alongside — voice never replaces it.
+
+Rules (Jero, 2026-12-26): TTS always on. Spoken replies and material
+notifications (job done/failed, approval needed, heartbeat material
+change) go through one queue. Interrupt cuts the current line and
+drops queued chatter, keeping urgent lines. Mute silences output but
+keeps the queue honest (lines are marked muted, not spoken).
+"""
+
+import threading
+import time
+
+DEFAULT_CONFIG = {
+    "tts_always_on": True,
+    "muted": False,
+    "volume": 0.9,
+    "voice": "mya-03",
+    "engine": "pocket-tts",
+}
+
+KINDS = ("reply", "job", "approval", "heartbeat", "system")
+URGENT = ("approval", "system")
+
+
+class VoiceQueue:
+    """Thread-safe spoken-line queue with mute/interrupt/volume."""
+
+    def __init__(self, synthesize=None, config=None):
+        self.config = dict(DEFAULT_CONFIG)
+        if config:
+            self.config.update(config)
+        self._synthesize = synthesize
+        self._lock = threading.Lock()
+        self._queue = []
+        self._speaking = None
+        self._seq = 0
+        self.history = []
+
+    # -- configuration -------------------------------------------------
+    @property
+    def always_on(self):
+        return bool(self.config["tts_always_on"])
+
+    @property
+    def muted(self):
+        return bool(self.config["muted"]) or not self.always_on
+
+    def set_muted(self, muted):
+        with self._lock:
+            self.config["muted"] = bool(muted)
+            return self.config["muted"]
+
+    def set_always_on(self, on):
+        with self._lock:
+            self.config["tts_always_on"] = bool(on)
+            return self.config["tts_always_on"]
+
+    def set_volume(self, volume):
+        volume = max(0.0, min(1.0, float(volume)))
+        with self._lock:
+            self.config["volume"] = volume
+            return volume
+
+    # -- queue ---------------------------------------------------------
+    def enqueue(self, text, kind="reply"):
+        """Queue a line to speak. Returns the line record.
+
+        When muted / not always-on the line is still recorded (text is
+        always shown) with state 'muted' and never synthesized.
+        """
+        if kind not in KINDS:
+            raise ValueError(f"unknown voice kind {kind!r}")
+        text = " ".join(str(text).split())[:700]
+        if not text:
+            raise ValueError("empty voice line")
+        with self._lock:
+            self._seq += 1
+            line = {
+                "seq": self._seq,
+                "kind": kind,
+                "text": text,
+                "state": "muted" if self.muted else "queued",
+                "volume": self.config["volume"],
+                "voice": self.config["voice"],
+                "at": time.time(),
+            }
+            if line["state"] == "queued":
+                self._queue.append(line)
+            self.history.append(line)
+            return dict(line)
+
+    def notify(self, event, text):
+        """Material notifications: job/approval/heartbeat events."""
+        kind = {"job_done": "job", "job_failed": "job",
+                "approval_needed": "approval",
+                "heartbeat": "heartbeat"}.get(event, "system")
+        return self.enqueue(text, kind=kind)
+
+    def next_line(self):
+        """Pop the next line to speak and mark it speaking, or None."""
+        with self._lock:
+            if self.muted or not self._queue:
+                return None
+            line = self._queue.pop(0)
+            line["state"] = "speaking"
+            self._speaking = line
+            return dict(line)
+
+    def finish_current(self):
+        with self._lock:
+            if self._speaking is not None:
+                self._speaking["state"] = "spoken"
+                self._speaking = None
+
+    def interrupt(self, keep_urgent=True):
+        """Cut the current line; drop queued chatter.
+
+        Urgent lines (approval/system) survive unless keep_urgent is
+        False. Returns how many queued lines were dropped.
+        """
+        with self._lock:
+            if self._speaking is not None:
+                self._speaking["state"] = "interrupted"
+                self._speaking = None
+            kept, dropped = [], 0
+            for line in self._queue:
+                if keep_urgent and line["kind"] in URGENT:
+                    kept.append(line)
+                else:
+                    line["state"] = "dropped"
+                    dropped += 1
+            self._queue = kept
+            return dropped
+
+    def speak_next(self):
+        """Synthesize the next queued line via the injected callable.
+
+        Returns (line, audio_ref) or (None, None). Raises if no
+        synthesizer is wired — voice is never faked.
+        """
+        line = self.next_line()
+        if line is None:
+            return None, None
+        if self._synthesize is None:
+            self.finish_current()
+            raise RuntimeError(
+                "PocketTTS synthesizer not wired on this machine yet")
+        try:
+            audio = self._synthesize(line["text"])
+        finally:
+            self.finish_current()
+        return line, audio
+
+    def status(self):
+        with self._lock:
+            return {
+                "tts_always_on": self.always_on,
+                "muted": self.muted,
+                "volume": self.config["volume"],
+                "voice": self.config["voice"],
+                "engine": self.config["engine"],
+                "speaking": bool(self._speaking),
+                "queued": len(self._queue),
+            }

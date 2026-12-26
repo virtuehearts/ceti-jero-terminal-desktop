@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.1 (2026-12-26) — Mya's desktop system correction
+
+Jero's correction: this is a desktop system Mya lives inside, not
+the game. Jero Terminal world branding kept; nothing is a game or
+simulated.
+
+- Framing: README/AGENT.md/app system prompt/console surfaces now
+  say desktop system Mya lives in, 24/7, co-sysop. MOCK HARDWARE /
+  LOCAL FICTION / simulated labels removed; unwired WhatsApp/Drive
+  read not paired. `World/` demoted to project workspace; Projects
+  view (`node/projects.py`) lists the Jero Terminal game as a
+  project she works on (plan/render/gallery). No files deleted.
+- `persona.md`: Khan replaced with Mya. Khan is CETI's brain
+  persona, explicitly not Mya.
+- Voice always on (`node/voice.py`): PocketTTS Mya-03 resident,
+  `tts_always_on` default true, spoken replies + material
+  notifications, queue with interrupt/mute/volume, VOX indicator,
+  text always alongside. Queue logic tested; live synthesis proves
+  on the laptop.
+- Node identity central: `identity_status()` honest
+  present/missing/invalid surfacing, node id + fingerprint in
+  console presence, backup warning, signed everything.
+
 ## 0.4 preview (2026-12-26)
 
 Built on the 0.3 desktop preview (provenance kept: app, artwork, and

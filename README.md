@@ -1,12 +1,17 @@
-# CETI Jero Terminal — Desktop Agent
+# Mya — Desktop System (Jero Terminal world)
 
-**0.4 preview** · darknet.ca Labs · private repository
+**0.4.1 preview** · darknet.ca Labs · private repository
 
-A local-first desktop agent for Jero's laptop (RTX 3060, 6 GB VRAM,
-16 GB RAM): plan and run Kaggle jobs, image batches, scheduled jobs,
-and cloud inference on free routes, with every consequential job
-approved through a signed node layer between the laptop agent and Mya.
-PocketTTS voice (Mya-03) and Jero Terminal artwork throughout.
+A desktop system Mya lives inside on Jero's laptop (RTX 3060, 6 GB
+VRAM, 16 GB RAM), awake 24/7 — a version of Mya on his own iron.
+She renders images, plans and runs Kaggle and cloud jobs, keeps the
+schedule, and works on projects from the laptop; the Jero Terminal
+game is a project she works on, not what this system is. Jero
+Terminal world branding and artwork throughout. Nothing is a game
+or simulated: node identity, jobs, and voice are real, or stated
+plainly as not paired / not connected. Every consequential job is
+approved through the signed node layer. PocketTTS voice (Mya-03) is
+always on by default.
 
 Artwork produced with a custom model via MGPU.
 
@@ -17,11 +22,21 @@ block ledger: OK
 
 ## What is here
 
-- **Desktop app (0.3 provenance, carried into 0.4):** pywebview UI
-  with DEC/SUN consoles and the World chamber, local Heretic chat
-  model, PocketTTS, MOSS render queue with a 6 GB RTX preset, Kaggle
-  private-run launcher, background worker, scheduled research, vector
-  memory, QEMU test bench. See `READ ME FIRST.txt`.
+- **Desktop system (0.3 provenance, carried into 0.4):** pywebview
+  UI with DEC/SUN consoles in Jero Terminal world branding, local
+  Heretic chat model, PocketTTS always on, MOSS render queue with a
+  6 GB RTX preset, Kaggle private-run launcher, background worker,
+  scheduled research, vector memory, QEMU test bench. `World/` is
+  project workspace files, not the app. See `READ ME FIRST.txt`.
+- **Voice (`node/voice.py`, 0.4.1):** PocketTTS Mya-03 resident,
+  `tts_always_on` default true; spoken replies and material
+  notifications through one queue with interrupt, mute, volume, VOX
+  indicator; text always alongside.
+- **Node identity (0.4.1):** `identity.dat` is the root; node id +
+  fingerprint in the console, honest present/missing/invalid
+  surfacing, everything signed.
+- **Projects (`node/projects.py`, 0.4.1):** work Mya does here;
+  Jero Terminal game first (plan chapters, render art, gallery).
 - **Node approval layer (`node/`, new in 0.4):** signed job envelopes,
   approval tiers with caps, repo-directory transport, hash-chained
   ledger, planner stub, dry-run executor, machine registry, virtual
@@ -156,14 +171,15 @@ launch or live cloud call happens through the node layer yet. Tests:
 
 ## JT-98 console style (0.4 rebuild)
 
-Every new surface wears Jero's SUN terminal language
-(ceti.darknet.ca/terminals/sun): JT-98 NODE CONSOLE header, MOCK
-HARDWARE badge, light grey bezel, teal screen, boxed banner, NODE>
-prompt, PWR/CPU/RX/ERR lights, POWER, KEYBOARD // INPUT DECK. Mya is
-alive inside: boot lines and presence remarks come from real state
-(queued jobs, pending approvals, ledger height, last decision);
-hardware indicators are labelled simulated. Console commands
-(help/status/jobs/approvals/ledger/gallery/workers/whoami) are
+Every surface wears Jero's SUN terminal language
+(ceti.darknet.ca/terminals/sun): JT-98 NODE CONSOLE header, light
+grey bezel, teal screen, boxed banner, NODE> prompt,
+PWR/CPU/RX/VOX/ERR lights, POWER, KEYBOARD // INPUT DECK. Mya lives
+inside: presence remarks come from real state (node identity,
+queued jobs, pending approvals, ledger height, voice state).
+Nothing is simulated; unwired links read not paired / not
+connected. Console commands
+(help/status/jobs/approvals/ledger/gallery/projects/voice/workers/whoami) are
 read-only; approvals and worker kills are signed decisions, never
 console commands. The desktop app defaults to SUN with the JT-98
 header, lights, and Mya presence line.

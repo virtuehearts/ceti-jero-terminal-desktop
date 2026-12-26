@@ -179,3 +179,25 @@ def verify(public_key_hex, message, signature_hex):
     u2 = (r * w) % _N
     total = _add(_mul(u1), _mul(u2, point))
     return total is not None and total[0] % _N == r
+
+
+def identity_status(path):
+    """Honest identity surfacing without creating anything.
+
+    Returns {"status": "present"|"missing"|"invalid", ...}. Present
+    carries the real node_id/fingerprint; missing/invalid carry no
+    fabricated id.
+    """
+    path = Path(path)
+    if not path.exists():
+        return {"status": "missing", "node_id": None,
+                "fingerprint": None,
+                "detail": "no identity.dat yet; first run creates it"}
+    try:
+        ident = Identity.load(path)
+    except (ValueError, OSError) as exc:
+        return {"status": "invalid", "node_id": None,
+                "fingerprint": None, "detail": str(exc)}
+    return {"status": "present", "node_id": ident.node_id,
+            "fingerprint": ident.fingerprint,
+            "detail": "identity.dat loaded; back it up securely"}

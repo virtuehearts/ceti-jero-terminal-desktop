@@ -1,17 +1,15 @@
-"""JT-98 virtual console shell — the one style every 0.4 surface wears.
+"""JT-98 console shell — Mya's desktop system, Jero Terminal world
+branding (ceti.darknet.ca/terminals/sun): JT-98 NODE CONSOLE header,
+light grey workstation bezel, teal screen, pixel/monospace type,
+boxed banner, NODE> prompt with pale ENTER, PWR/CPU/RX/VOX/ERR
+lights, POWER button, KEYBOARD // INPUT DECK chunky key grid.
 
-Faithful to Jero's SUN terminal (ceti.darknet.ca/terminals/sun):
-JT-98 NODE CONSOLE header, MOCK HARDWARE badge, light grey workstation
-bezel with inset panels, teal screen, pixel/monospace type, boxed
-banner, NODE> prompt with pale ENTER, PWR/CPU/RX/ERR lights, POWER
-button, KEYBOARD // INPUT DECK chunky key grid.
-
-Mya is alive inside: boot lines and presence remarks are driven by
-real state passed in (queued jobs, pending approvals, ledger height,
-last decision). Nothing is fabricated; hardware lights are labelled
-simulated, exactly like the live terminal. Console commands are
-read-only client-side views — approvals remain signed decisions
-through the node CLI; the console executes no jobs.
+Mya lives inside this system. Presence lines are driven by real
+state passed in (node identity, queued jobs, pending approvals,
+ledger height, voice state). Nothing is a game or simulated:
+unwired capabilities are stated plainly as not paired / not
+connected. Console commands are read-only views — approvals remain
+signed decisions through the node CLI; the console executes no jobs.
 """
 
 import html
@@ -27,7 +25,7 @@ box-shadow:0 18px 50px rgba(0,0,0,.55)}
 .head{display:flex;align-items:center;gap:14px;border-bottom:3px solid #6f929b;padding-bottom:12px}
 .badge{background:#33505c;color:#d9f4f2;padding:8px 14px;font-size:22px;letter-spacing:2px}
 .head .title{font-size:24px;letter-spacing:4px;color:#33505c}
-.head .mock{margin-left:auto;border:2px solid #7d939b;color:#33505c;padding:7px 12px;
+.head .ident{margin-left:auto;border:2px solid #7d939b;color:#33505c;padding:7px 12px;
 font-size:13px;letter-spacing:2px;background:#bcc9cc}
 .screen{margin-top:14px;background:#22343d;color:#b7f2f1;border:3px inset #8fa8ae;
 padding:18px 20px;min-height:340px;box-shadow:inset 0 0 60px rgba(0,0,0,.45)}
@@ -103,6 +101,8 @@ const COMMANDS = {
     '  approvals pending decisions',
     '  ledger    ledger height and chain state',
     '  gallery   image count and sidecars',
+    '  projects  work Mya does from this system',
+    '  voice     TTS state (always on by default)',
     '  workers   QEMU worker guests',
     '  kill <id> how to kill a worker (signed decision)',
     '  whoami    this machine',
@@ -135,6 +135,17 @@ const COMMANDS = {
     STATE.workers.forEach(function (w) {
       say('  ' + w.id + '  ' + w.state + '  ' + w.vcpus + ' vCPU/' +
           w.ram_mb + 'MB  ' + w.elapsed + '/' + w.budget + '  ' + w.model); }); },
+  projects: function () {
+    if (!STATE.projects || !STATE.projects.length) {
+      say('Mya: No projects registered yet.', 'mya'); return; }
+    STATE.projects.forEach(function (p) {
+      say('  ' + p.name + ' — ' + p.kind + ' · ' + p.status); }); },
+  voice: function () { lines([
+    'voice     ' + (STATE.voice_on ? 'always on' : 'off') +
+      (STATE.voice_muted ? ' (muted)' : ''),
+    'engine    PocketTTS · Mya-03',
+    'speaking  ' + (STATE.voice_speaking ? 'yes' : 'no') +
+      ' · queued ' + (STATE.voice_queued || 0)]); },
   whoami: function () { lines([
     STATE.display_name + ' · ' + STATE.role,
     STATE.node_id + ' · ' + STATE.fingerprint,
@@ -216,10 +227,23 @@ def mya_presence(state):
         lines.append("Mya: Queue is clear. Type help to begin.")
     if state.get("last_decision"):
         lines.append(f"Last decision: {state['last_decision']}")
+    ident = state.get("identity_status", "present")
+    if ident == "present" and state.get("node_id"):
+        lines.append(
+            f"Node {state['node_id']} · "
+            f"{state.get('fingerprint', '')} · identity present.")
+    elif ident == "missing":
+        lines.append(
+            "Mya: No node identity yet — first run creates "
+            "identity.dat. Nothing is signed until then.")
+    else:
+        lines.append(
+            "Mya: Node identity file is invalid — restore your "
+            "saved identity.dat.")
     lines.append(
         f"Ledger height {state.get('ledger_height', 0)} · "
-        "all commands and hardware indicators are simulated; "
-        "job state is real.")
+        f"voice {'always on' if state.get('voice_on', True) else 'off'}"
+        f"{' (muted)' if state.get('voice_muted') else ''}.")
     return lines
 
 
@@ -241,6 +265,12 @@ def page(title, banner, state, body_html="", model_status="PROGRESS READY",
     state.setdefault("gallery_images", 0)
     state.setdefault("gallery_sidecars", 0)
     state.setdefault("workers", [])
+    state.setdefault("identity_status", "present")
+    state.setdefault("voice_on", True)
+    state.setdefault("voice_muted", False)
+    state.setdefault("voice_speaking", False)
+    state.setdefault("voice_queued", 0)
+    state.setdefault("projects", [])
     boot = boot_lines if boot_lines is not None else [
         "CETI node console · darknet.ca Labs",
         "regula_core: OK",
@@ -261,9 +291,9 @@ def page(title, banner, state, body_html="", model_status="PROGRESS READY",
 <body><div class="bezel">
 <div class="head"><span class="badge">JT-98</span>
 <span class="title">NODE CONSOLE</span>
-<span class="mock">MOCK HARDWARE</span></div>
+<span class="ident">MYA // DESKTOP SYSTEM</span></div>
 <div class="screen" id="screen">
-<div class="row"><span>CETI // LOCAL FICTION</span>
+<div class="row"><span>JERO TERMINAL // DESKTOP SYSTEM</span>
 <span>MODEL: {_esc(model_status)}</span></div>
 <div class="banner">{_esc(banner)}</div>
 <div class="log" id="log">{log_html}</div>
@@ -275,6 +305,7 @@ def page(title, banner, state, body_html="", model_status="PROGRESS READY",
 <span class="light on" id="pwr"><i></i>PWR</span>
 <span class="light{cpu_on}"><i></i>CPU</span>
 <span class="light{rx_on}"><i></i>RX</span>
+<span class="light{' on' if state['voice_on'] and not state['voice_muted'] else ''}"><i></i>VOX</span>
 <span class="light"><i></i>ERR</span>
 <button class="power" id="power">&#9632; POWER</button>
 </div></div>
