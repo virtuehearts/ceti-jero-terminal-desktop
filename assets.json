@@ -1,0 +1,132 @@
+{
+  "chat": [
+    "https://github.com/ggml-org/llama.cpp/releases/download/b9500/llama-b9500-bin-win-vulkan-x64.zip",
+    "9be538f17a8d0e90493478cd20ad6e021cb408e45db4c2fe3781be2733421b57",
+    33878631
+  ],
+  "image": [
+    "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/sd-master-0a45f1e-bin-win-vulkan-x64.zip",
+    "c5243240d92027d2b59e835e8e863d83bfad5494b2ba551707189767ef56b8f8",
+    32977078
+  ],
+  "uv": [
+    "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip",
+    "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f",
+    15809813
+  ],
+  "MOSS-Image-Uncensored-Q8_0.gguf": [
+    "https://huggingface.co/MobiusDevelopment/MOSS-Image-Uncensored-Q8_0/resolve/2e4db084ff23df6203b5de4d74f8a534cc2deaa5/MOSS-Image-Uncensored-Q8_0.gguf",
+    "c0bfae41679219ca00396a6a72ed91be3ea6307ec8b511b74cee74f623d85d3c",
+    5634063488
+  ],
+  "Qwen3.5-9B-Q8_0.gguf": [
+    "https://huggingface.co/MobiusDevelopment/MOSS-Image-Uncensored-Q8_0/resolve/2e4db084ff23df6203b5de4d74f8a534cc2deaa5/Qwen3.5-9B-Q8_0.gguf",
+    "809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4",
+    9527502048
+  ],
+  "tokenizer/tokenizer.json": [
+    "https://huggingface.co/MobiusDevelopment/MOSS-Image-Uncensored-Q8_0/resolve/2e4db084ff23df6203b5de4d74f8a534cc2deaa5/tokenizer/tokenizer.json",
+    "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+    19989325
+  ],
+  "vae/flux2-vae.safetensors": [
+    "https://huggingface.co/MobiusDevelopment/MOSS-Image-Uncensored-Q8_0/resolve/2e4db084ff23df6203b5de4d74f8a534cc2deaa5/vae/flux2-vae.safetensors",
+    "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+    336211292
+  ],
+  "Qwen3-4B-heretic-Q4_K_M.gguf": [
+    "https://huggingface.co/mufasabrownie/Qwen3-4B-heretic-GGUF/resolve/ef54d97f8a31742d80eaf9a22ef29c8317692dec/Qwen3-4B-heretic-Q4_K_M.gguf",
+    "a48889b56a4d27cdd47326ee4f2c6f53c3dc32ab41efa9412eec0853442110bf",
+    2497280320
+  ],
+  "guest/musl-1.2.5-r13.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/musl-1.2.5-r13.apk",
+    "359890bc7c4dc5fee7a85192de60a471c987e4664767288578beca60a44db2c8",
+    412387
+  ],
+  "guest/busybox-1.37.0-r24.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/busybox-1.37.0-r24.apk",
+    "1c3138a1842c863c899d5d5a4b49aef813eae37ebbe94649f3382cde0fdd86c1",
+    506482
+  ],
+  "guest/python3-3.12.16-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/python3-3.12.16-r0.apk",
+    "4bd1bf5b980cdf906c04a507258cfae8b44b3070d82b7c4cbf77ef2552bbdb06",
+    8080775
+  ],
+  "guest/libbz2-1.0.8-r6.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libbz2-1.0.8-r6.apk",
+    "0c98810f9332bf1bb1b0acc64eaac4b101036689bffba9ea621416b4b3c190cd",
+    32847
+  ],
+  "guest/libexpat-2.11.0-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libexpat-2.11.0-r0.apk",
+    "58198ddd87e8689edb21ebae5ac4d11034b2ad0bf032befea9740be13c61d872",
+    65382
+  ],
+  "guest/libffi-3.8.3-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libffi-3.8.3-r0.apk",
+    "07432867f650c9b5b39120175f1713be372d5cd3887cf0e3f007d61068068b63",
+    23023
+  ],
+  "guest/gdbm-1.24-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/gdbm-1.24-r0.apk",
+    "cb524a457ffbd9c79c6711d9ee883a64a5a9bc6aec4f4b4d047ee67527ac6e6d",
+    31061
+  ],
+  "guest/xz-libs-5.8.5-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/xz-libs-5.8.5-r0.apk",
+    "5d71e61b1c413f0395126e77ff78a4fac36751def17f6feb6aba6ac6f76d8d51",
+    120181
+  ],
+  "guest/mpdecimal-4.0.1-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/mpdecimal-4.0.1-r0.apk",
+    "28f3d868efbc1e9093b95f4a3f6e74393acd4a37292fcb5c0e0e0612fe83fff3",
+    79004
+  ],
+  "guest/ncurses-libs-6.5_p20250503-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/ncurses-libs-6.5_p20250503-r0.apk",
+    "1778a0dafa0e17d7a194e1e0f72a69ec75a48a3cf051bed3ee78d4c58a34731d",
+    1334
+  ],
+  "guest/readline-8.2.13-r1.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/readline-8.2.13-r1.apk",
+    "520fa586c689144928191bee13e2c85ff4e170ad87d1471ec48e3e97611673d8",
+    120574
+  ],
+  "guest/sqlite-libs-3.49.2-r2.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/sqlite-libs-3.49.2-r2.apk",
+    "bd383950552f89e622e097e76427c5eaabd6073547adf0a2d459b794f19f587d",
+    843765
+  ],
+  "guest/libuuid-2.41.6-r1.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libuuid-2.41.6-r1.apk",
+    "eb8fa9e042b51443a6ac8c9fa4d1dca5a1a458c5f3980bffa5167f005f47a504",
+    14359
+  ],
+  "guest/zlib-1.4-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/zlib-1.4-r0.apk",
+    "a271d6491037f7037010ac98b40f7d2b81c733f425b20294ee771b6ed7571038",
+    56274
+  ],
+  "guest/libssl3-3.5.10-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libssl3-3.5.10-r0.apk",
+    "15d086380f44305b1d40ebed3baeaa27985a7db03045dc0c0e3f586baac71da6",
+    384901
+  ],
+  "guest/libcrypto3-3.5.10-r0.apk": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/x86_64/libcrypto3-3.5.10-r0.apk",
+    "762d658b351f5854816a2586af41b0f260797359208c29bf211aabf592829ae9",
+    1988200
+  ],
+  "guest/kernel": [
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/netboot/vmlinuz-virt",
+    "8ce908a8cb28d55adcacacf8a16609fa400e07a8826f0084ae5b13b8cb91b9ab",
+    11838464
+  ],
+  "embeddinggemma-300M-Q8_0.gguf": [
+    "https://huggingface.co/ggml-org/embeddinggemma-300m-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf",
+    "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63",
+    333590944
+  ]
+}

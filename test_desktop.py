@@ -1,0 +1,156 @@
+"""Offline contract checks. No live accounts, downloads, billing or GPU required."""
+
+import json, unittest, tempfile, wave
+from pathlib import Path
+from unittest.mock import patch
+import app
+
+
+class Desktop(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir=".")
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)
+        paths = patch.multiple(
+            app, RUN=self.path, WORK=self.path, STATE=self.path / "state"
+        )
+        paths.start()
+        self.addCleanup(paths.stop)
+        self.api = app.Bridge()
+        app.cancel.clear()
+
+    def test_studio(self):
+        for name in ("../config.md", "file.exe", "/etc/test.md", "a:b.md", "CON.txt"):
+            with self.assertRaises(ValueError):
+                app.safe(name)
+        payload = dict(action="save", name="intro.md", content="Toronto")
+        self.assertIn("text", self.api.execute(payload))
+        self.assertIn("error", self.api.execute(payload))
+        self.assertIn("Toronto", app.tool(dict(tool="search", query="toronto")))
+
+    def test_loop(self):
+        (self.path / "test.md").write_text("Moon")
+        with patch.object(
+            app,
+            "complete",
+            side_effect=[
+                '{"tool":"read","name":"test.md"}',
+                '{"tool":"answer","content":"Moon"}',
+            ],
+        ) as c:
+            r = app.agent(
+                dict(
+                    route="Local",
+                    agent=True,
+                    turns=[dict(role="user", content="Read test.md")],
+                )
+            )
+            self.assertEqual(r["text"], "Moon")
+            self.assertIn("Moon", c.call_args.args[1][-1]["content"])
+
+    def test_routing(self):
+        with patch.object(app, "post", return_value="ok") as c:
+            for route, base in [
+                ("OpenRouter", "https://openrouter.ai/api/v1"),
+                ("NVIDIA", "https://integrate.api.nvidia.com/v1"),
+                ("AMD", "https://example.org/v1"),
+                ("Node", "http://127.0.0.1:8080/v1"),
+            ]:
+                app.complete(
+                    dict(
+                        route=route,
+                        key="test",
+                        url="https://example.org/v1",
+                        model="test",
+                    ),
+                    [],
+                )
+                self.assertEqual(c.call_args.args[0], base + "/chat/completions")
+            with self.assertRaises(ValueError):
+                app.complete(dict(route="AMD", url="http://example.org"), [])
+            with self.assertRaises(ValueError):
+                app.agent(dict(route="NVIDIA", agent=True))
+
+    def test_state(self):
+        data = dict(
+            messages={},
+            memory="CETI",
+            autoRun=True,
+            theme="dec",
+            scratch="",
+            language="python",
+            desk="",
+            deskName="file.md",
+            schedule=None,
+            cpuOnly=False,
+            queue=["test"],
+            code="1",
+            node="8080",
+            gpu="0",
+            runs=[],
+        )
+        self.api.persist(dict(data, token="secret"))
+        self.assertEqual(app.Bridge().load(), data)
+
+    def test_kaggle(self):
+        with (
+            patch.object(app, "addon", return_value="kaggle"),
+            patch.object(app, "run", return_value="ok") as r,
+        ):
+            k = app.kaggle(
+                dict(
+                    action="launch",
+                    user="demo",
+                    code="print(2)",
+                    gpu=False,
+                    internet=False,
+                    token="privatevalue",
+                )
+            )
+            path = r.call_args.args[0][-1]
+            meta = json.loads((path / "kernel-metadata.json").read_text())
+            self.assertEqual(k["id"], meta["id"])
+            self.assertTrue(meta["is_private"])
+            self.assertFalse(meta["enable_internet"])
+            self.assertNotIn("privatevalue", (path / "mission.ipynb").read_text())
+            self.assertNotIn("privatevalue", str(r.call_args.args))
+
+    def test_assets(self):
+        with wave.open(str(app.ROOT / "mya-03.wav")) as w:
+            self.assertEqual(w.getframerate(), 24000)
+        self.assertIn("data:image/webp", app.html())
+        self.assertLess(len(app.html().encode()), 2_000_000)
+
+    def test_edit(self):
+        p = self.path / "scene.md"
+        p.write_bytes(b"Original")
+        args = dict(name="scene.md", content="Edited")
+        token = app.revise(dict(action="diff", **args))["token"]
+        with self.assertRaises(ValueError):
+            app.revise(dict(action="revise", token="old", **args))
+        app.revise(dict(action="revise", token=token, **args))
+        self.assertEqual(p.read_bytes(), b"Edited")
+        self.assertEqual(
+            next((self.path / "History").iterdir()).read_bytes(), b"Original"
+        )
+
+    def test_vm_proposal(self):
+        with (
+            patch.object(
+                app, "complete", return_value='{"tool":"python","content":"print(42)"}'
+            ),
+            patch.object(app.chamber, "execute") as vm,
+        ):
+            self.assertEqual(
+                app.agent(dict(route="Local", agent=True, turns=[]))["kind"], "python"
+            )
+            vm.assert_not_called()
+
+    def test_cancel(self):
+        self.api.stop()
+        with self.assertRaises(ValueError):
+            app.check()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,233 @@
+CETI - JERO-TERMINAL    /    0.3 PREVIEW    /    DARKNET.CA LABS
+Windows 10/11 x64 · Mya04 agent · Mya-03 speech
+
+START
+1. Extract the entire folder to a permanent writable directory on the laptop.
+   A short path such as C:\CETI-Jero-Terminal helps with long dependency names.
+2. Double-click Start CETI - Jero-terminal.cmd. Leave the launcher open.
+   First launch sets up private Python 3.12 and pywebview using uv.
+   Windows needs Edge WebView2 Runtime, PowerShell and an up-to-date GPU
+   driver with Vulkan. No system Python, CUDA toolkit or admin install expected.
+3. On Command deck send "Read archive.md and tell me what starts at 03:17."
+   The first local message downloads the 2.50 GB Heretic model plus llama.cpp.
+   A verified copy stays in runtime. Try CPU only under Connections if needed.
+4. Ask "Read archive.md, then use save to draft opening.rpy with two choices."
+   Review the proposal before saving. Open Studio folder to see your files.
+
+IDENTITY AND MEMORY
+On first startup the desktop and worker use one private identity.dat at
+%LOCALAPPDATA%\Darknet.ca Labs\CETI-Jero-terminal\identity.dat
+Connections > Open identity folder shows the exact directory. This is
+a raw, unencrypted 32-byte private key. Keep it secret. Back it up securely.
+Never paste it into chat, place it in Studio or upload it to Drive.
+No key ships in this ZIP. If you deliberately want an existing CETI identity,
+close both launchers and back up both keys before placing a trusted copy in
+the above directory. This also changes which vector notes and jobs appear.
+Plain chat history remains per installation. There is no automatic peer sync.
+
+The node ID, compressed public key and fingerprint use the CETI Node hub
+format. Identity files are not wallets. See Connections for public details.
+Missions > Vector memory indexes explicit notes with EmbeddingGemma 300M Q8
+on CPU (334 MB first use). Find related performs a local similarity search.
+Up to three relevant notes inform local Heretic and CETI Node prompts.
+Unpin a note with Forget. Cloud routes do not receive these notes automatically.
+The index and worker queue live in runtime/hub*.sqlite. Back up these files
+when the app is closed. The database stores prompts and outputs in plaintext.
+
+BACKGROUND WORKER
+The desktop runs one persistent worker while open or minimized. To run without
+the UI, close the desktop and double-click Background worker.cmd in the same
+folder. Use Ctrl+C to stop the console before reopening the desktop. No service
+or login task is installed. Jobs wait when the laptop is off or asleep.
+The worker serializes model work. Use Missions to pause, cancel, retry, or
+view the saved output. In-flight tasks may restart after interruption.
+Pausing affects the next job. A cancelled remote Kaggle session still needs
+to be managed on Kaggle. No scheduled job can automatically submit to Kaggle.
+
+Missions > Research & renders supports immediate and timed topic searches.
+Choose once, hourly, 24 hours or weekly. The topic goes to English Wikipedia.
+Local Heretic summarizes the returned excerpts. Check the sources in the
+Studio Markdown report. This is a topic brief, not a full literature review.
+Missed repetitions collapse to one run. Cancel the next occurrence to end a
+series. The separate chat mission queue still needs the desktop interface.
+
+Test bench defaults to five minutes. Select 1, 5, 10 or 15 minutes per run.
+Queue WHPX run schedules one reviewed code snapshot. Code and results are
+stored locally. No shell commands run on the host. QEMU uses a fresh guest.
+
+WORKSTATION AND WORLD
+Use the DEC or SUN selector to switch the console and typeface. The function
+keys below the screen also work from the keyboard. F4 is the VM test bench.
+F5 opens Jero world, including the scene gallery and Launch game. The original
+Jero Terminal: The Source opens from World/index.html in your browser, in a
+separate environment from the Python desktop. Use the same browser profile
+and location to continue saves. Game state is not shared with chat. The
+browser game has its own optional WebGPU model. The desktop agent can help
+write scenes from Studio/archive.md.
+
+AGENT WORKFLOW
+Try "Use the python tool to propose a script for QEMU that prints 30 days
+in hours." Review draft > Run in QEMU > Review with Mya. This last action
+fills a local prompt. Press Send after checking it. You decide whether to
+apply a change. Studio > List files > Open loads an existing text file.
+Use Ask Mya to edit and describe the change, review the resulting draft
+and use Review changes to inspect a diff. Back up and apply writes only
+the revision shown and copies the original to Studio/History.
+Reference desk queries English Wikipedia only. Select Review with Mya to
+stage a local summary. Scheduled mission persists a single one-time local
+prompt. Background timers can be delayed during sleep or minimization.
+This is a bounded desktop harness. It does not operate other applications,
+browse arbitrary sites, or supply the full set of hosted Dot or Muse tools.
+
+QEMU TEST BENCH
+Use an installed 64-bit QEMU or press Install QEMU (WinGet, may prompt
+for administrator approval). For the default WHPX mode enable Windows
+Hypervisor Platform and firmware virtualization, then reboot if necessary.
+Use up-to-date QEMU. If hardware acceleration is unavailable, select
+Software for trusted code only. QEMU explicitly cautions against treating
+TCG as a guest isolation guarantee. Review all code before running.
+https://www.qemu.org/docs/master/system/security.html
+
+First use retrieves pinned Alpine 3.22 kernel and package files from
+dl-cdn.alpinelinux.org and builds an in-memory Linux root filesystem.
+The upstream release directory can rotate. A checksum error or missing
+package stops setup. Do not disable checks. No host-shell fallback.
+Each run is a fresh 512 MB guest with a non-root runner, no networking
+or shared folders, no persistent disk, 300 seconds by default and 128 KB combined
+console output. Python 3.12 standard library and BusyBox shell are
+available. Only the submitted code enters the VM. Guest files do not
+return. Kaggle is separate and sends reviewed notebook code online.
+
+ART AND TESTS
+Game and artwork from https://github.com/virtuehearts/jero-terminal
+revision e29b79d37698c0dfbd1548d59519960acfbe7ba7. See World/LICENSE.
+Fonts and workstation palettes adapted from the supplied terminal pack
+https://ceti.darknet.ca/terminals/sun (see Terminal-pack-license.txt).
+No manufacturer affiliation. DEC and Sun are interface themes.
+Linux test results include QEMU 10.0.13 TCG Python and shell execution
+as UID 1000, return code handling, live Heretic file read and Python draft,
+the original World/test_game.js suite, and Chromium bridge UI checks.
+Windows WHPX, installer and RTX performance remain unverified.
+
+PERSISTENCE
+Messages are stored per route, with memory, notebook code, run IDs, queue
+and hardware controls in runtime/desktop.json. Studio contains your files.
+Only recent turns fit the 4096-token context. Put important facts into
+Missions > Project memory and save. The Studio tools can list, search and
+read small text files or propose new files and Python notebooks. Up to five
+model turns per task. No unrestricted shell. Check generated code before use.
+To run batches use Queue then Missions > Run queue. Minimize either window
+to keep running. Optional resume restarts unfinished local tasks on next app
+launch. Closing the application stops local work. This preview does not run
+a hidden Windows service. A task interrupted before saving may run again.
+Avoid running two copies. Back up Studio and desktop.json before updating.
+Local state, outputs and diagnostic logs are plaintext. Do not share runtime.
+Do not put keys in messages, notebooks or Studio. API fields are session only.
+
+CETI NODE
+Select CETI Node for a running ceti-node hub chat engine. It uses the local
+POST /v1/chat/completions on HUB_CHAT_PORT (default 8080, adjustable under
+Connections) like hub/servers.py. Use the model port, not the web UI.
+Start the node separately. Unload its model before MOSS to free VRAM.
+The desktop has its own profile, Studio and history. It does not copy node
+keys, replicate the ledger, run peer services or synchronize hub memory.
+The included Mya persona adapts the original node tone. No SICHI LoRAs.
+
+IMAGES
+Images > Queue renders uses the unchanged MOSS-Image-Uncensored-Q8_0
+bundle, including Qwen3.5-9B-Q8_0, tokenizer and Flux2 VAE. First use
+downloads 15.52 GB plus the renderer. Allow 25 GB of free SSD space or more.
+The model assets are verified with SHA-256 when downloaded.
+
+Put --- on its own line between prompts. Choose copies and optional start
+time. Each image gets a different random seed. Up to 32 jobs per submission.
+Finished files appear in Studio. Use Open result to preview an output.
+The app stops its internal Heretic and EmbeddingGemma servers and waits for
+them to exit before launching each render. Chat reloads on demand. External
+CETI Node servers and unrelated programs are not stopped by the desktop.
+
+6 GB RTX / 16 GB Windows preset
+- Chat requests all Heretic layers on the selected Vulkan device. The 4-bit
+  chat model and its 4096-token cache may use less than the available VRAM.
+- GPU first for MOSS with 5.5 GiB managed VRAM target. Automatic placement
+  moves weights to available RAM or disk. The host weight budget is computed
+  from available RAM at render start, subtracting 2.5 GiB and rounding down
+  to whole GiB, with a 1 to 11 GiB range. Under 3 GiB free, the job stops.
+  These are managed budgets. Driver, Windows and other allocations vary.
+- 512 by 512, CFG 3, 30 steps, tiled VAE and unbatched guidance. Renders
+  may be slow. Leave the Windows page file system-managed. If needed, choose
+  Lower memory before submitting a new job (4.25 GiB VRAM, up to 6 GiB
+  host weights). Retry repeats the old settings. GPU blank detects RTX.
+  Connections accepts a manual Vulkan index if automatic selection is wrong.
+- Images and Connections show RAM and, where NVIDIA SMI is available, total
+  device VRAM usage. These readings include other applications.
+Use original characters and respect model terms and people's privacy.
+
+VOICE
+Play original sample works immediately. Speak or Generate WAV sets up a
+separate CPU Pocket TTS environment and downloads speech weights. For voice
+conditioning, accept the terms at https://huggingface.co/kyutai/pocket-tts
+and enter a read token under Voice if needed. Up to 700 characters per clip.
+WAVs and renders are saved in Studio.
+
+ONLINE ROUTES
+Choose a provider in the header. Connections holds session keys. Requests
+send that route's recent conversation and persona to the selected provider.
+OpenRouter uses openrouter/free, subject to availability and quotas.
+NVIDIA uses its hosted API and editable model ID. AMD requires a running
+OpenAI-compatible AMD deployment, its key, model ID and HTTPS base ending
+in /v1, or an HTTP tunnel at 127.0.0.1. Compute may incur charges.
+No automatic cloud fallback. A remote route does not receive project memory
+or local tools. Never paste private data into an untrusted provider.
+If you change AMD endpoints, clear the AMD chat and replace its key first.
+
+KAGGLE
+Ask the local agent to draft a Python notebook, review it and open Research.
+Or paste Python into the editor. Enter your Kaggle username and API token
+from https://www.kaggle.com/settings/account . Use Launch private run.
+Only the editor code becomes a single-cell notebook. The Kaggle CLI is
+installed on demand. GPU and internet are optional, subject to permissions.
+Jobs run remotely even if the desktop closes. Status and Download outputs
+use the selected saved run. Outputs go to a new Studio subdirectory.
+To analyze a result with Mya, copy a short text report into Studio's root.
+Local Stop cannot cancel a remote job. Manage it on Kaggle.
+
+TROUBLESHOOTING
+If setup fails, verify your network, WebView2 runtime and Windows policy.
+Do not disable security protections. Retry the launcher after correcting the
+problem. Check runtime/engine.log for chat and runtime/job.log for other jobs.
+To rebuild the Python environment remove only runtime/env while closed.
+To uninstall delete the extracted folder after backing up your data. uv and
+Hugging Face may also keep shared downloads in your Windows user profile.
+
+SOURCE AND TEST NOTES
+Adapted persona.md, tts/data/voices/mya-03.wav and API contract from
+https://github.com/virtuehearts/ceti-node (tree f24429d588cd11f9cd62c8ea61da00e0adbb76d4).
+Portrait from https://ceti.darknet.ca/mya04/mya-mirror.webp .
+Original project assets belong to their respective owners. Review rights
+before redistribution. External downloads retain their own model licenses.
+See assets.json for pinned downloads, sizes and digests. Other dependencies
+include cryptography 46.0.5, pywebview 6.2.1, Pocket TTS 4.0.1, CPU Torch and Kaggle CLI 2.2.6.
+Local inference model by mufasabrownie, MOSS bundle by MobiusDevelopment.
+Community models may make errors and their behaviour is not guaranteed.
+
+Tested on Linux with matching llama.cpp b9500 CPU and verified Heretic GGUF
+for file reading, conversation and a save proposal. Chromium UI tested with
+a Python bridge and simulated chat completion. Offline tests run with
+runtime\env\Scripts\python.exe -m unittest from the extracted directory.
+Windows startup, RTX execution, full image renders, generated speech, live
+node and external accounts require testing on the target installation.
+
+UPGRADING FROM 0.2
+Close the old copy first. Extract 0.3 into a new writable directory.
+Copy only runtime/desktop.json, your Studio files, and any large model
+files that you already downloaded in runtime (keep their relative paths).
+Do not copy virtual environments. The setup launcher installs the new
+dependencies. If your old GPU setting was 0 and Windows lists the integrated
+GPU first, clear the GPU number under Connections to enable RTX detection.
+
+0.3 VALIDATION
+16 offline tests, live CPU EmbeddingGemma retrieval, a live Wikipedia and
+Heretic research job, cross-check with CETI Node's identity implementation,
+and a QEMU job lasting beyond the original 60-second limit. Verified process
+release before two simulated renderer calls. No real Windows RTX render test.

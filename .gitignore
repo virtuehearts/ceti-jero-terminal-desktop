@@ -1,0 +1,23 @@
+# Runtime state — never commit
+runtime/
+Studio/History/
+*.dat
+identity.dat
+.env
+.env.*
+desktop.json
+hub*.sqlite
+hub*.sqlite-*
+*.sqlite
+*.sqlite-*
+__pycache__/
+*.pyc
+node-state/
+seen-nonces.json
+ledger.jsonl
+# Local model / render caches
+*.gguf
+*.safetensors
+# OS noise
+.DS_Store
+Thumbs.db
