@@ -845,6 +845,49 @@
           font-size: 12px;
         }
       }
+
+      /* 0.5 command center — Mya inside the app, JT-98 console */
+      #home { overflow: auto; padding: 18px; }
+      .cc-hero { display: grid; grid-template-columns: 240px 1fr; gap: 18px; }
+      .cc-hero img { width: 240px; height: 300px; object-fit: cover;
+        object-position: center 25%; border: 3px inset #8fa8ae; display: block; }
+      .cc-brief { background: #22343d; color: #b7f2f1;
+        border: 3px inset #8fa8ae; padding: 16px 18px;
+        font-family: Consolas, monospace; }
+      .cc-brief .who { letter-spacing: 3px; font-size: 13px; color: #9fc3c9; }
+      .cc-brief p { margin: 8px 0; line-height: 1.55; font-size: 16px; }
+      .cc-vox { display: inline-block; margin-top: 6px; letter-spacing: 2px;
+        font-size: 13px; border: 2px solid #6f929b; padding: 5px 10px; }
+      .cc-vox.on { color: #57e389; border-color: #57e389; }
+      .cc-suggest { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .cc-suggest button, .cc-panel { text-align: left; }
+      .cc-prompt { display: flex; gap: 12px; align-items: center;
+        margin-top: 16px; font-family: Consolas, monospace; }
+      .cc-prompt label { color: #b7f2f1; font-size: 18px; letter-spacing: 2px; }
+      .cc-prompt input { flex: 1; background: #2b414c; border: 2px solid #6f929b;
+        color: #e6fffc; border-radius: 0; }
+      .cc-prompt .enter { background: #c8f6f2; color: #22343d; border: 0;
+        letter-spacing: 2px; border-radius: 0; }
+      .cc-out { white-space: pre-wrap; color: #b7f2f1; margin-top: 10px;
+        font-family: Consolas, monospace; line-height: 1.55; }
+      .cc-panels { display: grid; gap: 14px; margin-top: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+      .cc-panel { background: #bcc9cc; color: #22343d;
+        border: 2px inset #e8f0f0; border-radius: 0; padding: 14px 16px;
+        font-family: Consolas, monospace; width: 100%; }
+      .cc-panel:hover { outline: 2px solid #33505c; }
+      .cc-panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: 2px;
+        color: #33505c; }
+      .cc-panel p { margin: 4px 0; font-size: 14px; line-height: 1.5;
+        font-weight: 400; }
+      .cc-scene { width: 100%; height: 150px; object-fit: cover;
+        object-position: center 30%; border: 3px inset #8fa8ae;
+        display: block; margin-bottom: 14px; }
+      .cc-panel img { width: calc(100% + 32px); height: 74px;
+        object-fit: cover; object-position: center 35%; display: block;
+        margin: -14px -16px 10px; }
+      @media (max-width: 760px) { .cc-hero { grid-template-columns: 1fr; }
+        .cc-hero img { width: 100%; height: 240px; } }
     </style>
   </head>
   <body data-theme="sun">
@@ -861,7 +904,7 @@
     </aside>
     <main>
       <header>
-        <strong id="title">Command deck</strong>
+        <strong id="title">Command center</strong>
         <div class="spacer"></div>
         <span class="jt98">JT-98</span><span class="jt98sub">NODE CONSOLE</span>
         <span class="jt98mock">MYA // DESKTOP SYSTEM</span>
@@ -879,7 +922,27 @@
         </select>
       </header>
       <div hidden id="notice"></div>
-      <section id="chat">
+
+      <section id="home">
+        <img class="cc-scene" id="ccScene" alt="Jero Terminal world" />
+        <div class="cc-hero">
+          <img src="MYA_URI" alt="Mya" />
+          <div class="cc-brief">
+            <div class="who">MYA // COMMAND CENTER FOR CETI</div>
+            <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
+            <span class="cc-vox on" id="ccVox">VOX ● ALWAYS ON</span>
+            <div class="cc-suggest" id="ccSuggest"></div>
+            <div class="cc-prompt">
+              <label for="ccCmd">NODE&gt;</label>
+              <input id="ccCmd" placeholder="Type help, status, briefing — or talk to Mya" autocomplete="off" />
+              <button class="enter" id="ccEnter">ENTER ↵</button>
+            </div>
+            <div class="cc-out" id="ccOut"></div>
+          </div>
+        </div>
+        <div class="cc-panels" id="ccPanels"></div>
+      </section>
+      <section id="chat" hidden>
         <div id="thread"></div>
         <audio id="audio" hidden controls></audio>
         <div class="compose">
@@ -1298,6 +1361,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         chain = Promise.resolve(),
         oldRoute = "Local";
       const tabs = {
+        home: ["00", "Command center"],
         chat: ["01", "Command deck"],
         tasks: ["02", "Missions"],
         studio: ["03", "Studio files"],
@@ -1337,7 +1401,95 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         b.prepend(el("i", icon));
         $("nav").append(b);
       }
-      go("chat");
+      go("home");
+
+      let ccState = null;
+      function renderHome(cc) {
+        if (!cc) return;
+        ccState = cc;
+        $("ccBrief").replaceChildren(
+          ...(cc.briefing || []).map((line) => el("p", line)),
+        );
+        const vox = $("ccVox");
+        const on = cc.voice_on && !cc.voice_muted;
+        vox.textContent = cc.voice_speaking
+          ? "VOX ● SPEAKING"
+          : on
+            ? "VOX ● ALWAYS ON"
+            : "VOX ○ MUTED/OFF";
+        vox.classList.toggle("on", !!on);
+        $("ccSuggest").replaceChildren(
+          ...(cc.suggestions || []).map((sug) =>
+            button(sug.label, () => go(sug.target)),
+          ),
+        );
+        // Reuse artwork already inlined once (hero + world banner)
+        // so the single-file app stays lean; generated terminal
+        // pages carry per-panel scene art from World/assets.
+        const artSrcs = [
+          document.querySelector(".cc-hero img")?.src,
+          $("worldHero")?.src,
+        ].filter(Boolean);
+        if ($("ccScene") && artSrcs[1]) $("ccScene").src = artSrcs[1];
+        $("ccPanels").replaceChildren(
+          ...(cc.panels || []).map((panel) => {
+            const card = el("button", "", "cc-panel");
+            const art = document.createElement("img");
+            art.src = artSrcs[panel.title.length % artSrcs.length] || "";
+            art.alt = "";
+            card.append(art);
+            card.append(el("h2", panel.title));
+            for (const line of panel.lines) card.append(el("p", line));
+            card.onclick = () => go(panel.target);
+            return card;
+          }),
+        );
+        $("myaPresence").textContent =
+          (cc.briefing && cc.briefing[1]) ||
+          "Mya: I live in this system. Voice always on.";
+      }
+      function ccRun() {
+        const raw = $("ccCmd").value.trim();
+        if (!raw) return;
+        $("ccCmd").value = "";
+        const cmd = raw.toLowerCase();
+        const out = [];
+        const cc = ccState || {};
+        if (cmd === "help")
+          out.push("commands: status · briefing · jobs · approvals · ledger · gallery · projects · voice · workers · whoami — anything else goes to Mya in chat");
+        else if (cmd === "briefing") out.push(...(cc.briefing || []));
+        else if (cmd === "status")
+          out.push(
+            "node " + (cc.node_id || "unregistered"),
+            "pending " + cc.pending + " · queued " + cc.queued + " · running " + cc.running,
+            "heartbeat " + (cc.heartbeat_label || "none"),
+            "ledger height " + cc.ledger_height + " · " +
+              (cc.ledger_ok === true ? "verified" : cc.ledger_ok === false ? "CHECK FAILED" : "not verified"),
+          );
+        else if (cmd === "jobs" || cmd === "approvals") { go("tasks"); return; }
+        else if (cmd === "gallery") { go("canvas"); return; }
+        else if (cmd === "projects") { go("world"); return; }
+        else if (cmd === "voice") { go("voice"); return; }
+        else if (cmd === "workers") { go("sandbox"); return; }
+        else if (cmd === "ledger")
+          out.push("ledger height " + cc.ledger_height + " · " +
+            (cc.ledger_ok === true ? "regula_core: OK · block ledger: OK"
+             : cc.ledger_ok === false ? "CHECK FAILED" : "not verified yet"));
+        else if (cmd === "whoami")
+          out.push((cc.node_id || "unregistered") + " · " + (cc.fingerprint || "") +
+            " · identity " + (cc.identity_status || "unknown"));
+        else {
+          go("chat");
+          $("prompt").value = raw;
+          $("prompt").focus();
+          return;
+        }
+        $("ccOut").textContent = "NODE> " + raw + "\n" + out.join("\n");
+      }
+      $("ccEnter").onclick = ccRun;
+      $("ccCmd").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") ccRun();
+      });
       function notice(s = "") {
         $("notice").hidden = !s;
         $("notice").textContent = s;
@@ -1768,6 +1920,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             $("status").textContent =
               (b.paused ? "Queue paused · " : "") + b.progress;
           $("limits").textContent = b.plan;
+          renderHome(b.command_center);
           const snap = JSON.stringify([b.jobs, b.paused, b.memories]);
           if (snap === lastBoard) return;
           lastBoard = snap;
@@ -2137,6 +2290,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         runs();
         showPlan();
         board();
+        try {
+          const brief = await api.briefing();
+          renderHome(brief.command_center);
+        } catch {}
         setInterval(board, 1600);
         setInterval(meter, 3000);
         setInterval(scheduled, 5000);

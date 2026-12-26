@@ -8,7 +8,21 @@
   python -m node.cli list
   python -m node.cli approve <envelope_hash> --role mya --reason "..."
   python -m node.cli reject  <envelope_hash> --role mya --reason "..."
+  python -m node.cli queue render --prompt "..." --project jero-terminal
+  python -m node.cli queue kaggle --topic "..." --gpu-hours 2
+  python -m node.cli queue cloud --provider nvidia --task "..."
+  python -m node.cli queue worker --task "..." --minutes 60
+  python -m node.cli queue schedule --when "daily 02:00" --goal "..."
+  python -m node.cli results
+  python -m node.cli approver --role mya --node-id hub... --public-key <hex>
   python -m node.cli poll-once          # laptop side; dry-run default
+
+Mya-side connection (this box -> laptop): Mya holds her own
+identity.dat here; only her node id + public key go into the
+laptop's node/policy.json trusted_approvers (approver command).
+She proposes/queues signed envelopes into jobs/proposals (repo
+transport today, relay-ready format), approves within tier, and
+reads signed results from jobs/results.
   python -m node.cli verify-ledger
 
 Identity: --identity PATH, else $CETI_IDENTITY, else
@@ -134,6 +148,87 @@ def _decide(args, verdict):
           f"({ident.node_id}) -> {path}")
 
 
+QUEUE_KINDS = {
+    "render": "render_batch", "kaggle": "kaggle_launch",
+    "cloud": "cloud_inference", "worker": "qemu_worker",
+    "schedule": "schedule", "research": "research",
+}
+
+
+def cmd_queue(args):
+    """Friendly queue shortcuts for the Mya side (and laptop alike)."""
+    ident = _identity(args)
+    transport = RepoTransport(_root(args))
+    kind = args.kind
+    if kind == "render":
+        payload = {"prompt": args.prompt or args.task or "",
+                   "project": args.project or "",
+                   "jtpixel": not args.no_jtpixel,
+                   "images": args.images}
+        cost = {"images": args.images,
+                "gpu_hours": round(0.1 * args.images, 2)}
+    elif kind == "kaggle":
+        payload = {"topic": args.topic or args.task or "",
+                   "kernel": args.kernel or ""}
+        cost = {"gpu_hours": args.gpu_hours}
+    elif kind == "cloud":
+        payload = {"provider": args.provider, "model": args.model or "",
+                   "task": args.task or ""}
+        cost = {"estimated_tokens": args.tokens, "free_tier": True}
+    elif kind == "worker":
+        payload = {"task": args.task or "", "vcpus": args.vcpus,
+                   "ram_mb": args.ram_mb, "minutes": args.minutes,
+                   "model": args.model or "local"}
+        cost = {"minutes": args.minutes, "vcpus": args.vcpus,
+                "ram_mb": args.ram_mb}
+    elif kind == "schedule":
+        payload = {"when": args.when or "", "goal": args.task or ""}
+        cost = {}
+    else:  # research
+        payload = {"topic": args.topic or args.task or ""}
+        cost = {"minutes": args.minutes}
+    envelope = envelope_mod.make_envelope(
+        ident, QUEUE_KINDS[kind], payload, cost=cost,
+        ttl_seconds=args.ttl)
+    tier, reasons = policy_mod.classify(envelope, _policy(args))
+    path = transport.put_proposal(envelope)
+    _ledger(args).append("proposal", envelope["envelope_hash"],
+                         {"job_type": QUEUE_KINDS[kind], "tier": tier,
+                          "queued_by": ident.node_id})
+    print(f"queued {kind} {envelope['envelope_hash']}")
+    print(f"tier: {tier} ({'; '.join(reasons)})")
+    print(f"written: {path} — laptop polls jobs/proposals")
+
+
+def cmd_results(args):
+    transport = RepoTransport(_root(args))
+    for result in transport.results():
+        print(f"{result.get('envelope_hash', '')[:16]}... "
+              f"{result.get('status', '')} "
+              f"executor={result.get('executor', '')} "
+              f"{result.get('summary', '')}")
+
+
+def cmd_approver(args):
+    """Register a trusted approver (public identity only) in policy."""
+    path = Path(args.policy) if args.policy else (
+        _root(args) / "node" / "policy.json")
+    policy = policy_mod.load_policy(path)
+    trusted = policy.setdefault("trusted_approvers", {})
+    entries = trusted.setdefault(args.role, [])
+    if args.node_id not in entries:
+        entries.append(args.node_id)
+    approvers = policy.setdefault("approvers", {})
+    approvers[args.node_id] = {"role": args.role,
+                               "public_key": args.public_key or ""}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(policy, indent=2, sort_keys=True) + "\n",
+                    "utf8")
+    print(f"trusted approver {args.role}: {args.node_id} -> {path}")
+    print("public key only; the private key never leaves its machine")
+
+
+
 def cmd_poll_once(args):
     ident = _identity(args)
     root = _root(args)
@@ -221,6 +316,35 @@ def main(argv=None):
         p.add_argument("--role", required=True, choices=("mya", "jero"))
         p.add_argument("--reason", default="")
         p.set_defaults(func=lambda args, v=verdict: _decide(args, v))
+
+    p = sub.add_parser("queue")
+    p.add_argument("kind", choices=sorted(QUEUE_KINDS))
+    p.add_argument("--task", default="")
+    p.add_argument("--prompt", default="")
+    p.add_argument("--topic", default="")
+    p.add_argument("--kernel", default="")
+    p.add_argument("--project", default="")
+    p.add_argument("--no-jtpixel", action="store_true")
+    p.add_argument("--images", type=int, default=8)
+    p.add_argument("--gpu-hours", type=float, default=2.0)
+    p.add_argument("--provider", default="nvidia",
+                   choices=("amd", "openrouter", "nvidia"))
+    p.add_argument("--model", default="")
+    p.add_argument("--tokens", type=int, default=8000)
+    p.add_argument("--vcpus", type=int, default=2)
+    p.add_argument("--ram-mb", type=int, default=4096)
+    p.add_argument("--minutes", type=int, default=60)
+    p.add_argument("--when", default="")
+    p.add_argument("--ttl", type=int, default=86400)
+    p.set_defaults(func=cmd_queue)
+
+    sub.add_parser("results").set_defaults(func=cmd_results)
+
+    p = sub.add_parser("approver")
+    p.add_argument("--role", required=True, choices=("mya", "jero"))
+    p.add_argument("--node-id", required=True)
+    p.add_argument("--public-key", default="")
+    p.set_defaults(func=cmd_approver)
 
     p = sub.add_parser("poll-once")
     p.add_argument("--live", action="store_true",

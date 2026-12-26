@@ -1,0 +1,144 @@
+"""LoRAs shipped with the CETI Jero Terminal release.
+
+The JT pixel style LoRA (trigger `jtpixel`) is a bundled release
+asset for the MOSS uncensored stack. Training outputs land in
+loras/; until then the manifest says pending and no hash exists —
+hashes are filled from the real artifact, never fabricated.
+Release packaging verifies the hash and fails loud if missing.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+
+MANIFEST_SCHEMA = "ceti-lora-manifest/1"
+REQUIRED = ("name", "trigger", "train_base", "generate_on", "files",
+            "license")
+
+
+def manifest_path(root):
+    return Path(root) / "loras" / "manifest.json"
+
+
+def load_manifest(root):
+    path = manifest_path(root)
+    if not path.exists():
+        raise FileNotFoundError(f"LoRA manifest missing: {path}")
+    data = json.loads(path.read_text("utf-8"))
+    validate_manifest(data)
+    return data
+
+
+def validate_manifest(data):
+    if data.get("schema") != MANIFEST_SCHEMA:
+        raise ValueError("unknown LoRA manifest schema")
+    loras = data.get("loras")
+    if not isinstance(loras, list) or not loras:
+        raise ValueError("manifest has no loras")
+    for lora in loras:
+        for key in REQUIRED:
+            if not lora.get(key):
+                raise ValueError(f"lora missing {key}: {lora.get('name')}")
+        if lora.get("status") == "ready" and not lora.get("sha256"):
+            raise ValueError(
+                f"{lora['name']} marked ready without sha256")
+    return data
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def lora_status(root, name="jtpixel-style"):
+    """Honest status: pending / ready / missing / hash-mismatch."""
+    try:
+        manifest = load_manifest(root)
+    except (OSError, ValueError) as exc:
+        return {"name": name, "status": "manifest-error",
+                "label": f"{name} LoRA: manifest error ({exc})"}
+    lora = next((x for x in manifest["loras"] if x["name"] == name), None)
+    if lora is None:
+        return {"name": name, "status": "unknown",
+                "label": f"{name} LoRA: not in manifest"}
+    gguf = Path(root) / "loras" / lora["files"]["gguf"]
+    if lora.get("status") != "ready" or not gguf.exists():
+        return {"name": name, "status": "pending", "trigger": lora["trigger"],
+                "label": f"{lora['label']}: pending training "
+                         f"(trigger {lora['trigger']})",
+                "lora": lora}
+    actual = sha256_file(gguf)
+    if actual != lora["sha256"]:
+        return {"name": name, "status": "hash-mismatch",
+                "label": f"{lora['label']}: HASH MISMATCH — do not ship",
+                "lora": lora, "actual_sha256": actual}
+    return {"name": name, "status": "ready", "trigger": lora["trigger"],
+            "sha256": actual, "size_bytes": gguf.stat().st_size,
+            "label": f"{lora['label']}: ready · sha256 {actual[:12]}…",
+            "lora": lora, "path": str(gguf)}
+
+
+def stack_for_render(root, project=None, use_jtpixel=None, weight=None):
+    """LoRA stack for a render job.
+
+    Default: jtpixel stacked on the MOSS uncensored stack for Jero
+    Terminal project renders. Toggleable per job. If enabled but the
+    artifact is still pending, fail loud rather than silently render
+    without the style the job asked for.
+    """
+    manifest = load_manifest(root)
+    lora = manifest["loras"][0]
+    if use_jtpixel is None:
+        use_jtpixel = project in (lora.get("default_for_projects") or [])
+    if not use_jtpixel:
+        return {"enabled": False, "loras": [], "prompt_tag": "",
+                "trigger": ""}
+    status = lora_status(root, lora["name"])
+    if status["status"] != "ready":
+        raise ValueError(
+            f"{lora['label']} is {status['status']} — training outputs "
+            "have not landed in loras/ yet. Render with jtpixel off, "
+            "or wait for the artifact.")
+    weight = lora.get("default_weight", 1.0) if weight is None else weight
+    stem = Path(lora["files"]["gguf"]).stem
+    return {
+        "enabled": True,
+        "loras": [{
+            "name": lora["name"],
+            "trigger": lora["trigger"],
+            "file": lora["files"]["gguf"],
+            "sha256": status["sha256"],
+            "weight": weight,
+            "stacks_with": lora.get("stacks_with", []),
+        }],
+        "prompt_tag": f"<lora:{stem}:{weight}>",
+        "trigger": lora["trigger"],
+    }
+
+
+def sidecar_records(stack):
+    """Gallery JSON sidecar LoRA records from a render stack."""
+    return [dict(record) for record in stack.get("loras", [])]
+
+
+def package_check(root):
+    """Release gate: every manifest LoRA present + hash-verified.
+
+    Raises with a plain message when anything is missing — a release
+    without its LoRA does not ship silently.
+    """
+    manifest = load_manifest(root)
+    checked = []
+    for lora in manifest["loras"]:
+        status = lora_status(root, lora["name"])
+        if status["status"] != "ready":
+            raise ValueError(
+                f"release blocked: {lora['label']} is "
+                f"{status['status']} ({status['label']}). "
+                "Land the artifact in loras/, fill sha256/size in "
+                "loras/manifest.json, then package.")
+        checked.append(status)
+    return checked

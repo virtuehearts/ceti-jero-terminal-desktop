@@ -79,10 +79,14 @@ class WhatsAppTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             whatsapp.stage_intent("+1-555", "status", None)
 
-    def test_never_whatsapp_types_refused(self):
-        with self.assertRaises(PermissionError):
-            whatsapp.stage_intent("+1-555", "approve abcdef012345",
-                                  "+1-555", job_type="publish")
+    def test_publish_types_need_confirmation_step(self):
+        # 0.5: publish/spend/destructive stage only with an explicit
+        # confirmation step; a single message never signs them.
+        staged = whatsapp.stage_intent(
+            "+1-555", "approve abcdef012345", "+1-555",
+            job_type="publish")
+        self.assertTrue(staged["needs_confirmation"])
+        self.assertTrue(staged["needs_signed_decision"])
 
     def test_bad_command_refused(self):
         with self.assertRaises(ValueError):

@@ -97,6 +97,7 @@ const COMMANDS = {
   help: function () { lines([
     'commands (read-only — approvals are signed decisions via the node CLI):',
     '  status    node, queue, approvals, ledger',
+    '  briefing  command-center briefing',
     '  jobs      proposals and their state',
     '  approvals pending decisions',
     '  ledger    ledger height and chain state',
@@ -112,8 +113,12 @@ const COMMANDS = {
     'queued    ' + STATE.queued + ' job(s)',
     'pending   ' + STATE.pending + ' approval(s)',
     'ledger    height ' + STATE.ledger_height + ' · ' + STATE.ledger_state,
-    'regula_core: OK',
+    'regula_core: ' + STATE.ledger_state,
     'block ledger: ' + STATE.ledger_state]); },
+  briefing: function () {
+    if (!STATE.briefing || !STATE.briefing.length) {
+      say('Mya: No briefing loaded.', 'mya'); return; }
+    STATE.briefing.forEach(function (l) { say(l, 'mya'); }); },
   jobs: function () {
     if (!STATE.jobs.length) { say('Mya: No jobs on this console yet.', 'mya'); return; }
     STATE.jobs.forEach(function (j) {
@@ -271,9 +276,10 @@ def page(title, banner, state, body_html="", model_status="PROGRESS READY",
     state.setdefault("voice_speaking", False)
     state.setdefault("voice_queued", 0)
     state.setdefault("projects", [])
+    state.setdefault("briefing", [])
     boot = boot_lines if boot_lines is not None else [
         "CETI node console · darknet.ca Labs",
-        "regula_core: OK",
+        "regula_core: " + state["ledger_state"],
         "block ledger: " + state["ledger_state"],
     ]
     log_html = "".join(

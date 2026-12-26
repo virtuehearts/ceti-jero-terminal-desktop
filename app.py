@@ -642,6 +642,16 @@ def render(d):
     model, encoder, tok, vae = map(fetch, IMAGE)
     out = WORK / (stamp() + ".png")
     plan = placement(d, exe)
+    from node import loras as loras_mod
+
+    stack = loras_mod.stack_for_render(
+        ROOT, project=d.get("project"),
+        use_jtpixel=d.get("jtpixel"), weight=d.get("jtpixel_weight"))
+    prompt = d["prompt"]
+    if stack["enabled"]:
+        if stack["trigger"] not in prompt:
+            prompt = stack["trigger"] + ", " + prompt
+        prompt = prompt + " " + stack["prompt_tag"]
     seed = secrets.randbelow(2147483647)
     lastplan = " ".join(plan[:6])
     check()
@@ -660,7 +670,7 @@ def render(d):
             "-s",
             str(seed),
             "-p",
-            d["prompt"],
+            prompt,
             "-W",
             "512",
             "-H",
@@ -689,6 +699,7 @@ def render(d):
         "created_at": int(time.time()),
         "machine": station.identity["node_id"] if station else "",
         "envelope_hash": d.get("envelope_hash", ""),
+        "loras": loras_mod.sidecar_records(stack),
     }
     out.with_suffix(".json").write_text(
         json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
@@ -990,6 +1001,92 @@ def handle(d):
 STATE = RUN / "desktop.json"
 
 
+def command_center_state():
+    """Real state for Mya's command center (0.5). Unknown stays
+    unknown: quota unchecked, ledger unverified until verified."""
+    from node import command_center, hardware, heartbeat as hb, loras
+    from node.identity import identity_status
+    from node.ledger import Ledger
+    from node.projects import list_projects
+
+    listing = station.listing() if station else {"jobs": []}
+    jobs = listing.get("jobs", [])
+    ident = identity_status(station.home / "identity.dat") if station else {
+        "status": "missing", "node_id": "", "fingerprint": ""}
+    proposals, decisions, results = [], [], []
+    for kind, sink in (("proposals", proposals), ("decisions", decisions),
+                       ("results", results)):
+        folder = ROOT / "jobs" / kind
+        if folder.exists():
+            for path in sorted(folder.glob("*.json")):
+                try:
+                    sink.append(json.loads(path.read_text("utf8")))
+                except (ValueError, OSError):
+                    continue
+    decided = {d.get("envelope_hash") for d in decisions}
+    done = {r.get("envelope_hash") for r in results}
+    ledger_path = ROOT / "node-state" / "ledger.jsonl"
+    if ledger_path.exists():
+        ledger = Ledger(ledger_path)
+        ledger_ok, _ = ledger.verify()
+        ledger_height = len(ledger.entries())
+    else:
+        ledger_ok, ledger_height = None, 0
+    record = hb.HeartbeatStore(
+        ROOT / "node-state" / "heartbeat.json").load()
+    images = [p for p in WORK.iterdir()
+              if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")] \
+        if WORK.exists() else []
+    voice = VOICE.status()
+    state = {
+        "pending": sum(1 for p in proposals
+                       if p.get("envelope_hash") not in decided
+                       and p.get("envelope_hash") not in done),
+        "queued": sum(1 for j in jobs if j.get("state") == "queued"),
+        "running": sum(1 for j in jobs if j.get("state") == "running"),
+        "heartbeat_label": hb.age_label(record),
+        "heartbeat_stale": hb.is_stale(record),
+        "next_schedule": None,
+        "ledger_height": ledger_height,
+        "ledger_ok": ledger_ok,
+        "identity_status": ident.get("status", "missing"),
+        "node_id": ident.get("node_id", ""),
+        "fingerprint": ident.get("fingerprint", ""),
+        "voice_on": voice["tts_always_on"],
+        "voice_muted": voice["muted"],
+        "voice_speaking": voice["speaking"],
+        "voice_queued": voice["queued"],
+        "machines": ([{"display_name": "This laptop",
+                       "node_id": ident.get("node_id", ""),
+                       "status": "online"}]
+                     if ident.get("node_id") else []),
+        "models_loaded": {
+            "heretic": bool(proc and proc.poll() is None),
+            "gemma-vision": None,
+            "moss": False,
+            "embeddinggemma": None,
+        },
+        "quota": None,
+        "lora_label": loras.lora_status(ROOT)["label"],
+        "hardware_preset": "balanced",
+        "hardware_probe": hardware.probe(),
+        "gallery_images": len(images),
+        "gallery_sidecars": sum(
+            1 for p in images if p.with_suffix(".json").exists()),
+        "workers": [],
+        "projects": list_projects(),
+        "links": {"whatsapp": "not paired", "drive": "not paired"},
+        "last_decision": (
+            f"{decisions[-1].get('verdict', '?')} by "
+            f"{decisions[-1].get('role', '?')}" if decisions else ""),
+    }
+    state["briefing"] = command_center.briefing_lines(state)
+    state["suggestions"] = command_center.suggestions(state)
+    state["panels"] = command_center.panels(state)
+    return state
+
+
+
 class Bridge:
     def metrics(self):
         return hardware()
@@ -999,7 +1096,16 @@ class Bridge:
 
         ident = identity_status(station.home / "identity.dat")
         return dict(station.listing(), plan=lastplan,
-                    identity=ident, voice=VOICE.status())
+                    identity=ident, voice=VOICE.status(),
+                    command_center=command_center_state())
+
+    def briefing(self):
+        """Speak Mya's command-center briefing on open (mute respected
+        by the voice queue). Returns the lines for display."""
+        state = command_center_state()
+        VOICE.enqueue(" ".join(state["briefing"]), kind="system")
+        return dict(lines=state["briefing"], voice=VOICE.status(),
+                    command_center=state)
 
     def manage(self, d):
         try:
@@ -1087,6 +1193,7 @@ def html():
     return (
         (ROOT / "index.html")
         .read_text("utf8")
+        .replace("MYA_URI", inline(ROOT / "mya-mirror.webp", "image/webp"))
         .replace("PORTRAIT_URI", inline(ROOT / "World/assets/mya.webp", "image/webp"))
         .replace("HERO_URI", inline(ROOT / "World/assets/new0.webp", "image/webp"))
         .replace("JERO_URI", inline(ROOT / "World/assets/jero.webp", "image/webp"))

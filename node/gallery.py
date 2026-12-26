@@ -23,7 +23,7 @@ SIDECAR_SCHEMA = "ceti-image-sidecar/1"
 
 def write_sidecar(image_path, prompt, seed, model, model_sha256="",
                   negative_prompt="", size="", cfg=None, steps=None,
-                  machine="", envelope_hash="", extra=None, now=None):
+                  machine="", envelope_hash="", loras=None, extra=None, now=None):
     image_path = Path(image_path)
     sidecar = {
         "schema": SIDECAR_SCHEMA,
@@ -37,6 +37,7 @@ def write_sidecar(image_path, prompt, seed, model, model_sha256="",
         "created_at": int(time.time() if now is None else now),
         "machine": machine,
         "envelope_hash": envelope_hash,
+        "loras": loras or [],
     }
     if extra:
         sidecar["extra"] = extra

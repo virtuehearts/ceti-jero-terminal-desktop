@@ -16,6 +16,7 @@ it executed appear there.
 import html
 from pathlib import Path
 
+from . import command_center
 from . import console
 from . import heartbeat as hb
 
@@ -111,7 +112,7 @@ def render_machine_page(machine, proposals, decisions, results,
 · theme {_esc(machine.get('terminal_theme', 'sun'))}<br>
 status: {_esc(machine.get('status', 'unknown'))}<br>
 capabilities: {_esc(caps)}<br>
-regula_core: OK<br>
+regula_core: {'OK' if ledger_ok else 'CHECK FAILED'}<br>
 block ledger: {'OK' if ledger_ok else 'CHECK FAILED'}</p>
 <h2>JOBS</h2>
 <table><tr><th>envelope</th><th>type</th><th>state</th></tr>
@@ -162,7 +163,7 @@ def render_index(machines, proposals=(), decisions=(), results=(),
 <table><tr><th>machine</th><th>node</th><th>role</th><th>status</th><th>queue</th></tr>
 {''.join(items) or '<tr><td colspan="5" class="dim">no machines registered</td></tr>'}
 </table>
-<p><a href="approvals.html">Approvals / jobs view</a></p>
+<p><a href="command-center.html">Mya // CETI command center</a> · <a href="approvals.html">Approvals / jobs view</a></p>
 <p class="dim">One terminal per machine. Read-only; approvals are signed
 decisions through the node CLI.</p></div>
 """
@@ -258,6 +259,46 @@ def generate(root, registry, transport, ledger_ok=True, ledger_height=0,
                                   ledger_ok=ledger_ok,
                                   ledger_height=ledger_height), "utf-8")
     written.append(index)
+    first = machines[0] if machines else {}
+    decided_hashes = {d["envelope_hash"] for d in decisions}
+    done_hashes = {r.get("envelope_hash") for r in results}
+    cc_state = {
+        "pending": sum(1 for p in proposals
+                       if p["envelope_hash"] not in decided_hashes
+                       and p["envelope_hash"] not in done_hashes),
+        "queued": sum(1 for p in proposals
+                      if p["envelope_hash"] not in done_hashes),
+        "running": 0,
+        "heartbeat_label": hb.age_label(heartbeat_record, now=now),
+        "heartbeat_stale": hb.is_stale(heartbeat_record, now=now),
+        "next_schedule": (f"{schedules[0]['name']} at "
+                          f"{schedules[0]['next_run']}" if schedules
+                          else None),
+        "ledger_height": ledger_height,
+        "ledger_ok": ledger_ok,
+        "identity_status": first.get(
+            "identity_status", "present" if first else "missing"),
+        "node_id": first.get("node_id", ""),
+        "fingerprint": first.get("fingerprint", ""),
+        "display_name": first.get("display_name", "Jero node"),
+        "capabilities": first.get("capabilities") or [],
+        "voice_on": first.get("voice_on", True),
+        "voice_muted": first.get("voice_muted", False),
+        "machines": machines,
+        "links": links or {},
+        "last_decision": (
+            f"{decisions[-1]['verdict']} by "
+            f"{decisions[-1].get('role', '?')} — "
+            f"{decisions[-1].get('reason', '')}".strip(" —")
+            if decisions else ""),
+    }
+    cc_state["briefing"] = command_center.briefing_lines(cc_state, now=now)
+    center = out_dir / "command-center.html"
+    center.write_text(command_center.render_page(
+        cc_state, now=now,
+        panel_hrefs={"machines": "index.html", "jobs": "approvals.html",
+                     "ledger": "approvals.html"}), "utf-8")
+    written.append(center)
     approvals = out_dir / "approvals.html"
     approvals.write_text(render_approvals(machines, proposals, decisions,
                                           results, ledger_ok=ledger_ok,

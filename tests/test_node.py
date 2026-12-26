@@ -366,7 +366,7 @@ class RegistryTerminalTests(unittest.TestCase):
         transport.put_proposal(mine)
         transport.put_proposal(theirs)
         written = terminal.generate(self.root, self.registry, transport)
-        self.assertEqual(len(written), 4)  # two machines + index + approvals
+        self.assertEqual(len(written), 5)  # two machines + index + approvals + command center
         laptop_page = (self.root / "terminal" /
                        f"{self.laptop.node_id}.html").read_text()
         box_page = (self.root / "terminal" /

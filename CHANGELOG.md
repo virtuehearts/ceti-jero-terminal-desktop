@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.5 preview (2026-12-26) — Mya command center for CETI
+
+Jero: "Make it feel more like Mya inside of an app .. like a command
+center for CETI" + "Mya will run inside the CETI Jero terminal
+release. I also want the Lora to ship with it for Moss unscensored"
++ keep the first build's Jero Terminal world image feel.
+
+- Command center home is the default landing: Mya at the center
+  (mya-mirror portrait, VOX indicator, greeting + briefing from
+  real state, suggested next actions, NODE> prompt, briefing spoken
+  on open through the always-on voice queue), world scene art
+  header, CETI panels with scene-art headers drilling into existing
+  screens (machines, jobs/approvals, models, cloud/Kaggle,
+  renders/gallery, scheduler/heartbeat, QEMU workers, projects,
+  ledger, links). Unknown quota stays unknown; regula_core/block
+  ledger OK only when verified; WhatsApp/Drive not paired until
+  paired. Generated `terminal/command-center.html` too.
+- JT pixel style LoRA ships with the release: `loras/` manifest
+  (trigger jtpixel, MOSS-Image-Base train, MOSS uncensored generate
+  stack), loader stacks it by default for Jero Terminal project
+  renders (toggleable per job, fails loud while pending), gallery
+  sidecars record LoRA name/hash/weight, Models panel shows the
+  LoRA slot, `tools/package_release.py` verifies hash and refuses
+  to package without it. Artifact pending training completion —
+  plumbing ready, hash filled when outputs land, never fabricated.
+- Framing: Mya runs inside the CETI Jero Terminal release.
+  Artwork-forward world feel kept (scene headers, panel art from
+  the v0.3 build assets); nothing game/simulated.
+- Node connection for Mya: `queue` CLI shortcuts (render/kaggle/
+  cloud/worker/schedule/research), `results`, `approver`
+  registration (public identity only); worked example in README;
+  queue -> approve -> execute -> signed result round-trip tested
+  with fixture identities.
+- WhatsApp full control parser: status/briefing, queue families,
+  schedule, gallery, model switch, voice on/off, pause/resume/kill,
+  confirm step for publish/spend/destructive; strangers refused,
+  message alone never signs. Live bridge still not paired.
+- Hardware maximisation (`node/hardware.py`): RTX 6 GB / 16 GB
+  budgets, residency/eviction (render preempts chat with notice),
+  queue packing (render batching + backfill), RAM headroom guard,
+  balanced/render-max/chat-max presets, utilisation panel with
+  real probes where available, estimates labelled. Live GPU
+  readings prove on the laptop.
+
 ## 0.4.1 (2026-12-26) — Mya's desktop system correction
 
 Jero's correction: this is a desktop system Mya lives inside, not

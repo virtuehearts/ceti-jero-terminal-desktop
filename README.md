@@ -1,8 +1,9 @@
-# Mya — Desktop System (Jero Terminal world)
+# Mya — CETI Jero Terminal Release
 
-**0.4.1 preview** · darknet.ca Labs · private repository
+**0.5 preview** · darknet.ca Labs · private repository
 
-A desktop system Mya lives inside on Jero's laptop (RTX 3060, 6 GB
+Mya runs inside the CETI Jero Terminal release — a desktop
+system she lives inside on Jero's laptop (RTX 3060, 6 GB
 VRAM, 16 GB RAM), awake 24/7 — a version of Mya on his own iron.
 She renders images, plans and runs Kaggle and cloud jobs, keeps the
 schedule, and works on projects from the laptop; the Jero Terminal
@@ -22,6 +23,21 @@ block ledger: OK
 
 ## What is here
 
+- **Command center (`node/command_center.py`, 0.5):** the app's
+  front door — Mya at the center (world artwork, voice, briefing
+  from real state, suggested next actions, NODE> prompt) with CETI
+  systems panels around her (machines, jobs/approvals, models,
+  cloud/Kaggle, renders/gallery, scheduler/heartbeat, QEMU workers,
+  projects, ledger, links), each drilling into its screen. Unknown
+  quota stays unknown; ledger lines read OK only when verified.
+  Also generated as `terminal/command-center.html`.
+- **JT pixel style LoRA (`loras/`, 0.5):** ships with the release
+  for the MOSS uncensored stack (trigger `jtpixel`, stacked by
+  default for Jero Terminal project renders, toggleable per job,
+  recorded in gallery JSON sidecars). Artifact pending training
+  completion; manifest hash filled from the real file, packaging
+  (`tools/package_release.py`) verifies it and fails loud if
+  missing.
 - **Desktop system (0.3 provenance, carried into 0.4):** pywebview
   UI with DEC/SUN consoles in Jero Terminal world branding, local
   Heretic chat model, PocketTTS always on, MOSS render queue with a
@@ -124,13 +140,31 @@ the right size is not re-hashed on later launches (guest assets are);
 if generation misbehaves, delete that file under `runtime/` and let it
 re-download and verify.
 
-## How Mya approves from her side
+## How Mya connects through the node system
+
+Mya (on her box) holds her own `identity.dat`; only her node id +
+public key are registered on the laptop as a trusted approver:
 
 ```
+# laptop, once: register Mya's public identity
+python -m node.cli approver --role mya --node-id hub... --public-key <hex>
+# Mya side: queue work into the laptop's queues
+python -m node.cli queue render --prompt "jtpixel toronto terminal" --project jero-terminal --images 8
+python -m node.cli queue kaggle --topic "style lora" --gpu-hours 2
+python -m node.cli queue cloud --provider nvidia --task "draft chapter"
+python -m node.cli queue worker --task "browse docs" --minutes 60
+python -m node.cli queue schedule --when "daily 02:00" --goal "render batch"
 python -m node.cli list
 python -m node.cli approve <envelope_hash> --role mya --reason "within cap"
-python -m node.cli reject  <envelope_hash> --role mya --reason "quota"
+python -m node.cli results
 ```
+
+Worked example: Mya queues a render batch (signed envelope in
+`jobs/proposals/`, tier auto at 8 images) → laptop polls, executor
+verifies signature/tier/approver → MOSS renders with the jtpixel
+LoRA stacked → signed result in `jobs/results/` + gallery sidecars
+→ Mya reads `results` and reports. Repo transport today;
+envelopes are relay-ready without format changes.
 
 Decisions land in `jobs/decisions/`; proposals in `jobs/proposals/`;
 results in `jobs/results/`. The laptop polls by pulling the repo — no
@@ -207,10 +241,14 @@ header, lights, and Mya presence line.
 Message Mya to chat, "make an image of X" (signed render proposal,
 reply carries image + JSON sidecar summary), "plan ..." (planner,
 game template included), send an image (Gemma vision), or
-status/pending/approve/reject/pause. Only Jero's registered number
-may stage intents; strangers are refused. A WhatsApp message never
-signs or executes by itself, and publish/spend/destructive can never
-be approved over WhatsApp.
+status/briefing/pending/approve/reject/confirm/pause/resume/kill,
+queue render|kaggle|cloud|worker|research, schedule, gallery,
+model switch, voice on/off (`help` lists everything). Only Jero's
+registered number may stage intents; strangers are refused. A
+WhatsApp message never signs or executes by itself — jobs become
+signed proposals, approvals signed decisions, tiers unchanged;
+publish/spend/destructive need the explicit confirm step naming
+hash and tier.
 
 Pairing is linked-device style: the console shows a QR
 (`node/pairing.py`, state machine unpaired → QR shown → scanned →
@@ -258,3 +296,15 @@ Trace + JSON sidecar record steps/outcome. Envelope, policy tiers,
 watchdog, flags, trace, and workers page are real and tested; the
 guest image (Chromium + agent loop) and live browsing proof are
 laptop checklist items. Workers can be scheduled like other jobs.
+
+
+## Maximising the RTX 3060 6 GB + 16 GB RAM (`node/hardware.py`)
+
+Budgets per workload (Heretic, Gemma vision, MOSS render,
+EmbeddingGemma CPU, PocketTTS CPU), residency/eviction policy
+(render preempts chat with notice; chat never kills a render),
+queue packing (renders batch under one MOSS load, cloud/CPU jobs
+backfill, chat after), RAM headroom guard, presets balanced /
+render-max / chat-max. Command center hardware panel shows real
+nvidia-smi/RAM readings when probes are available, budget estimates
+labelled estimates otherwise. Live readings prove on the laptop.

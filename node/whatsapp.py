@@ -7,8 +7,9 @@ pause/resume). Staged approve/reject intents become real only when the
 laptop turns them into a signed decision with Jero's approver identity
 — which requires the pairing step on the laptop, done by Jero, and a
 confirmation echo back on WhatsApp naming the envelope hash and tier.
-Unknown senders are refused outright. Publish/spend/destructive can
-never be approved over WhatsApp at all; those stay in-person.
+Unknown senders are refused outright. Publish/spend/destructive need an
+explicit confirmation step naming hash and tier; a single message
+never signs them.
 
 Pairing options (Jero picks, none chosen silently — see README):
   A. WhatsApp Business / Cloud API: official, needs Meta app + number.
@@ -18,25 +19,72 @@ This module is the parser + authorization gate both options share.
 
 import re
 
-COMMANDS = ("help", "status", "pending", "approve", "reject",
-            "pause", "resume")
+COMMANDS = ("help", "status", "briefing", "pending", "approve",
+            "reject", "confirm", "pause", "resume", "kill", "queue",
+            "schedule", "gallery", "model", "voice")
+QUEUE_KINDS = {"render": "render_batch", "kaggle": "kaggle_launch",
+               "cloud": "cloud_inference", "worker": "qemu_worker",
+               "research": "research"}
+MODELS = ("heretic", "gemma-vision", "moss", "embeddinggemma")
+
+HELP_TEXT = """Mya here. WhatsApp control:
+status / briefing — command center summary
+pending — approvals waiting
+approve <hash> [reason] / reject <hash> [reason]
+confirm <hash> — second step for publish/spend/destructive
+queue render <prompt> · queue kaggle <goal> · queue cloud <task>
+queue worker <task> · queue research <topic>
+schedule <when> <goal>
+gallery — latest renders with JSON prompts
+model heretic|gemma-vision|moss|embeddinggemma
+voice on|off
+pause / resume / kill <hash>
+make an image of X · plan X · or just talk to me.
+Nothing executes from a message alone: jobs are signed proposals,
+approvals are signed decisions, tiers apply."""
 _HASH = re.compile(r"^[0-9a-f]{12,64}$")
 NEVER_WHATSAPP = ("publish", "spend", "destructive")
 
 
 def parse_command(text):
     """Parse a WhatsApp message into {cmd, args} or raise ValueError."""
-    parts = (text or "").strip().lower().split()
+    raw = (text or "").strip()
+    parts = raw.split()
     if not parts:
         raise ValueError("empty command")
-    cmd = parts[0].lstrip("/")
+    cmd = parts[0].lower().lstrip("/")
     if cmd not in COMMANDS:
         raise ValueError(f"unknown command {cmd!r}; try help")
-    if cmd in ("approve", "reject"):
-        if len(parts) < 2 or not _HASH.match(parts[1]):
+    rest = raw[len(parts[0]):].strip()
+    if cmd in ("approve", "reject", "confirm", "kill"):
+        if len(parts) < 2 or not _HASH.match(parts[1].lower()):
             raise ValueError(f"{cmd} needs an envelope hash prefix")
-        return {"cmd": cmd, "hash": parts[1],
+        return {"cmd": cmd, "hash": parts[1].lower(),
                 "reason": " ".join(parts[2:])}
+    if cmd == "queue":
+        if len(parts) < 3 or parts[1].lower() not in QUEUE_KINDS:
+            raise ValueError(
+                "queue needs a kind and a task: queue "
+                + "|".join(QUEUE_KINDS) + " <task>")
+        kind = parts[1].lower()
+        return {"cmd": "queue", "kind": kind,
+                "job_type": QUEUE_KINDS[kind],
+                "task": " ".join(parts[2:])}
+    if cmd == "schedule":
+        if len(parts) < 3:
+            raise ValueError("schedule needs <when> <goal>")
+        return {"cmd": "schedule", "when": parts[1],
+                "goal": " ".join(parts[2:])}
+    if cmd == "model":
+        if len(parts) < 2 or parts[1].lower() not in MODELS:
+            raise ValueError("model needs one of " + "|".join(MODELS))
+        return {"cmd": "model", "model": parts[1].lower()}
+    if cmd == "voice":
+        if len(parts) < 2 or parts[1].lower() not in ("on", "off"):
+            raise ValueError("voice needs on or off")
+        return {"cmd": "voice", "on": parts[1].lower() == "on"}
+    if cmd == "gallery":
+        return {"cmd": "gallery", "arg": rest}
     return {"cmd": cmd}
 
 
@@ -58,11 +106,17 @@ def stage_intent(sender, text, registered_sender, job_type=None):
     if not ok:
         raise PermissionError(why)
     parsed = parse_command(text)
-    if parsed["cmd"] in ("approve", "reject") and job_type in NEVER_WHATSAPP:
-        raise PermissionError(
-            f"{job_type} can never be approved over WhatsApp")
     parsed["staged_by"] = "whatsapp"
-    parsed["needs_signed_decision"] = parsed["cmd"] in ("approve", "reject")
+    parsed["needs_signed_decision"] = parsed["cmd"] in (
+        "approve", "reject", "kill", "confirm")
+    parsed["needs_signed_proposal"] = parsed["cmd"] in (
+        "queue", "schedule")
+    # Publish/spend/destructive: explicit confirmation step, in
+    # person on the laptop or confirm <hash> after the echo naming
+    # hash + tier. A single message never signs them.
+    parsed["needs_confirmation"] = (
+        parsed["cmd"] in ("approve", "confirm")
+        and job_type in NEVER_WHATSAPP)
     parsed["confirmation"] = (
         f"Staged: {parsed['cmd']}"
         + (f" {parsed['hash']}" if "hash" in parsed else "")

@@ -1,0 +1,361 @@
+"""CETI command center — Mya inside the app (0.5).
+
+The front door of the desktop system: Mya at the center (portrait,
+voice, briefing in her voice) with CETI systems panels around her.
+Every number comes from real state passed in by the caller. Unknown
+stays unknown: cloud/Kaggle quota is "unknown until checked", the
+ledger lines read OK only when verification actually passed, links
+read "not paired" until paired. Nothing is a game or simulated.
+
+State schema (all keys optional; missing means unknown/none, never
+invented):
+  pending, queued, running        job counts (ints)
+  heartbeat_label, heartbeat_stale
+  next_schedule                   label or None
+  ledger_height, ledger_ok        True/False/None (None = not verified)
+  identity_status, node_id, fingerprint
+  voice_on, voice_muted, voice_speaking, voice_queued
+  machines                        [{display_name, node_id, status}]
+  models_loaded                   {model_key: True/False/None}
+  quota                           label or None (None = unknown)
+  gallery_images, gallery_sidecars
+  workers                         [{id, state, ...}]
+  projects                        [{name, kind, status}]
+  links                           {whatsapp, drive}
+  last_decision
+"""
+
+import html
+import time
+
+from . import console
+from . import hardware
+from .models import MODELS
+from .projects import list_projects
+
+PANEL_TARGETS = {
+    "machines": "settings",
+    "jobs": "tasks",
+    "models": "settings",
+    "cloud": "lab",
+    "renders": "canvas",
+    "scheduler": "tasks",
+    "workers": "sandbox",
+    "projects": "world",
+    "ledger": "tasks",
+    "links": "settings",
+    "hardware": "settings",
+}
+
+
+def greeting(hour=None, now=None):
+    if hour is None:
+        hour = time.localtime(now).tm_hour if now else time.localtime().tm_hour
+    if hour < 5:
+        return "Still up, Jero. I'm here."
+    if hour < 12:
+        return "Morning, Jero."
+    if hour < 18:
+        return "Afternoon, Jero."
+    if hour < 23:
+        return "Evening, Jero."
+    return "Late one, Jero. I'm here."
+
+
+def _count(state, key):
+    value = state.get(key)
+    return value if isinstance(value, int) else None
+
+
+def briefing_lines(state, now=None):
+    """Mya's briefing, from real state only."""
+    lines = [f"Mya: {greeting(now=now)}"]
+    pending = _count(state, "pending")
+    queued = _count(state, "queued")
+    running = _count(state, "running")
+    if pending:
+        lines.append(
+            f"{pending} job(s) waiting on a decision — approvals first.")
+    if running:
+        lines.append(f"{running} job(s) running now.")
+    if queued:
+        lines.append(f"{queued} job(s) queued behind them.")
+    if not pending and not queued and not running:
+        if pending is None and queued is None and running is None:
+            lines.append("Job state not loaded yet — give me a second.")
+        else:
+            lines.append("Queue is clear. Nothing needs a decision.")
+    if state.get("heartbeat_label"):
+        stale = " — stale, check the worker." if state.get(
+            "heartbeat_stale") else ""
+        lines.append(f"Heartbeat {state['heartbeat_label']}{stale}.")
+    if state.get("next_schedule"):
+        lines.append(f"Next scheduled: {state['next_schedule']}.")
+    ident = state.get("identity_status")
+    if ident == "present" and state.get("node_id"):
+        lines.append(
+            f"Node {state['node_id']} · "
+            f"{state.get('fingerprint', '')} · identity present.")
+    elif ident == "missing":
+        lines.append("No node identity yet — first run creates "
+                     "identity.dat. Nothing is signed until then.")
+    elif ident == "invalid":
+        lines.append("Node identity file is invalid — restore your "
+                     "saved identity.dat.")
+    if state.get("ledger_ok") is True:
+        lines.append(
+            f"Ledger height {state.get('ledger_height', 0)}, verified. "
+            "regula_core: OK · block ledger: OK")
+    elif state.get("ledger_ok") is False:
+        lines.append("Ledger verification FAILED — look before trusting "
+                     "anything downstream.")
+    else:
+        lines.append("Ledger not verified this session yet.")
+    if state.get("last_decision"):
+        lines.append(f"Last decision: {state['last_decision']}")
+    voice = "always on" if state.get("voice_on", True) else "off"
+    if state.get("voice_muted"):
+        voice += " (muted)"
+    lines.append(f"Voice {voice}. Talk to me below, or pick a panel.")
+    return lines
+
+
+def suggestions(state):
+    """Next actions derived from state — never invented work."""
+    out = []
+    if _count(state, "pending"):
+        out.append({"label": "Review pending approvals",
+                    "target": "tasks", "command": "approvals"})
+    if state.get("heartbeat_stale"):
+        out.append({"label": "Check the worker — heartbeat is stale",
+                    "target": "tasks", "command": "status"})
+    if state.get("identity_status") in ("missing", "invalid"):
+        out.append({"label": "Fix node identity before signing jobs",
+                    "target": "settings", "command": "whoami"})
+    if state.get("ledger_ok") is False:
+        out.append({"label": "Verify the ledger — chain check failed",
+                    "target": "tasks", "command": "ledger"})
+    if not _count(state, "queued") and not _count(state, "running"):
+        out.append({"label": "Plan a render batch for a project",
+                    "target": "canvas", "command": "gallery"})
+        out.append({"label": "Plan the next Jero Terminal chapter",
+                    "target": "world", "command": "projects"})
+    links = state.get("links") or {}
+    if links.get("whatsapp", "not paired") == "not paired":
+        out.append({"label": "Pair WhatsApp so you can message me",
+                    "target": "settings", "command": "status"})
+    return out[:4]
+
+
+def _model_lines(state):
+    loaded = state.get("models_loaded") or {}
+    lines = []
+    for key, model in MODELS.items():
+        mark = loaded.get(key)
+        status = ("loaded" if mark is True else
+                  "not loaded" if mark is False else "state unknown")
+        lines.append(f"{model['label']} — {status}")
+    return lines
+
+
+def panels(state):
+    """CETI systems panels. Each drills into an existing app screen."""
+    machines = state.get("machines") or []
+    workers = state.get("workers") or []
+    projects = state.get("projects")
+    if projects is None:
+        projects = list_projects()
+    links = state.get("links") or {}
+    quota = state.get("quota")
+    ledger_ok = state.get("ledger_ok")
+    pending = _count(state, "pending")
+    queued = _count(state, "queued")
+    running = _count(state, "running")
+
+    def job_line(label, value):
+        return f"{label}: {value if value is not None else 'unknown'}"
+
+    result = [
+        {"id": "machines", "title": "MACHINES // NODES",
+         "target": PANEL_TARGETS["machines"],
+         "lines": [f"{m.get('display_name', '?')} · {m.get('node_id', '?')}"
+                   f" · {m.get('status', 'unknown')}" for m in machines]
+                  or ["no machines registered yet"]},
+        {"id": "jobs", "title": "JOBS // APPROVALS",
+         "target": PANEL_TARGETS["jobs"],
+         "lines": [job_line("pending decisions", pending),
+                   job_line("queued", queued),
+                   job_line("running", running)]},
+        {"id": "models", "title": "MODELS // ON THIS IRON",
+         "target": PANEL_TARGETS["models"],
+         "lines": _model_lines(state) + [
+             state.get("lora_label")
+             or "JT pixel style LoRA: status unknown"]},
+        {"id": "cloud", "title": "CLOUD // KAGGLE",
+         "target": PANEL_TARGETS["cloud"],
+         "lines": ["AMD · OpenRouter free · NVIDIA free · Kaggle",
+                   f"quota: {quota if quota else 'unknown until checked'}",
+                   "provider explicit in every signed job"]},
+        {"id": "renders", "title": "RENDERS // GALLERY",
+         "target": PANEL_TARGETS["renders"],
+         "lines": [f"{state.get('gallery_images', 0)} image(s), "
+                   f"{state.get('gallery_sidecars', 0)} with JSON prompts",
+                   "MOSS renders queue from the Images screen"]},
+        {"id": "scheduler", "title": "SCHEDULER // HEARTBEAT",
+         "target": PANEL_TARGETS["scheduler"],
+         "lines": [f"heartbeat: {state.get('heartbeat_label') or 'no heartbeat yet'}",
+                   f"next: {state.get('next_schedule') or 'nothing scheduled'}"]},
+        {"id": "workers", "title": "QEMU WORKERS",
+         "target": PANEL_TARGETS["workers"],
+         "lines": [f"{w.get('id', '?')} · {w.get('state', '?')} · "
+                   f"{w.get('vcpus', '?')} vCPU/{w.get('ram_mb', '?')}MB"
+                   for w in workers] or ["no worker guests running"]},
+        {"id": "projects", "title": "PROJECTS // WORK",
+         "target": PANEL_TARGETS["projects"],
+         "lines": [f"{p.get('name', '?')} — {p.get('kind', '')} · "
+                   f"{p.get('status', '')}" for p in projects]},
+        {"id": "ledger", "title": "LEDGER // REGULA_CORE",
+         "target": PANEL_TARGETS["ledger"],
+         "lines": [f"height {state.get('ledger_height', 0)}",
+                   "regula_core: OK" if ledger_ok is True else
+                   "regula_core: not verified" if ledger_ok is None else
+                   "regula_core: CHECK FAILED",
+                   "block ledger: OK" if ledger_ok is True else
+                   "block ledger: not verified" if ledger_ok is None else
+                   "block ledger: CHECK FAILED"]},
+        {"id": "hardware", "title": "HARDWARE // RTX 6GB · 16GB",
+         "target": PANEL_TARGETS["hardware"],
+         "lines": hardware.utilisation_lines(
+             state, preset=state.get("hardware_preset", "balanced"))},
+        {"id": "links", "title": "LINKS // WHATSAPP · DRIVE",
+         "target": PANEL_TARGETS["links"],
+         "lines": [f"WhatsApp: {links.get('whatsapp', 'not paired')}",
+                   f"Drive sync: {links.get('drive', 'not paired')}"]},
+    ]
+    for panel in result:
+        panel["art"] = PANEL_ART.get(panel["id"], "")
+    return result
+
+
+# Jero Terminal world artwork is the visual soul (v0.3 build assets).
+# Panels carry scene art headers; function stays a real system.
+PANEL_ART = {
+    "machines": "World/assets/city.webp",
+    "jobs": "World/assets/relay.webp",
+    "models": "World/assets/memorytree.webp",
+    "cloud": "World/assets/signal.webp",
+    "renders": "World/assets/new4.webp",
+    "scheduler": "World/assets/archive.webp",
+    "workers": "World/assets/alphaworld.webp",
+    "projects": "World/assets/title.webp",
+    "ledger": "World/assets/logo-emblem.webp",
+    "links": "World/assets/confrontation.webp",
+    "hardware": "World/assets/new8.webp",
+}
+SCENE_ART = "World/assets/new0.webp"
+
+
+def _esc(value):
+    return html.escape(str(value), quote=True)
+
+
+_CC_CSS = """
+.cc-hero{display:grid;grid-template-columns:220px 1fr;gap:18px;align-items:start}
+.cc-hero img{width:220px;height:280px;object-fit:cover;object-position:center 25%;
+border:3px inset #8fa8ae;display:block}
+.cc-brief{background:#22343d;color:#b7f2f1;border:3px inset #8fa8ae;padding:16px 18px}
+.cc-brief .who{letter-spacing:3px;font-size:14px;color:#9fc3c9}
+.cc-brief p{margin:8px 0;line-height:1.55;font-size:16px}
+.cc-vox{display:inline-block;margin-top:6px;letter-spacing:2px;font-size:13px;
+border:2px solid #6f929b;padding:5px 10px}
+.cc-vox.on{color:#57e389;border-color:#57e389}
+.cc-suggest{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.cc-suggest button{background:#33505c;color:#e6fffc;border:0;border-bottom:4px solid #22343d;
+font:inherit;font-size:15px;padding:11px 16px;cursor:pointer;text-align:left}
+.cc-suggest button:active{transform:translateY(2px);border-bottom-width:2px}
+.cc-scene{width:100%;height:150px;object-fit:cover;object-position:center 30%;border:3px inset #8fa8ae;display:block;margin-bottom:14px}
+.cc-panel img{width:100%;height:74px;object-fit:cover;object-position:center 35%;display:block;margin:-14px -16px 10px;width:calc(100% + 32px)}
+.cc-panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:14px}
+.cc-panel{background:#bcc9cc;border:2px inset #e8f0f0;padding:14px 16px;cursor:pointer;text-align:left;
+font:inherit;color:#22343d;width:100%}
+.cc-panel:hover{outline:2px solid #33505c}
+.cc-panel h2{margin:0 0 8px;font-size:16px;letter-spacing:2px;color:#33505c}
+.cc-panel p{margin:4px 0;font-size:14px;line-height:1.5}
+@media(max-width:640px){.cc-hero{grid-template-columns:1fr}.cc-hero img{width:100%;height:240px}}
+"""
+
+
+def render_page(state, portrait_src="../mya-mirror.webp", now=None,
+                panel_hrefs=None):
+    """Standalone command-center page (terminal/command-center.html).
+
+    In the desktop app the same composition is the home screen; here
+    panels link to the generated terminal pages when hrefs are given.
+    """
+    panel_hrefs = panel_hrefs or {}
+    brief = "".join(f"<p>{_esc(line)}</p>"
+                    for line in briefing_lines(state, now=now))
+    vox_on = state.get("voice_on", True) and not state.get("voice_muted")
+    vox = ("VOX ● SPEAKING" if state.get("voice_speaking") else
+           "VOX ● ALWAYS ON" if vox_on else "VOX ○ MUTED/OFF")
+    suggest = "".join(
+        f'<button data-target="{_esc(s["target"])}" '
+        f'data-command="{_esc(s["command"])}">{_esc(s["label"])}</button>'
+        for s in suggestions(state))
+    cards = []
+    for panel in panels(state):
+        href = panel_hrefs.get(panel["id"], "#")
+        lines = "".join(f"<p>{_esc(line)}</p>" for line in panel["lines"])
+        art = panel.get("art") or PANEL_ART.get(panel["id"], "")
+        art_html = (f'<img src="../{_esc(art)}" alt="">' if art else "")
+        cards.append(
+            f'<a class="cc-panel" href="{_esc(href)}" '
+            f'data-target="{_esc(panel["target"])}" '
+            f'style="text-decoration:none;display:block">'
+            f"{art_html}<h2>{_esc(panel['title'])}</h2>{lines}</a>")
+    body = f"""
+<style>{_CC_CSS}</style>
+<div class="panel"><img class="cc-scene" src="../{SCENE_ART}" alt="Jero Terminal world">
+<div class="cc-hero">
+<img src="{_esc(portrait_src)}" alt="Mya">
+<div class="cc-brief"><div class="who">MYA // COMMAND CENTER FOR CETI</div>
+{brief}
+<span class="cc-vox{' on' if vox_on else ''}">{_esc(vox)}</span>
+<div class="cc-suggest">{suggest}</div>
+</div></div>
+<div class="cc-panels">{''.join(cards)}</div>
+<p class="dim">Panels drill into their screens. Approvals remain signed
+decisions; the console executes nothing.</p></div>
+"""
+    console_state = {
+        "node_id": state.get("node_id") or "unregistered",
+        "display_name": state.get("display_name", "Jero node"),
+        "role": "command center",
+        "fingerprint": state.get("fingerprint", ""),
+        "capabilities": state.get("capabilities", []),
+        "queued": _count(state, "queued") or 0,
+        "pending": _count(state, "pending") or 0,
+        "ledger_height": state.get("ledger_height", 0),
+        "ledger_state": ("OK" if state.get("ledger_ok") is True else
+                         "CHECK FAILED" if state.get("ledger_ok") is False
+                         else "NOT VERIFIED"),
+        "last_decision": state.get("last_decision", ""),
+        "jobs": state.get("jobs", []),
+        "gallery_images": state.get("gallery_images", 0),
+        "gallery_sidecars": state.get("gallery_sidecars", 0),
+        "workers": state.get("workers", []),
+        "identity_status": state.get("identity_status", "missing"),
+        "voice_on": state.get("voice_on", True),
+        "voice_muted": state.get("voice_muted", False),
+        "voice_speaking": state.get("voice_speaking", False),
+        "voice_queued": state.get("voice_queued", 0),
+        "projects": state.get("projects") or list_projects(),
+        "briefing": state.get("briefing")
+        or briefing_lines(state, now=now),
+    }
+    return console.page(
+        "Mya — CETI Jero Terminal release",
+        "MYA // COMMAND CENTER",
+        console_state, body_html=body,
+        boot_lines=["CETI Jero Terminal release · command center",
+                    "Mya lives in this system. Voice always on."])
