@@ -1,0 +1,244 @@
+# CETI Jero Terminal — Desktop Agent
+
+**0.4 preview** · darknet.ca Labs · private repository
+
+A local-first desktop agent for Jero's laptop (RTX 3060, 6 GB VRAM,
+16 GB RAM): plan and run Kaggle jobs, image batches, scheduled jobs,
+and cloud inference on free routes, with every consequential job
+approved through a signed node layer between the laptop agent and Mya.
+PocketTTS voice (Mya-03) and Jero Terminal artwork throughout.
+
+Artwork produced with a custom model via MGPU.
+
+```
+regula_core: OK
+block ledger: OK
+```
+
+## What is here
+
+- **Desktop app (0.3 provenance, carried into 0.4):** pywebview UI
+  with DEC/SUN consoles and the World chamber, local Heretic chat
+  model, PocketTTS, MOSS render queue with a 6 GB RTX preset, Kaggle
+  private-run launcher, background worker, scheduled research, vector
+  memory, QEMU test bench. See `READ ME FIRST.txt`.
+- **Node approval layer (`node/`, new in 0.4):** signed job envelopes,
+  approval tiers with caps, repo-directory transport, hash-chained
+  ledger, planner stub, dry-run executor, machine registry, virtual
+  terminals, image gallery sidecars. Python standard library only.
+
+## Approval tiers
+
+Every job is a signed envelope: proposer node id, job type, payload +
+payload hash, cost estimate, expiry, nonce. Decisions are signed and
+bound to the envelope hash. The executor refuses unsigned, expired,
+replayed, wrong-tier, or untrusted-approver jobs.
+
+| Tier | Who approves | Default scope (caps in `node/policy.json`) |
+|---|---|---|
+| auto | policy alone | render ≤32 images / ≤3 GPU-hours; research ≤60 min; free cloud ≤20k tokens; repeats of approved schedules |
+| mya | Mya's signed decision | Kaggle launch ≤4 GPU-hours; render ≤128 images / ≤12 GPU-hours; free cloud ≤200k tokens; new/changed schedules; custom jobs |
+| jero | Jero's signed decision only | publish, spend, destructive — always; anything over the caps above; any paid cloud route |
+
+Over-cap work escalates; it is never silently approved. Approver trust
+is fail-closed: `trusted_approvers` in `node/policy.json` lists the
+node ids allowed to sign for each tier, and ships empty — only
+auto-tier jobs run until Jero fills it in.
+
+Job types: `render_batch`, `kaggle_launch`, `cloud_inference`,
+`research`, `schedule`, `publish`, `spend`, `destructive`, `custom`.
+
+## Cloud jobs (AMD / OpenRouter free / NVIDIA free)
+
+`cloud_inference` is a first-class job type. The envelope names the
+provider (`amd`, `openrouter`, `nvidia`) and model id explicitly —
+the routes the desktop app already knows (OpenRouter `openrouter/free`,
+NVIDIA hosted API with editable model id, AMD OpenAI-compatible
+endpoint). There is **no automatic cloud fallback**: the executor
+refuses a handler that reports a different provider or model than the
+signed envelope names.
+
+Free-tier cloud jobs are auto within 20k estimated tokens and
+Mya-approve up to 200k; a paid route, an unconfirmed free route, or
+anything over cap escalates to Jero-only, matching the no-paid-spend
+rule. API keys never enter envelopes, decisions, or this repo: they
+live in the laptop app's session fields / local untracked config, and
+Mya-side approval never needs the key value.
+
+## Virtual terminals, one per machine
+
+Each machine registers a signed entry in `machines.json` (node id,
+display name, role, capabilities, SUN/DEC theme, status) — bound to
+its identity key, so no machine can impersonate another's terminal.
+`python -m node.cli terminals` generates `terminal/index.html` plus a
+read-only page per machine in the style of the live SUN terminal:
+status, capabilities, that machine's jobs, recent decisions, results,
+and the `regula_core: OK` / `block ledger: OK` lines. The terminal
+approves and executes nothing; approvals stay signed decisions.
+
+A new machine joins by: first run creates its `identity.dat` →
+`python -m node.cli register --name "..." --role laptop-desktop
+--theme sun --capabilities render,kaggle,cloud:nvidia,tts` → commit
+`machines.json` → its terminal appears on the next generation.
+Next step: a machine selector beside the DEC/SUN switch in the
+desktop UI.
+
+## Image gallery with JSON prompts
+
+Every generated image gets a JSON sidecar (same basename, `.json`):
+prompt, negative prompt, seed, model bundle + SHA-256, sampler
+settings (size/CFG/steps), timestamp, machine node id, and the job
+envelope hash when it came through the node layer.
+`python -m node.cli gallery --directory Studio` generates a filterable
+`gallery.html` showing each image with its JSON. Older Studio renders
+without sidecars show as legacy/unknown — metadata is never invented.
+Next step: write the sidecar inside the app's render path (capture the
+seed, then record it beside the PNG) and surface the gallery in-app.
+
+## Models: Heretic chat + MOSS image
+
+Pinned in `assets.json` with revision-locked URLs, sizes, and SHA-256:
+Heretic chat `Qwen3-4B-heretic-Q4_K_M.gguf` (2.50 GB) and the
+MOSS-Image-Uncensored Q8 bundle (diffusion 5.63 GB + Qwen3.5-9B
+encoder 9.53 GB + tokenizer + VAE, ~15.5 GB; allow 25 GB free SSD).
+Downloads are resumable and checksum-verified before use. The 6 GB
+RTX preset renders 512×512, CFG 3, 30 steps, tiled VAE, 5.5 GiB
+managed VRAM target (4.25 GiB in lower-memory mode), host weights
+budgeted from free RAM. Known caveat: an already-downloaded file with
+the right size is not re-hashed on later launches (guest assets are);
+if generation misbehaves, delete that file under `runtime/` and let it
+re-download and verify.
+
+## How Mya approves from her side
+
+```
+python -m node.cli list
+python -m node.cli approve <envelope_hash> --role mya --reason "within cap"
+python -m node.cli reject  <envelope_hash> --role mya --reason "quota"
+```
+
+Decisions land in `jobs/decisions/`; proposals in `jobs/proposals/`;
+results in `jobs/results/`. The laptop polls by pulling the repo — no
+inbound ports. Envelopes are transport-agnostic, so a relay can
+replace the directories later without changing the signed formats.
+
+## Running 24/7 on the laptop
+
+The desktop worker (or `Background worker.cmd`) plus a poll loop:
+pull, `python -m node.cli poll-once`, commit results, repeat. Jobs
+wait while the laptop sleeps or is off and resume after; in-flight
+work may restart after interruption, and nonce replay protection
+prevents double execution of a completed envelope. No hidden service
+is installed by 0.4; a login task is a later, explicit step.
+
+## Security rules
+
+- `identity.dat` is a raw 32-byte private key. Never commit it, paste
+  it into chat, or upload it anywhere. It is gitignored, as are
+  `runtime/`, `.env*`, `desktop.json`, and the sqlite stores.
+- Publish, spend, and destructive jobs are Jero-only, always.
+- Cloud/Kaggle keys stay on the laptop, session-only or local
+  untracked config. Envelopes carrying secret-shaped fields are
+  refused at creation.
+- The planner is a deterministic template stub. It decomposes a
+  structured goal into a job graph; it does not approve its own work,
+  and no parity with a hosted agent is claimed.
+
+## Honest status
+
+0.4 preview. The desktop app is the 0.3 build carried forward;
+Windows startup, RTX execution, full MOSS renders, generated speech,
+and live node sync still need proof on the target laptop (see the
+first-run checklist in `CHANGELOG.md`). Node-layer handlers are
+dry-run interfaces to the app functions in this pass — no real Kaggle
+launch or live cloud call happens through the node layer yet. Tests:
+`python -m unittest discover tests`.
+
+## JT-98 console style (0.4 rebuild)
+
+Every new surface wears Jero's SUN terminal language
+(ceti.darknet.ca/terminals/sun): JT-98 NODE CONSOLE header, MOCK
+HARDWARE badge, light grey bezel, teal screen, boxed banner, NODE>
+prompt, PWR/CPU/RX/ERR lights, POWER, KEYBOARD // INPUT DECK. Mya is
+alive inside: boot lines and presence remarks come from real state
+(queued jobs, pending approvals, ledger height, last decision);
+hardware indicators are labelled simulated. Console commands
+(help/status/jobs/approvals/ledger/gallery/workers/whoami) are
+read-only; approvals and worker kills are signed decisions, never
+console commands. The desktop app defaults to SUN with the JT-98
+header, lights, and Mya presence line.
+
+## Scheduler, heartbeat, harness
+
+- **Scheduler** (`node/scheduler.py`, real): persisted
+  interval/daily/weekly schedules, next-run computation, missed runs
+  collapse to one catch-up. Schedule create/change/delete is a
+  Mya-tier signed job; due schedules propose normal signed envelopes.
+- **Heartbeat** (`node/heartbeat.py`, real): default 30 min;
+  pending approvals, job health, schedules due, ledger verify, disk.
+  Quiet when healthy, surfaces material changes, terminal shows
+  alive/stale. Checklist in `HEARTBEAT.md`.
+- **Harness** (`node/harness.py`, skeleton): wake loads `AGENT.md`,
+  `MEMORY.md`, `HEARTBEAT.md`, beats, plans, proposes signed jobs,
+  executes only through the approval-gated executor. Tool registry:
+  render, kaggle, cloud_inference, research, schedule, drive_sync,
+  whatsapp_notify. Dry-run capable; no autonomy beyond the tiers.
+- **Standing files:** `AGENT.md` (identity, tiers, tool/memory/key
+  rules), `MEMORY.md` template + `memory/YYYY-MM-DD.md` daily notes.
+
+## WhatsApp control + QR pairing
+
+Message Mya to chat, "make an image of X" (signed render proposal,
+reply carries image + JSON sidecar summary), "plan ..." (planner,
+game template included), send an image (Gemma vision), or
+status/pending/approve/reject/pause. Only Jero's registered number
+may stage intents; strangers are refused. A WhatsApp message never
+signs or executes by itself, and publish/spend/destructive can never
+be approved over WhatsApp.
+
+Pairing is linked-device style: the console shows a QR
+(`node/pairing.py`, state machine unpaired → QR shown → scanned →
+linked, revoke/re-pair; session persists locally, untracked, never
+in the repo). QR rendering needs `pip install segno` on the laptop
+(small, pure Python); without it the page shows the payload and says
+so — never a fake QR. Live session requires Jero's phone scan.
+Options, Jero picks: (A) WhatsApp Business/Cloud API — official,
+needs Meta app + number; (B) linked-device bridge on the laptop —
+his own number, unofficial. Parser/authorization/state machine are
+real and tested; the live bridge is not wired yet.
+
+## Google Drive sync
+
+Interface + plan logic (`node/drive_sync.py`): Studio results and
+sidecars up to a Drive folder, envelopes/results optionally mirrored.
+Studio local-wins; ledger append-only (divergence is a conflict,
+never a silent merge); hash-immutable job files conflict on mismatch.
+OAuth is done on the laptop by Jero; tokens never enter the repo or
+envelopes. Not paired yet — sync refuses plainly until then.
+
+## Gemma vision
+
+Model roster (`node/models.py`): Heretic 4B chat/code, **Gemma 3 4B
+vision** chat + image input, MOSS images, EmbeddingGemma memory.
+Gemma pin verified 2026-12-26 against the primary Hugging Face API
+(ggml-org/gemma-3-4b-it-GGUF @ d0976223, license: gemma):
+`gemma-3-4b-it-Q4_K_M.gguf` 2,489,757,856 B sha256 882e8d2d… plus
+`mmproj-model-f16.gguf` 851,251,104 B sha256 8c0fb064…, both in
+`assets.json`. Fits the 6 GB RTX at modest context. Download +
+first vision reply (`--mmproj`) are laptop checklist items.
+
+## QEMU worker agents
+
+Job type `qemu_worker`: task, vCPUs (1-2 in Mya tier), RAM cap,
+time budget minutes or unlimited, explicit model (local
+Heretic/Gemma or cloud amd/openrouter/nvidia, no silent switch),
+browsing flag, domains. Guest profile is separate from the test
+bench: outbound-only user networking (no inbound/hostfwd), no host
+shares, no host credentials in guest, fresh disposable disk, caps
+via `-smp`/`-m`, host watchdog for the budget. Unlimited = Jero-only
+with a 24h safety ceiling forcing re-approval (Jero-changeable).
+Login/purchase/publish from a guest is Jero-only and pauses to ask.
+Trace + JSON sidecar record steps/outcome. Envelope, policy tiers,
+watchdog, flags, trace, and workers page are real and tested; the
+guest image (Chromium + agent loop) and live browsing proof are
+laptop checklist items. Workers can be scheduled like other jobs.

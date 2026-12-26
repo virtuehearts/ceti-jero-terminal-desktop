@@ -628,6 +628,7 @@ def render(d):
     model, encoder, tok, vae = map(fetch, IMAGE)
     out = WORK / (stamp() + ".png")
     plan = placement(d, exe)
+    seed = secrets.randbelow(2147483647)
     lastplan = " ".join(plan[:6])
     check()
     run(
@@ -643,7 +644,7 @@ def render(d):
             vae,
             *plan,
             "-s",
-            str(secrets.randbelow(2147483647)),
+            str(seed),
             "-p",
             d["prompt"],
             "-W",
@@ -662,7 +663,45 @@ def render(d):
     )
     if not out.is_file() or out.stat().st_size < 16:
         raise ValueError("No output image. Check runtime/job.log.")
-    return dict(src=inline(out, "image/png"), name=out.name)
+    sidecar = {
+        "schema": "ceti-image-sidecar/1",
+        "image": out.name,
+        "prompt": d["prompt"],
+        "negative_prompt": d.get("negative", ""),
+        "seed": seed,
+        "model": MOSS,
+        "model_sha256": ASSETS[MOSS][1],
+        "sampler": {"size": "512x512", "cfg": 3, "steps": 30},
+        "created_at": int(time.time()),
+        "machine": station.identity["node_id"] if station else "",
+        "envelope_hash": d.get("envelope_hash", ""),
+    }
+    out.with_suffix(".json").write_text(
+        json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
+    return dict(src=inline(out, "image/png"), name=out.name,
+                sidecar=sidecar)
+
+
+def gallery():
+    """Studio images with their JSON sidecars; legacy = unknown."""
+    entries = []
+    if WORK.exists():
+        for path in sorted(WORK.iterdir()):
+            if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                continue
+            sidecar = None
+            raw = path.with_suffix(".json")
+            if raw.exists():
+                try:
+                    data = json.loads(raw.read_text("utf8"))
+                    if data.get("schema") == "ceti-image-sidecar/1":
+                        sidecar = data
+                except (ValueError, OSError):
+                    sidecar = None
+            mime = "image/png" if path.suffix.lower() == ".png" else "image/webp"
+            entries.append(dict(name=path.name, src=inline(path, mime),
+                                sidecar=sidecar, legacy=sidecar is None))
+    return dict(entries=entries)
 
 
 def kaggle(d):
@@ -864,7 +903,7 @@ def handle(d):
             request.Request(
                 url,
                 headers={
-                    "User-Agent": "CETI-Jero-terminal/0.3 (https://labs.darknet.ca/)"
+                    "User-Agent": "CETI-Jero-terminal/0.4 (https://labs.darknet.ca/)"
                 },
             ),
             timeout=20,
@@ -881,6 +920,8 @@ def handle(d):
         return agent(d)
     if a == "image":
         return render(d)
+    if a == "gallery":
+        return gallery()
     if a == "voice":
         out = WORK / (stamp() + ".wav")
         env = os.environ.copy()

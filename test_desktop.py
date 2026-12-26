@@ -146,6 +146,20 @@ class Desktop(unittest.TestCase):
             )
             vm.assert_not_called()
 
+    def test_gallery_sidecars(self):
+        (self.path / "render1.png").write_bytes(b"\x89PNG fixture")
+        (self.path / "render1.json").write_text(json.dumps({
+            "schema": "ceti-image-sidecar/1", "image": "render1.png",
+            "prompt": "pixel terminal", "seed": 42,
+            "model": app.MOSS, "model_sha256": app.ASSETS[app.MOSS][1],
+            "sampler": {"size": "512x512", "cfg": 3, "steps": 30}}))
+        (self.path / "old.png").write_bytes(b"\x89PNG legacy")
+        entries = {e["name"]: e for e in app.gallery()["entries"]}
+        self.assertEqual(entries["render1.png"]["sidecar"]["seed"], 42)
+        self.assertFalse(entries["render1.png"]["legacy"])
+        self.assertTrue(entries["old.png"]["legacy"])
+        self.assertIsNone(entries["old.png"]["sidecar"])
+
     def test_cancel(self):
         self.api.stop()
         with self.assertRaises(ValueError):

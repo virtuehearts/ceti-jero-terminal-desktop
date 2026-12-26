@@ -449,6 +449,17 @@
         --jt-key-lit: #b3f9aa;
         --jt-key-lit-text: #25351c;
       }
+      .jt98{background:#33505c;color:#d9f4f2;padding:5px 10px;letter-spacing:2px}
+      .jt98sub{letter-spacing:3px;color:var(--m)}
+      .jt98mock{border:1px solid var(--line);color:var(--m);padding:4px 8px;font-size:11px;letter-spacing:2px}
+      .jt-lights{display:flex;gap:14px;justify-content:space-between;font-size:11px;letter-spacing:1px}
+      .jt-lights i{display:block;width:16px;height:16px;margin:0 auto 3px;background:#33505c;border:1px solid #22343d;border-radius:3px}
+      .jt-lights .on i{background:#57e389;box-shadow:0 0 10px #57e389}
+      .jt-mya{color:var(--a);font-size:13px;line-height:1.5}
+      .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+      .gal-card{border:1px solid var(--line);padding:8px;margin:0}
+      .gal-card img{width:100%;height:auto;display:block}
+      .gal-card pre{white-space:pre-wrap;word-break:break-word;font-size:11px;max-height:220px;overflow:auto}
       body {
         --a: var(--jt-screen-text);
         --line: var(--jt-screen-line);
@@ -836,7 +847,7 @@
       }
     </style>
   </head>
-  <body data-theme="dec">
+  <body data-theme="sun">
     <aside>
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
       <nav id="nav"></nav>
@@ -844,18 +855,23 @@
       <div class="portrait">
         <div>● MYA 04</div>
       </div>
-      <button id="folder">Studio folder ↗</button>
+      <div class="jt-lights"><span class="on"><i></i>PWR</span><span><i></i>CPU</span><span><i></i>RX</span><span><i></i>ERR</span></div>
+        <p class="jt-mya" id="myaPresence">Mya: Local fiction console. Type help to begin.</p>
+        <button id="folder">Studio folder ↗</button>
     </aside>
     <main>
       <header>
         <strong id="title">Command deck</strong>
         <div class="spacer"></div>
+        <span class="jt98">JT-98</span><span class="jt98sub">NODE CONSOLE</span>
+        <span class="jt98mock">MOCK HARDWARE</span>
         <select id="theme" aria-label="Workstation">
-          <option value="dec">DEC</option>
-          <option value="sun">SUN</option></select
+          <option value="sun">SUN</option>
+          <option value="dec">DEC</option></select
         ><small id="scope">Local inference</small>
         <select id="route" aria-label="Inference provider">
           <option value="Local">Heretic · 4B</option>
+          <option value="GemmaVision">Gemma 3 · 4B vision</option>
           <option value="Node">CETI Node</option>
           <option>OpenRouter</option>
           <option>NVIDIA</option>
@@ -1142,6 +1158,10 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <small id="limits"></small>
           <div id="images" style="max-height: 260px; overflow: auto"></div>
           <img id="art" hidden alt="Latest render" /><small id="saved"></small>
+          <h2>Gallery // JSON prompts</h2>
+          <p>Every render records what made it: prompt, seed, model, settings.</p>
+          <button id="loadGallery">Load gallery</button>
+          <div id="gallery" class="gal-grid"></div>
         </div>
       </section>
       <section hidden id="lab">
@@ -1847,6 +1867,42 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               r.matches.map((m) => m.score + "  " + m.text).join("\n") ||
               "No indexed notes."),
         );
+      $("loadGallery").onclick = () =>
+        job("gallery", {}, (r) => {
+          const box = $("gallery");
+          box.replaceChildren();
+          if (!r.entries.length) {
+            box.textContent = "Mya: No images yet. Queue a render.";
+            return;
+          }
+          for (const e of r.entries) {
+            const fig = document.createElement("figure");
+            fig.className = "gal-card";
+            const img = document.createElement("img");
+            img.src = e.src; img.alt = e.name;
+            const cap = document.createElement("figcaption");
+            const name = document.createElement("strong");
+            name.textContent = e.name;
+            cap.append(name);
+            if (e.legacy) {
+              const d = document.createElement("p");
+              d.textContent = "legacy image — no sidecar, prompt unknown";
+              cap.append(d);
+            } else {
+              const d = document.createElement("p");
+              d.textContent = e.sidecar.prompt + " · seed " + e.sidecar.seed;
+              const det = document.createElement("details");
+              const sum = document.createElement("summary");
+              sum.textContent = "JSON";
+              const pre = document.createElement("pre");
+              pre.textContent = JSON.stringify(e.sidecar, null, 2);
+              det.append(sum, pre);
+              cap.append(d, det);
+            }
+            fig.append(img, cap);
+            box.append(fig);
+          }
+        });
       $("render").onclick = async () => {
         let items = val("picture")
           .split(/^\s*---\s*$/m)
@@ -2064,7 +2120,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         };
         for (const k of ["memory", "node", "gpu", "code"])
           $(k).value = state[k];
-        $("theme").value = state.theme || "dec";
+        $("theme").value = state.theme || "sun";
         document.body.dataset.theme = val("theme");
         $("scratch").value =
           state.scratch ??
