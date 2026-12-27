@@ -311,12 +311,24 @@ class Station:
             db.execute("BEGIN IMMEDIATE")
             if self.quit.is_set() or db.execute("select paused from prefs").fetchone()[0]:
                 return
-            row = db.execute(
-                "select * from jobs where state='queued' and due<=? order by due,id limit 1",
+            rows = db.execute(
+                "select * from jobs where state='queued' and due<=? order by due,id",
                 (time.time(),),
-            ).fetchone()
-            if not row:
+            ).fetchall()
+            if not rows:
                 return
+            # 0.9.7 queue packing: render batches contiguous under
+            # one MOSS load, CPU/research backfill, chat preempts
+            # between images via GATE (station yields while chat runs).
+            try:
+                from node.loop import order_station_jobs
+                order = order_station_jobs(
+                    [dict(r) for r in rows],
+                    chat_waiting=bool(getattr(a, "chat_waiting", False)))["order"]
+                by_id = {r["id"]: r for r in rows}
+                row = by_id[order[0]]
+            except Exception:
+                row = rows[0]
             try:
                 dispatch = a.signed_dispatch()
                 attempt = recovery.prepare(dispatch, row)
@@ -360,6 +372,12 @@ class Station:
                     (row["kind"], row["body"], row["options"], due, interval),
                 )
         a.progress("Ready")
+        hook = getattr(a, "on_job_outcome", None)
+        if hook is not None:
+            try:
+                hook(row["id"], state, note)
+            except Exception:
+                pass  # notify/memory never blocks the queue
 
     def loop(self):
         while not self.quit.wait(0.75):

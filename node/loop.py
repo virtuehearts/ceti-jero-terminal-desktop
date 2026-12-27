@@ -1,0 +1,335 @@
+"""Persistent loop wiring (0.9.7): the resident agent wakes herself.
+
+Station's queue loop executes queued work; this loop is the timer
+that makes Mya persistent rather than reactive:
+
+  tick -> heartbeat write (default 30m, quiet unless material)
+       -> scheduler tick: due schedules become signed proposals
+          through policy tiers (never self-approved when protected)
+       -> harness wake (AGENT/MEMORY/HEARTBEAT loaded, plan
+          templates propose signed jobs)
+       -> proactive notify on material changes only
+       -> daily memory note append
+
+Everything consequential still goes through SignedDispatch / policy
+tiers outside the model. Dry-run ticks mutate nothing: no heartbeat
+write, no scheduler advance, no proposals, no memory append, no
+notify. Single-instance guard prevents two loops in one process;
+the desktop/worker single-instance lock covers cross-process.
+"""
+
+import json
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import harness as harness_mod
+from . import heartbeat as hb
+from . import hardware
+from . import policy as policy_mod
+
+DEFAULT_HEARTBEAT_INTERVAL = hb.DEFAULT_INTERVAL  # 1800s
+MATERIAL_EVENTS = ("approval_needed", "job_done", "job_failed",
+                   "job_review", "heartbeat_stale", "schedule_fired",
+                   "heartbeat_material")
+
+
+class Notifier:
+    """Material-only proactive notify: voice + WhatsApp if paired.
+
+    Dedupe by key, rate-limited (min gap + hourly cap), mute is
+    respected by the voice queue itself. WhatsApp callback returns
+    a truthy label only when actually paired/sent; otherwise the
+    event records whatsapp="not paired" honestly.
+    """
+
+    def __init__(self, voice=None, whatsapp=None, min_gap=60,
+                 max_per_hour=12, clock=time.time):
+        self.voice = voice            # callable(event, text)
+        self.whatsapp = whatsapp      # callable(text) -> label/None
+        self.min_gap = min_gap
+        self.max_per_hour = max_per_hour
+        self.clock = clock
+        self._seen = {}
+        self._sent_at = []
+        self.history = []
+
+    def notify(self, event, text, key=None, now=None):
+        if event not in MATERIAL_EVENTS:
+            return {"sent": False, "reason": "not material"}
+        now = self.clock() if now is None else now
+        key = key or f"{event}:{text}"
+        if key in self._seen:
+            return {"sent": False, "reason": "duplicate"}
+        self._sent_at = [t for t in self._sent_at if now - t < 3600]
+        if self._sent_at and now - self._sent_at[-1] < self.min_gap:
+            return {"sent": False, "reason": "rate limited (gap)"}
+        if len(self._sent_at) >= self.max_per_hour:
+            return {"sent": False, "reason": "rate limited (hourly)"}
+        self._seen[key] = now
+        self._sent_at.append(now)
+        record = {"event": event, "text": text, "at": now,
+                  "voice": False, "whatsapp": "not paired"}
+        if self.voice is not None:
+            try:
+                self.voice(event, text)
+                record["voice"] = True
+            except Exception as exc:  # voice failure never blocks loop
+                record["voice_error"] = str(exc)[:120]
+        if self.whatsapp is not None:
+            try:
+                label = self.whatsapp(text)
+                if label:
+                    record["whatsapp"] = label
+            except Exception as exc:
+                record["whatsapp"] = f"error: {str(exc)[:80]}"
+        self.history.append(record)
+        return {"sent": True, **record}
+
+
+class MemoryWriter:
+    """Daily notes append + promotion suggestions (never auto-rewrite
+    curated MEMORY.md) + embedding idle queue."""
+
+    def __init__(self, root, embed=None):
+        self.root = Path(root)
+        self.embed = embed  # callable(text) when embed server available
+
+    def daily_path(self, now=None):
+        day = datetime.fromtimestamp(
+            time.time() if now is None else now,
+            tz=timezone.utc).strftime("%Y-%m-%d")
+        return self.root / "memory" / f"{day}.md"
+
+    def append(self, line, now=None):
+        path = self.daily_path(now)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.fromtimestamp(
+            time.time() if now is None else now,
+            tz=timezone.utc).strftime("%H:%M UTC")
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"- [{stamp}] {line}\n")
+        self._embed_or_queue(line, now)
+        return path
+
+    def _embed_or_queue(self, line, now=None):
+        if self.embed is not None:
+            try:
+                self.embed(line)
+                return "embedded"
+            except Exception:
+                pass  # fall through to queue, honest either way
+        queue = self.root / "node-state" / "embed-queue.jsonl"
+        queue.parent.mkdir(parents=True, exist_ok=True)
+        with queue.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(
+                {"text": line, "at": int(time.time() if now is None
+                                         else now)}) + "\n")
+        return "queued"
+
+    def suggest_promotion(self, line, now=None):
+        """Curated MEMORY.md is Jero-reviewed: suggestions only."""
+        path = self.root / "memory" / "promotion-suggestions.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"- {line} (suggested, not promoted)\n")
+        return path
+
+
+def order_station_jobs(rows, chat_waiting=False):
+    """Queue packing for Station rows: render batch first (one MOSS
+    load), research/CPU backfill, chat preempts between images.
+
+    rows: sqlite Row/dict with id/kind/due. Returns ordered ids.
+    When chat is waiting, one render runs then chat preempts the
+    batch tail (represented by caller checking between images);
+    ordering keeps renders contiguous otherwise.
+    """
+    jobs = [{"id": r["id"],
+             "kind": "render" if r["kind"] == "image" else "cpu"}
+            for r in rows]
+    if chat_waiting and jobs:
+        jobs.append({"id": "chat", "kind": "chat"})
+    packed = hardware.pack_queue(jobs)
+    order = [i for i in packed["order"] if i != "chat"]
+    return {"order": order, "rationale": packed["rationale"],
+            "chat_preempts_between_images": bool(chat_waiting)}
+
+
+class PersistentLoop:
+    """Timer wiring: heartbeat + scheduler + harness + notify."""
+
+    _guard = threading.Lock()
+    _active = None
+
+    def __init__(self, root, identity, transport, ledger=None,
+                 scheduler=None, dispatch=None, notifier=None,
+                 memory=None, heartbeat_interval=DEFAULT_HEARTBEAT_INTERVAL,
+                 clock=time.time, state_provider=None):
+        self.root = Path(root)
+        self.identity = identity
+        self.transport = transport
+        self.ledger = ledger
+        self.scheduler = scheduler
+        self.dispatch = dispatch      # SignedDispatch or None
+        self.notifier = notifier or Notifier()
+        self.memory = memory or MemoryWriter(self.root)
+        self.heartbeat_interval = heartbeat_interval
+        self.clock = clock
+        self.state_provider = state_provider  # () -> {pending,queued}
+        self._last_beat = None
+        self._lock = threading.Lock()
+        self.last_report = None
+        self.ticks = 0
+
+    @classmethod
+    def acquire(cls, loop):
+        with cls._guard:
+            if cls._active is not None and cls._active is not loop:
+                return False
+            cls._active = loop
+            return True
+
+    @classmethod
+    def release(cls, loop):
+        with cls._guard:
+            if cls._active is loop:
+                cls._active = None
+
+    def status(self, now=None):
+        now = self.clock() if now is None else now
+        record = hb.HeartbeatStore(
+            self.root / "node-state" / "heartbeat.json").load()
+        return {
+            "loop": "wired",
+            "ticks": self.ticks,
+            "heartbeat_interval_s": self.heartbeat_interval,
+            "heartbeat_label": hb.age_label(
+                record, now=now, interval=self.heartbeat_interval),
+            "heartbeat_stale": hb.is_stale(
+                record, now=now, interval=self.heartbeat_interval),
+            "next_schedule": (self.scheduler.upcoming(1)
+                              if self.scheduler else []),
+            "notify_history": len(self.notifier.history),
+        }
+
+    def _propose_due(self, due, now, dry_run):
+        """Due schedules -> signed proposals via tiers. Protected
+        tiers are proposed and left pending — never self-approved."""
+        proposed = []
+        for entry in due:
+            job = entry.get("job") or {}
+            job_type = job.get("job_type", "custom")
+            payload = dict(job.get("payload") or {})
+            payload.setdefault("schedule", entry["schedule"])
+            payload.setdefault("missed_collapsed", entry.get("missed", 1))
+            cost = job.get("cost") or {}
+            from . import envelope as envelope_mod
+            envelope = envelope_mod.make_envelope(
+                self.identity, job_type, payload, cost=cost, now=now)
+            tier, _ = policy_mod.classify(
+                envelope,
+                getattr(self.dispatch, "policy", None)
+                or policy_mod.DEFAULT_POLICY)
+            if not dry_run:
+                self.transport.put_proposal(envelope)
+                if self.ledger is not None:
+                    self.ledger.append(
+                        "proposal", envelope["envelope_hash"],
+                        {"job_type": job_type, "via": "scheduler",
+                         "schedule": entry["schedule"], "tier": tier})
+            proposed.append({"schedule": entry["schedule"],
+                             "job_type": job_type, "tier": tier,
+                             "hash": envelope["envelope_hash"][:12],
+                             "pending_approval": tier != "auto"})
+            if not dry_run:
+                self.notifier.notify(
+                    "schedule_fired",
+                    f"Schedule {entry['schedule']} fired"
+                    + (f", {tier}-tier approval needed."
+                       if tier != "auto" else "."),
+                    key=f"sched:{entry['schedule']}:{int(now)}",
+                    now=now)
+        return proposed
+
+    def tick(self, now=None, dry_run=False, goal=None, force_beat=False):
+        """One loop tick. Heartbeat only when interval elapsed
+        (or forced); scheduler checked every tick."""
+        if not self._lock.acquire(blocking=False):
+            return {"skipped": "tick already running"}
+        try:
+            now = int(self.clock() if now is None else now)
+            self.ticks += 1
+            report = {"at": now, "dry_run": dry_run}
+            # Scheduler first so heartbeat counts include due work.
+            due = []
+            if self.scheduler is not None:
+                due = (self.scheduler.peek_due(now=now) if dry_run
+                       else self.scheduler.tick(now=now))
+            report["due_schedules"] = due
+            report["proposed"] = self._propose_due(due, now, dry_run)
+            beat_due = (force_beat or self._last_beat is None
+                        or now - self._last_beat
+                        >= self.heartbeat_interval)
+            if beat_due:
+                wake = harness_mod.run_once(
+                    self.root, self.identity, self.transport,
+                    ledger=self.ledger, goal=goal, scheduler=None,
+                    dry_run=dry_run, now=now)
+                # harness counted due=0 (scheduler handled above);
+                # fold real due count into the record honestly.
+                record = wake["heartbeat"]
+                record["due"] = len(due)
+                if due and record["status"] == "ok":
+                    record["status"] = "attention"
+                    record["attention"] = record["attention"] + [
+                        f"{len(due)} schedule(s) due"]
+                previous = hb.HeartbeatStore(
+                    self.root / "node-state" / "heartbeat.json").load()
+                surface = hb.material_change(previous, record)
+                if not dry_run:
+                    hb.HeartbeatStore(
+                        self.root / "node-state"
+                        / "heartbeat.json").save(record)
+                    self._last_beat = now
+                report["heartbeat"] = record
+                report["surface"] = surface
+                report["wake_files"] = wake["wake_files"]
+                report["planned"] = wake["planned"]
+                if surface and not dry_run:
+                    text = ("Heartbeat: "
+                            + ("; ".join(record["attention"])
+                               or record["status"]))
+                    self.notifier.notify(
+                        "heartbeat_material", text,
+                        key=f"hb:{record['status']}:"
+                        f"{','.join(record['attention'])}",
+                        now=now)
+                    self.memory.append(text, now=now)
+                if record["pending"] and not dry_run:
+                    self.notifier.notify(
+                        "approval_needed",
+                        f"{record['pending']} approval(s) pending.",
+                        key=f"pending:{record['pending']}", now=now)
+            else:
+                report["heartbeat"] = None
+                report["surface"] = False
+            # Stale check: previous beat too old before this tick.
+            self.last_report = report
+            return report
+        finally:
+            self._lock.release()
+
+    def job_outcome(self, job_id, state, note="", now=None):
+        """Station calls this on done/failed/review transitions."""
+        now = self.clock() if now is None else now
+        event = {"done": "job_done", "failed": "job_failed",
+                 "review": "job_review"}.get(state)
+        if event is None:
+            return {"sent": False, "reason": "not material"}
+        text = f"Job {job_id} {state}" + (f": {note}" if note else ".")
+        result = self.notifier.notify(
+            event, text, key=f"job:{job_id}:{state}", now=now)
+        self.memory.append(text, now=now)
+        return result

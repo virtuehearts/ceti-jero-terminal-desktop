@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.6 preview** · darknet.ca Labs · public repository
+**0.9.7 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -56,6 +56,30 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
 HTML; interactive actions need the desktop window (Bridge js_api).
 Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
 disables worker HTTP.
+
+## Persistent loop wired (0.9.7)
+
+Mya wakes herself now: a loop timer (60s tick, single-instance
+guarded) writes the heartbeat every 30 minutes (quiet unless
+material), ticks the persisted scheduler — due schedules become
+signed proposals through policy tiers, protected tiers left
+pending for approval, never self-approved, missed runs collapsed
+to one catch-up — runs the harness wake (AGENT.md / MEMORY.md /
+HEARTBEAT.md loaded, template plans propose signed jobs), and
+notifies proactively on material changes only (approval needed,
+job done/failed/review, schedule fired, heartbeat material):
+voice queue (mute respected) plus WhatsApp when paired, honestly
+"not paired" otherwise, deduped and rate-limited. Daily memory
+notes append to `memory/YYYY-MM-DD.md`; curated MEMORY.md is
+never auto-rewritten (promotion suggestions only); embedding
+runs when the embed server is up, else queues to
+`node-state/embed-queue.jsonl`. Station queue packing batches
+renders under one MOSS load with CPU/research backfill; chat
+preempts between images. Autostart is off by default:
+`.\autostart.ps1 -Enable` registers a logon Task Scheduler job
+for the background worker with bounded restart-on-crash.
+Dry-run ticks mutate nothing. Laptop proof (Windows autostart,
+live WhatsApp notify, long-session endurance) still owed.
 
 ## UI audit + voice presence (0.9.4)
 

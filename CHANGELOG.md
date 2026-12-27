@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.7 preview (2026-12-26) — persistent loop wired
+
+Jero: "Wire the loop — heartbeat, scheduler, proactive notify."
+
+- `node/loop.py` PersistentLoop live in desktop + worker: 60s
+  timer, single-instance guard, wake beat on startup. Heartbeat
+  written every 30m (quiet unless material); scheduler tick
+  turns due schedules into signed proposals through policy
+  tiers — protected tiers pending, never self-approved, missed
+  runs collapsed. Harness wake loads AGENT/MEMORY/HEARTBEAT and
+  template plans propose signed jobs. Dry-run mutates nothing.
+- Proactive notify, material only: approval needed, job
+  done/failed/review, schedule fired, heartbeat material.
+  Voice queue (mute respected) + WhatsApp when paired (honest
+  "not paired"), deduped, rate-limited (gap + hourly cap).
+- Memory writing: daily `memory/YYYY-MM-DD.md` append from
+  heartbeat/job outcomes; promotion suggestions file, curated
+  MEMORY.md never auto-rewritten; embedding when server up,
+  else `node-state/embed-queue.jsonl`.
+- Queue packing in Station: render batches contiguous under
+  one MOSS load, CPU/research backfill, chat preempts between
+  images (GATE). Job outcomes hook notify + memory.
+- `autostart.ps1`: off by default; `-Enable` registers logon
+  Task Scheduler worker with bounded restart-on-crash (3x).
+- Command center briefing shows loop/heartbeat/next schedule
+  from real state.
+- Tests: 231 node/harness + 19 desktop/worker = 250/250. Windows autostart, live
+  WhatsApp notify and endurance soak still laptop proofs.
+
 ## 0.9.6 preview (2026-12-26) — skills expansion
 
 Jero: "Make more skills available, like Claude and OpenClaw

@@ -96,6 +96,8 @@ def briefing_lines(state, now=None):
         lines.append(f"Heartbeat {state['heartbeat_label']}{stale}.")
     if state.get("next_schedule"):
         lines.append(f"Next scheduled: {state['next_schedule']}.")
+    if state.get("loop_label"):
+        lines.append(state["loop_label"])
     ident = state.get("identity_status")
     if ident == "present" and state.get("node_id"):
         lines.append(

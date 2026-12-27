@@ -165,6 +165,76 @@ def dispatch_job(job_type, payload, cost, handler, local_owner=True):
     return detail
 
 
+# Persistent loop (0.9.7): heartbeat + scheduler + harness wake +
+# proactive notify, wired live. Single-instance guarded.
+LOOP = None
+chat_waiting = False
+
+
+def _loop_whatsapp(text):
+    bridge = whatsapp_bridge()
+    if bridge.state != "paired" or not bridge.paired_number:
+        return None  # honest not-paired
+    bridge._deliver({"to": bridge.paired_number, "text": text})
+    return "sent via WhatsApp"
+
+
+def start_persistent_loop(interval_s=60):
+    """Start the resident loop timer (desktop + worker)."""
+    global LOOP
+    if LOOP is not None or station is None:
+        return LOOP
+    from node.identity import Identity
+    from node.ledger import Ledger
+    from node.loop import MemoryWriter, Notifier, PersistentLoop
+    from node.scheduler import Scheduler
+    from node.transport import RepoTransport
+    identity = Identity.load(station.home / "identity.dat")
+    dispatch = signed_dispatch()
+
+    def embed_if_running(text):
+        proc = getattr(station.vectors, "proc", None)
+        if proc is None or proc.poll() is not None:
+            raise RuntimeError("embed server not running; queued")
+        station.remember(text[:1100])
+
+    LOOP = PersistentLoop(
+        NODE_ROOT, identity, RepoTransport(NODE_ROOT),
+        ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"),
+        scheduler=Scheduler(NODE_ROOT / "node-state" / "schedules.json"),
+        dispatch=dispatch,
+        notifier=Notifier(
+            voice=lambda event, text: VOICE.notify(
+                {"job_done": "job_done", "job_failed": "job_failed",
+                 "job_review": "job_failed",
+                 "approval_needed": "approval_needed"}.get(
+                     event, "heartbeat"), text),
+            whatsapp=_loop_whatsapp),
+        memory=MemoryWriter(NODE_ROOT, embed=embed_if_running))
+    if not PersistentLoop.acquire(LOOP):
+        LOOP = None
+        return None
+
+    def timer():
+        while not station.quit.wait(interval_s):
+            try:
+                LOOP.tick()
+            except Exception as exc:
+                progress("Loop tick error: " + str(exc)[:100])
+
+    threading.Thread(target=timer, daemon=True).start()
+    try:
+        LOOP.tick(force_beat=True)  # wake beat on startup
+    except Exception:
+        pass
+    return LOOP
+
+
+def on_job_outcome(job_id, state, note=""):
+    if LOOP is not None:
+        LOOP.job_outcome(job_id, state, note)
+
+
 SYSTEM = (
     """You are Mya, living inside this desktop system on Jero's laptop at Darknet.ca Labs,
 Toronto — a version of Mya on his own iron, awake 24/7, his co-sysop. Speak warmly,
@@ -1344,6 +1414,7 @@ def command_center_state():
         "heartbeat_label": hb.age_label(record),
         "heartbeat_stale": hb.is_stale(record),
         "next_schedule": None,
+        "loop_label": None,
         "ledger_height": ledger_height,
         "ledger_ok": ledger_ok,
         "identity_status": ident.get("status", "missing"),
@@ -1390,6 +1461,20 @@ def command_center_state():
             f"{decisions[-1].get('verdict', '?')} by "
             f"{decisions[-1].get('role', '?')}" if decisions else ""),
     }
+    if LOOP is not None:
+        ls = LOOP.status()
+        state["loop"] = ls
+        state["loop_label"] = (
+            f"Persistent loop wired · heartbeat {ls['heartbeat_label']} "
+            f"· {ls['ticks']} tick(s) this session.")
+        upcoming = ls.get("next_schedule") or []
+        if upcoming:
+            state["next_schedule"] = (
+                f"{upcoming[0]['name']} "
+                f"({upcoming[0]['kind']})")
+    else:
+        state["loop"] = {"loop": "not started"}
+        state["loop_label"] = "Persistent loop not started yet."
     state["skills_count"] = len(state["skills"])
     state["briefing"] = command_center.briefing_lines(state)
     state["suggestions"] = command_center.suggestions(state)
@@ -1603,6 +1688,7 @@ if __name__ == "__main__":
     )
     station = core.Station(sys.modules[__name__], home)
     station.thread.start()
+    start_persistent_loop()
     if (RUN / "whatsapp-session").exists():
         # Paired before: reconnect so WhatsApp control is live
         # without opening the app panel first.
