@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.8 preview (2026-12-27) — UI images fixed
+
+Jero flagged the 0.11.7 screenshot: broken alt-text boxes where Mya's
+portrait, head, and the Jero Terminal banner should be. Cause: index.html
+carried `*_URI` placeholders that only app.py substituted, and the CSP
+allowed `img-src data:` only, so any standalone load (file, preview,
+screenshot) showed broken images.
+
+- index.html now references real relative asset paths; app.py inlines
+  each referenced asset as a data URI for the desktop window (no base
+  URL there). CSP widened to local-only `img-src data: 'self' file:` —
+  still no remote images.
+- Hero scene gets its banner src up front as a strip above the portrait
+  (was two tall stacked frames); archive scene gets a default image.
+- Broken-image fallback: swap in the head portrait, else hide the frame
+  cleanly — never an alt-text box. Skip link no longer covers the brand.
+- Verified visually at 1366 and 390 widths; only the two hidden dynamic
+  images (latest render, WhatsApp QR) have no src until real data lands.
+
 ## 0.11.7 preview (2026-12-27) — Grok build round
 
 Grok's five build-round notes (no files/PRs pushed; implemented here

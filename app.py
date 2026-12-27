@@ -1847,30 +1847,31 @@ class Bridge:
 
 
 def html():
-    return (
-        (ROOT / "index.html")
-        .read_text("utf8")
-        .replace("MYA_URI", inline(ROOT / "mya-mirror.webp", "image/webp"))
-        .replace("PORTRAIT_URI", inline(ROOT / "World/assets/mya.webp", "image/webp"))
-        .replace("HERO_URI", inline(ROOT / "World/assets/new0.webp", "image/webp"))
-        .replace("JERO_URI", inline(ROOT / "World/assets/jero.webp", "image/webp"))
-        .replace(
-            "GAME_URI", inline(ROOT / "World/assets/logo-banner.webp", "image/webp")
-        )
-        .replace("MYA_HEAD_URI", inline(ROOT / "assets/heads/mya-neutral.webp", "image/webp"))
-        .replace("MYA_HEAD_NEUTRAL_URI", inline(ROOT / "assets/heads/mya-neutral.webp", "image/webp"))
-        .replace("MYA_HEAD_LISTENING_URI", inline(ROOT / "assets/heads/mya-listening.webp", "image/webp"))
-        .replace("MYA_HEAD_SPEAKING_URI", inline(ROOT / "assets/heads/mya-speaking.webp", "image/webp"))
-        .replace("MYA_HEAD_CURIOUS_URI", inline(ROOT / "assets/heads/mya-curious.webp", "image/webp"))
-        .replace("MYA_HEAD_WORRIED_URI", inline(ROOT / "assets/heads/mya-worried.webp", "image/webp"))
-        .replace("MYA_PORTRAIT_STANDING_URI", inline(ROOT / "assets/portrait/mya-standing.webp", "image/webp"))
-        .replace("MYA_PORTRAIT_EXPLAINING_URI", inline(ROOT / "assets/portrait/mya-explaining.webp", "image/webp"))
-        .replace("MYA_PORTRAIT_LISTENING_URI", inline(ROOT / "assets/portrait/mya-listening.webp", "image/webp"))
-        .replace("MYA_PORTRAIT_TECHNICIAN_URI", inline(ROOT / "assets/portrait/mya-technician.webp", "image/webp"))
-        .replace("MYA_AVATAR_URI", inline(ROOT / "assets/portrait/mya-terminal-avatar.webp", "image/webp"))
-        .replace("MYA_PORTRAIT_CONCERNED_URI", inline(ROOT / "assets/portrait/mya-portrait-concerned.webp", "image/webp"))
-        .replace("/*MUSIC_ENGINE_JS*/",
-                 (ROOT / "music/engine.js").read_text("utf8"))
+    # index.html references real relative asset paths so it also renders
+    # standalone (file://, screenshots, preview). The desktop window has
+    # no base URL, so inline each referenced asset as a data URI here.
+    page = (ROOT / "index.html").read_text("utf8")
+    for rel in (
+        "mya-mirror.webp",
+        "World/assets/mya.webp",
+        "World/assets/new0.webp",
+        "World/assets/jero.webp",
+        "World/assets/logo-banner.webp",
+        "assets/heads/mya-neutral.webp",
+        "assets/heads/mya-listening.webp",
+        "assets/heads/mya-speaking.webp",
+        "assets/heads/mya-curious.webp",
+        "assets/heads/mya-worried.webp",
+        "assets/portrait/mya-standing.webp",
+        "assets/portrait/mya-explaining.webp",
+        "assets/portrait/mya-listening.webp",
+        "assets/portrait/mya-technician.webp",
+        "assets/portrait/mya-terminal-avatar.webp",
+        "assets/portrait/mya-portrait-concerned.webp",
+    ):
+        page = page.replace(rel, inline(ROOT / rel, "image/webp"))
+    return page.replace(
+        "/*MUSIC_ENGINE_JS*/", (ROOT / "music/engine.js").read_text("utf8")
     )
 
 

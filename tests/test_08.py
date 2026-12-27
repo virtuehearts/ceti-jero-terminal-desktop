@@ -88,8 +88,8 @@ class PresenceAndWaveform(unittest.TestCase):
         for token in ("presenceRail", "railAvatar", "ccPortrait",
                       "synthView", "knobGrid", "layerToggles",
                       "synthSpectrum", "presetSave", "presetExport",
-                      "MYA_PORTRAIT_STANDING_URI",
-                      "MYA_AVATAR_URI"):
+                      "assets/portrait/mya-standing.webp",
+                      "assets/portrait/mya-terminal-avatar.webp"):
             self.assertIn(token, html, token)
         app = (ROOT / "app.py").read_text()
         self.assertIn("musicPresetSave", app)
