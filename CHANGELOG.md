@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.2.1 (2026-12-26) — Astra regression gates merged
+
+- PR #16 (Astra) merged: 8 execution-contract acceptance tests
+  (owner-only local approval, rejection persistence, dry-run
+  isolation, render-cancel release, release allowlist, signed
+  image job end-to-end). One fixture fix on merge: the desktop
+  test now patches `app.NODE_ROOT` as well as `app.ROOT`, so
+  dispatch records land in the test bus, not the real repo.
+- Heartbeat test flake fixed at the root: `beat()` accepts a
+  pinned `disk_free_gb`; the test no longer reads the real disk
+  (a low-disk machine flipped ok -> attention).
+
 ## 0.9.2 preview (2026-12-26) — trust + execution reliability
 
 Astra (ChatGPT) engineering review of 0.9.1 filed 13 issues

@@ -66,7 +66,8 @@ class ExecutionContract(unittest.TestCase):
         stack = ExitStack()
         self.addCleanup(stack.close)
         stack.enter_context(patch.multiple(
-            app, ROOT=self.root, RUN=self.root / "runtime", WORK=self.root / "Studio",
+            app, ROOT=self.root, NODE_ROOT=self.root,
+            RUN=self.root / "runtime", WORK=self.root / "Studio",
             proc=None, loaded_model=None, swap_state="idle-unloaded", station=None,
             status="Ready", lastplan="", cancel=app.threading.Event()))
         app.RUN.mkdir()
