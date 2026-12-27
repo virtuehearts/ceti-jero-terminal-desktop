@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 title CETI - Jero-terminal
-if not exist runtime\env\ready03 (
+if not exist runtime\env\ready091 (
  powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup.ps1"
  if errorlevel 1 goto fail
 )

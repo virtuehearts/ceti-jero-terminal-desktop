@@ -15,7 +15,7 @@ if (!(Test-Path runtime/env/Scripts/python.exe)) {
  & .\runtime\uv.exe venv --python 3.12 --managed-python runtime/env
  if ($LASTEXITCODE) {throw 'Python installation failed'}
 }
-& .\runtime\uv.exe pip install --python runtime/env/Scripts/python.exe pywebview==6.2.1 cryptography==46.0.5 segno==1.6.6
+& .\runtime\uv.exe pip install --python runtime/env/Scripts/python.exe -r requirements.txt
 if ($LASTEXITCODE) {throw 'Desktop installation failed'}
 # WhatsApp linked-device bridge (0.5.1): private Node + pinned deps,
 # everything under runtime/ and bridge/whatsapp/node_modules — no
@@ -40,3 +40,4 @@ if (!(Test-Path bridge/whatsapp/node_modules/@whiskeysockets/baileys)) {
 }
 New-Item runtime/env/ready03 -ItemType File -Force | Out-Null
 New-Item runtime/env/ready051 -ItemType File -Force | Out-Null
+New-Item runtime/env/ready091 -ItemType File -Force | Out-Null

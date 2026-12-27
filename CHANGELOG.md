@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.1 preview (2026-12-26) — fresh-install fix
+
+Codespace clean-room test (2-core, Python 3.14.2, 8e140be):
+tests passed but a fresh VM `python3 app.py --worker` died with
+ModuleNotFoundError: cryptography — no requirements.txt existed,
+README was prose only, and worker mode served no HTTP to verify.
+
+- `requirements.txt` pinned: cryptography==46.0.5, segno==1.6.6,
+  pywebview==6.2.1 (Windows only). Voice/Kaggle addons stay
+  first-use private-env installs, documented in the file.
+- `setup.ps1` installs `-r requirements.txt` into the private
+  `runtime/env` venv; launchers bumped to `ready091` marker so
+  existing installs re-run setup.
+- Worker mode serves localhost HTTP: `GET /health` 200 JSON,
+  `GET /` command-center HTML preview (read-only; Bridge actions
+  need the desktop window). `MYA_WORKER_PORT` overrides, `=0`
+  disables. Desktop mode still serves nothing (pywebview).
+- README: exact fresh-checkout install + curl verification.
+- Fresh-env proof: clean venv from requirements.txt only
+  (cryptography 46.0.5 + segno 1.6.6), 161 node/harness +
+  17 app = 178/178 OK, worker start Ready, /health 200 JSON,
+  / 200 (1.6 MB HTML), unknown path 404.
+
 ## 0.9 preview (2026-12-26) — 9B local model + render/chat swapping
 
 Jero: "why not run a 9b model if we've got 6gb GPU and 16gb ram,

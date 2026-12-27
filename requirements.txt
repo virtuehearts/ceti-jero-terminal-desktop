@@ -1,0 +1,12 @@
+# Mya desktop system runtime dependencies (pinned).
+# Windows: setup.ps1 installs these into runtime/env (private venv).
+# Linux/macOS fresh checkout:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+#   .venv/bin/python app.py --worker
+cryptography==46.0.5
+segno==1.6.6
+# Desktop window only (Windows release); worker/headless does not need it.
+pywebview==6.2.1; sys_platform == "win32"
+# Optional addons are NOT here: the app installs them on first use into
+# their own private envs under runtime/ (voice: torch + pocket-tts==4.0.1,
+# kaggle: kaggle==2.2.6). See app.py addon().

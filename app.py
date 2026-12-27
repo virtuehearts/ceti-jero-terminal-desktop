@@ -1374,6 +1374,49 @@ def html():
     )
 
 
+def serve_worker_http():
+    """Worker mode HTTP (0.9.1): localhost only.
+
+    Desktop mode renders the UI in a pywebview window and serves
+    nothing. Worker/headless mode serves GET /health (200 JSON) and
+    GET / (the command-center HTML, read-only preview — the Bridge
+    js_api only exists in the desktop window) so a fresh install can
+    be verified with curl. Port: $MYA_WORKER_PORT, default 8765;
+    set MYA_WORKER_PORT=0 to disable.
+    """
+    port = int(os.environ.get("MYA_WORKER_PORT", "8765"))
+    if port == 0:
+        return None
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/health":
+                body = json.dumps(
+                    {"ok": True, "mode": "worker", "status": status}
+                ).encode()
+                ctype = "application/json"
+            elif self.path in ("/", "/index.html"):
+                body = html().encode("utf8")
+                ctype = "text/html; charset=utf-8"
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
 if __name__ == "__main__":
     if "--worker" not in sys.argv:
         import webview
@@ -1402,12 +1445,20 @@ if __name__ == "__main__":
         threading.Thread(target=lambda: whatsapp_bridge().start(),
                          daemon=True).start()
     if "--worker" in sys.argv:
+        server = serve_worker_http()
         print(
             "CETI worker",
             station.identity["fingerprint"],
             "| Ctrl+C to exit. Close before launching the desktop.",
             flush=True,
         )
+        if server is not None:
+            p = server.server_address[1]
+            print(
+                f"Health: http://127.0.0.1:{p}/health  "
+                f"UI preview: http://127.0.0.1:{p}/",
+                flush=True,
+            )
         try:
             old = None
             while True:

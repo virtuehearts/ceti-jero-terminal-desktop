@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9 preview** · darknet.ca Labs · private repository
+**0.9.1 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -15,6 +15,41 @@ approved through the signed node layer. PocketTTS voice (Mya-03) is
 always on by default.
 
 Artwork produced with a custom model via MGPU.
+
+## Install / fresh checkout
+
+Windows release: double-click `Start CETI - Jero-terminal.cmd`
+(or `Background worker.cmd`); `setup.ps1` creates the private
+`runtime/env` venv and installs the pinned `requirements.txt`
+into it — no global installs. Existing installs re-run setup
+automatically (ready marker `ready091`).
+
+Linux/macOS/headless (e.g. a Codespace), exact steps:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py --worker
+```
+
+`requirements.txt` pins `cryptography` + `segno` (and `pywebview`
+on Windows only, for the desktop window). Voice/Kaggle addons
+(torch, pocket-tts, kaggle) install on first use into their own
+private envs under `runtime/` — they are not base requirements.
+
+Serving: desktop mode renders in a pywebview window and serves
+no HTTP. Worker mode serves localhost only — verify a fresh
+install with:
+
+```sh
+curl -s http://127.0.0.1:8765/health   # {"ok": true, "mode": "worker", ...}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
+```
+
+`/` in worker mode is a read-only preview of the command-center
+HTML; interactive actions need the desktop window (Bridge js_api).
+Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
+disables worker HTTP.
 
 ## Outputted-audio waveform (0.8.1)
 
