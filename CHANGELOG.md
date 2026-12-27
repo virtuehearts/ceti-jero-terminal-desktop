@@ -1,3 +1,16 @@
+## 0.11.31 preview (2026-12-27) — Neon conditional-hold fixes
+
+Neon verification of 0.11.28 (conditional hold) answered: quick-create
+tucked into a closed drawer with ops summary above the fold at
+1366x768; model pill aligned to Qwen3.5-9B (heretic) matching the
+route dropdown; voice labels READY/MUTED/SPEAKING from real state
+(no SILENT); copies-per-prompt spacing; compact rail helper with
+mobile why visible. Capture harness now shoots all panels plus
+missions-pause, world MGPU credit, DEC, visible first-run, voice
+muted, and 390 suggestions-why (18 shots, zero errors). Tests:
+tests/test_neon_hold.py (6 new); 596 passed / 7 Windows-skipped
+(577 discover + 19 desktop/worker). Neon credited. Laptop gate stands.
+
 ## 0.11.30 preview (2026-12-27) — Capabilities + WYSIWYG editor
 
 Capability audit + missing signed tools (CAPABILITIES.md): background
