@@ -1424,7 +1424,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <b>Pocket TTS · CPU</b>
           <h1>Mya-03 voice</h1>
           <p>
-            The original CETI voice reference is included. Install Voice for
+            The original CETI voice reference is included. Run Install Voice.cmd for
             CPU Torch and Pocket TTS. Voice conditioning may
             require access to Kyutai's gated weights.
           </p>
@@ -2231,7 +2231,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           });
           await audio.play();
           await finished;
-        }).catch(e=>notice("Voice: "+e.message));
+        }).catch(e=>{if(epoch===voiceEpoch)notice("Voice: "+e.message)});
       }
       function draw() {
         const t = $("thread");
