@@ -1174,7 +1174,7 @@
         </div>
         <div class="cc-music" id="ccMusic">
           <div class="who">MUSIC // CETI SOUND ENGINE · 16 DEEP-SPACE AMBIENT TRACKS</div>
-          <div id="musicNow">Ambience on — press play, or NODE&gt; music play</div>
+          <div id="musicNow" role="status">Music engine unavailable</div>
           <div class="cc-music-row">
             <button id="musicPrev" aria-label="Previous track">⏮</button>
             <button id="musicToggle">▶ PLAY</button>
@@ -1187,7 +1187,7 @@
             <button id="synthToggle" aria-expanded="false" aria-controls="synthView">⛶ EXPAND SYNTHESIS SYSTEM</button>
             <span id="synthVoices" class="meta"></span>
           </div>
-          <div class="synth" id="synthView" hidden>
+          <div class="synth" id="synthView" role="region" aria-label="Music synthesis" hidden>
             <div class="who">SYNTHESIS // FULL ENGINE — EVERY KNOB LIVE</div>
             <div class="synth-scopes">
               <div><div class="scope-label">SPECTRUM — MUSIC BUS</div>
@@ -1774,7 +1774,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           out.push("ledger height " + cc.ledger_height + " · " +
             (cc.ledger_ok === true ? "regula_core: OK · block ledger: OK"
              : cc.ledger_ok === false ? "CHECK FAILED" : "not verified yet"));
-        else if (cmd === "synth") { $("synthView").hidden=false; refreshKnobs(); drawScopes(); out.push("synthesis system expanded — every knob live"); }
+        else if (cmd === "synth") { showSynth(true); out.push("synthesis system expanded — every knob live"); }
         else if (cmd === "tracks" || cmd === "music" || cmd.startsWith("music ") || cmd.startsWith("ambience "))
           out.push(musicCommand(cmd));
         else if (cmd === "whoami")
@@ -1910,16 +1910,26 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("synthVoices").textContent=MyaMusic.state().voices+" voices · "+
           (MyaMusic.state().playing?"playing":"paused");
       }
+      function showSynth(expanded) {
+        $("synthView").hidden = !expanded;
+        $("synthToggle").setAttribute("aria-expanded", String(expanded));
+        $("synthToggle").textContent = expanded
+          ? "⛶ COLLAPSE SYNTHESIS" : "⛶ EXPAND SYNTHESIS SYSTEM";
+        if (expanded) { refreshKnobs(); drawScopes(); }
+      }
+      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const motionLimited = () => reduceMotion.matches ||
+        document.body.classList.contains("reduced-motion");
       if(window.MyaMusic){
         buildKnobs();
-        $("synthToggle").onclick=()=>{
-          const v=$("synthView");v.hidden=!v.hidden;
-          $("synthToggle").setAttribute("aria-expanded",String(!v.hidden));
-          $("synthToggle").textContent=v.hidden?
-            "⛶ EXPAND SYNTHESIS SYSTEM":"⛶ COLLAPSE SYNTHESIS";
-          if(!v.hidden){refreshKnobs();drawScopes();}
-        };
-        setInterval(drawScopes,120);
+        $("synthToggle").onclick = () => showSynth($("synthView").hidden);
+        let lastScope = -Infinity;
+        setInterval(() => {
+          const now = performance.now();
+          if (motionLimited() && now - lastScope < 250) return;
+          lastScope = now;
+          drawScopes();
+        }, 120);
         $("presetTrack").onclick=()=>{
           MyaMusic.applyPreset(MyaMusic.trackPreset());refreshKnobs();
           $("presetStatus").textContent="Track preset loaded: "+
@@ -2018,10 +2028,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }};
       window.VoiceWave=VoiceWave;
       ["audio","player"].forEach(id=>VoiceWave.hook($(id)));
-      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
       let lastWave = -Infinity;
       (function waveLoop(t){
-        if ((reduceMotion.matches || document.body.classList.contains("reduced-motion")) && t-lastWave < 250) {
+        if (motionLimited() && t-lastWave < 250) {
           requestAnimationFrame(waveLoop);
           return;
         }
