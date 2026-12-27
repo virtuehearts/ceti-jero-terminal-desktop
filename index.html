@@ -1177,9 +1177,90 @@
         #plainStatus .status-pill { white-space:nowrap; font-size:12px; }
         #ccBrief p { font-size:18px; }
       }
+      /* Morning screen: one resident, four status targets, reachable actions. */
+      #sidebarHelper { min-width:0; max-height:36vh; overflow:auto }
+      #morningHelper { min-width:0 }
+      #helperChips[hidden], #firstRun[hidden] { display:none }
+      body[data-screen="home"] #presenceRail, body[data-screen="home"] #sidebarHelper { display:none }
+      #home .cc-hero { grid-template-columns:minmax(155px,20%) minmax(0,1fr); align-items:start; min-height:0 }
+      #home .cc-mya-wrap { min-height:0 }
+      #home .cc-scene { display:block }
+      #home .cc-portrait { height:clamp(220px,42vh,340px); min-height:0 }
+      #home .cc-brief { padding:10px 12px; min-width:0 }
+      #home .cc-brief .who { margin:0 0 4px }
+      #ccBrief p { font-size:14px; line-height:1.35 }
+      #ccCreate { margin:4px 0; padding:6px }
+      #ccCreate .meta { font-size:12px; margin:3px 0 }
+      #plainStatus { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:6px 8px; overflow:visible }
+      #plainStatus .status-pill { min-height:44px; display:flex; flex-direction:column;
+        justify-content:center; align-items:flex-start; gap:2px; padding:5px 8px;
+        border:1px solid #77929b; border-left:4px solid #77929b; background:#10242b;
+        color:#d9eef1; box-shadow:none; text-align:left; white-space:normal; font-size:12px; line-height:1.3 }
+      #plainStatus .status-pill[data-level="ok"] { border-left-color:#6aeca4 }
+      #plainStatus .status-pill[data-level="warn"] { border-left-color:#ffd176 }
+      #plainStatus .status-pill[data-level="muted"] { border-left-color:#8ea7b0; opacity:1 }
+      #plainStatus .status-pill { overflow-wrap:anywhere }
+      #plainStatus .status-pill:hover { background:#24404a }
+      #briefMore { margin:4px 0 }
+      #briefMore summary, .morning-drawer summary { cursor:pointer; min-height:44px;
+        padding:9px 10px; color:#dbebed; background:#142831; border:1px solid #58747b;
+        font: bold 13px/1.8 Consolas,monospace }
+      #briefMore summary { background:transparent; border:0; padding:7px 2px; min-height:44px }
+      .morning-drawer { margin:8px 0; color:#d9eef1 }
+      .morning-drawer[open] summary { border-color:var(--jt-key-lit) }
+      .voice-controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+      .voice-controls button, #muteVoice { min-height:44px; min-width:44px }
+      #ccVox { box-shadow:none; background:#11242b; color:#d9eef1; margin:0; letter-spacing:0; text-align:left }
+      #ccVox.on { color:#87f6bb }
+      #voiceFeedback { flex:1 1 180px; font:12px/1.3 Consolas,monospace; color:#d1e9eb }
+      #home .cc-brief .voice-wave { margin:4px 0; display:block }
+      #home #heroWave { height:24px }
+      #home .cc-prompt { margin-top:6px }
+      #home .cc-prompt input, #home .cc-prompt button { min-height:44px }
+      .helper-card { margin:4px 0; padding:7px; min-width:0 }
+      .helper-card .why { display:block; overflow-wrap:anywhere; margin:3px 0; line-height:1.35 }
+      .helper-chips { display:grid; grid-template-columns:1fr; gap:5px }
+      #morningHelper .helper-chips { grid-template-columns:repeat(3,minmax(0,1fr)) }
+      .helper-option { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:2px 4px;
+        border:1px solid #43636e; background:#142831; padding:4px; min-width:0 }
+      .helper-option .helper-main { grid-column:1; display:flex; flex-wrap:wrap; align-items:center;
+        gap:4px; min-height:44px; min-width:44px; padding:5px; background:#203943;
+        box-shadow:none; border:1px solid #63818b; color:#e4f7f6; text-align:left; white-space:normal }
+      .helper-option .helper-main:hover { background:#31505a }
+      .helper-option .helper-dismiss { grid-column:2; grid-row:1; width:44px; min-width:44px;
+        height:44px; padding:0; font-size:20px; text-align:center }
+      .helper-option .why { grid-column:1/-1; font-size:12px; padding:0 3px; margin:0 }
+      .helper-key { display:inline-block; font: bold 12px Consolas,monospace; color:#fdde8b }
+      .helper-badge { font: bold 10px Consolas,monospace; padding:2px 4px;
+        border:1px solid #83aeb5; color:#d0e9eb }
+      .helper-badge[data-kind="DRAFT"] { color:#ffe3a3; border-color:#b69a5e }
+      .helper-badge[data-kind="PROPOSE"] { color:#8ff4c3; border-color:#5ea986 }
+      .helper-label { flex-basis:100%; font-size:13px; line-height:1.25 }
+      .helper-tools button { min-height:44px; min-width:44px }
+      #morningHelper .helper-tools { justify-content:flex-end; margin-top:4px }
+      #morningHelper .helper-tools button { flex:0 1 auto }
+      #helperOut:empty { display:none }
+      @media (max-width:900px) {
+        #plainStatus { grid-template-columns:repeat(2,minmax(0,1fr)) }
+        #morningHelper .helper-chips { grid-template-columns:1fr }
+      }
+      @media (max-width:760px), (max-height:515px) {
+        #sidebarHelper { grid-column:1/-1; max-height:25vh }
+        body[data-screen="home"] aside { grid-template-columns:1fr auto }
+        body[data-screen="home"] #folder { grid-column:2; grid-row:1 }
+        #home .cc-hero { grid-template-columns:1fr; gap:6px }
+        #home .cc-mya-wrap { grid-template-columns:76px minmax(0,1fr) }
+        #home .cc-portrait { width:76px; height:100px; min-height:0 }
+        #home .cc-scene { height:60px }
+        #home .cc-brief { padding:7px }
+        #home .cc-prompt label { width:auto }
+        #plainStatus { margin:4px 0; gap:4px }
+        #morningHelper .helper-option { grid-template-columns:minmax(0,1fr) 44px }
+        #morningHelper .helper-label { flex-basis:auto; flex:1 1 110px }
+      }
     </style>
   </head>
-  <body data-theme="sun">
+  <body data-theme="sun" data-screen="home">
     <a class="skip-link" href="#main">Skip to command center</a>
     <aside>
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
@@ -1194,16 +1275,17 @@
           <div class="vw-label" id="railWaveLabel">VOICE — IDLE · SILENT</div>
         </div>
       </div>
-              <div class="helper-card" id="helperCard" aria-label="Mya suggests">
+      <div id="sidebarHelper">
+        <div class="helper-card" id="helperCard" aria-label="Mya suggests">
           <h3>MYA SUGGESTS</h3>
           <div class="why" id="helperWhy">Reading the room…</div>
           <div class="helper-chips" id="helperChips"></div>
           <div class="helper-tools">
-            <button id="helperSay" type="button">Say it</button>
             <button id="helperSnooze" type="button">Snooze</button>
           </div>
           <div class="why" id="helperOut" role="status"></div>
         </div>
+      </div>
         <div class="jt-lights"><span class="on"><i></i>PWR</span><span><i></i>CPU</span><span><i></i>RX</span><span><i></i>ERR</span></div>
         <p class="jt-mya" id="myaPresence">Mya: I live in this system. Voice always on. Type help to begin.</p>
         <button id="folder">Studio folder ↗</button>
@@ -1229,7 +1311,7 @@
         </select>
       </header>
       <div hidden id="notice" role="status"></div>
-      <div id="plainStatus" role="status" aria-label="Plain status">
+      <div id="plainStatus" role="group" aria-label="Plain status">
         <button class="status-pill" data-level="muted" type="button">Model: connecting…</button>
         <button class="status-pill" data-level="muted" type="button">Cloud keys: connecting…</button>
         <button class="status-pill" data-level="muted" type="button">WhatsApp: connecting…</button>
@@ -1259,7 +1341,12 @@
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <details id="briefMore"><summary>More detail</summary><div id="briefMoreLines"></div></details>
-            <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
+            <div class="voice-controls">
+              <button type="button" class="cc-vox" id="ccVox" aria-pressed="false" disabled>Voice checking</button>
+              <button type="button" id="readBriefing" disabled>Read briefing</button>
+              <span id="voiceFeedback" role="status"></span>
+            </div>
+
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
               <canvas id="heroWave" width="640" height="74"></canvas>
               <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
@@ -1270,22 +1357,8 @@
               <button class="enter" id="ccEnter">ENTER ↵</button>
             </div>
             <div class="cc-out" id="ccOut" role="status"></div>
-            <details class="ops-drawer" id="ccRemote"><summary>REMOTE &amp; ROUTER — phone jobs, pairing, nodes</summary>
-              <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>
-              <p class="meta" id="remoteLabel">Remote: checking…</p>
-              <div class="cc-prompt">
-                <select id="remoteKind" aria-label="Remote job kind">
-                  <option value="render_batch">Render</option>
-                  <option value="research">Research</option>
-                  <option value="dev_task">Dev task</option>
-                  <option value="schedule">Schedule</option>
-                </select>
-                <input id="remoteText" placeholder="Remote job for the laptop workbench" autocomplete="off" />
-                <button class="enter" id="remoteSend">QUEUE</button>
-                <button class="enter" id="remotePair">PAIR PHONE</button>
-              </div>
-              <div class="cc-out" id="remoteOut" role="status"></div>
-            </details>
+
+            <div id="morningHelper"></div>
             <div class="cc-remote" id="ccCreate">
               <div class="who">CREATE // QUICK-CREATE WORKBENCH</div>
               <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
@@ -1303,6 +1376,27 @@
               </div>
               <div class="cc-out" id="createOut" role="status"></div>
             </div>
+
+
+          </div>
+        </div>
+        <details class="morning-drawer" id="opsDrawer"><summary>Operations · remote, router &amp; queue tools</summary>
+            <details class="ops-drawer" id="ccRemote"><summary>REMOTE &amp; ROUTER — phone jobs, pairing, nodes</summary>
+              <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>
+              <p class="meta" id="remoteLabel">Remote: checking…</p>
+              <div class="cc-prompt">
+                <select id="remoteKind" aria-label="Remote job kind">
+                  <option value="render_batch">Render</option>
+                  <option value="research">Research</option>
+                  <option value="dev_task">Dev task</option>
+                  <option value="schedule">Schedule</option>
+                </select>
+                <input id="remoteText" placeholder="Remote job for the laptop workbench" autocomplete="off" />
+                <button class="enter" id="remoteSend">QUEUE</button>
+                <button class="enter" id="remotePair">PAIR PHONE</button>
+              </div>
+              <div class="cc-out" id="remoteOut" role="status"></div>
+            </details>
             <details class="ops-drawer" id="ccRouter"><summary>CETI ROUTER — nodes</summary>
               <div class="who">CETI ROUTER // NODES</div>
               <p class="meta" id="routerLabel">Relay-only · signed announce (no IP) · mutual auth before any IP · direct sealed + approved only</p>
@@ -1332,8 +1426,7 @@
               <div id="reviewRows"></div>
               <div id="comparisonRows"></div>
             </details>
-          </div>
-        </div>
+        </details>
         <div class="cc-music" id="ccMusic">
           <div class="who">MUSIC // CETI SOUND ENGINE · 16 DEEP-SPACE AMBIENT TRACKS</div>
           <div id="musicNow" role="status">Music engine unavailable</div>
@@ -1738,7 +1831,8 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
             CPU Torch and Pocket TTS. Voice conditioning may
             require access to Kyutai's gated weights.
           </p>
-          <button id="muteVoice" type="button">Mute voice</button><button id="cutVoice">Interrupt speech</button><button id="listen">Play original sample</button
+          <button id="muteVoice" type="button" aria-pressed="false" disabled>Voice checking</button>
+          <span id="voicePanelFeedback" role="status"></span><button id="cutVoice">Interrupt speech</button><button id="listen">Play original sample</button
           ><label
             >Hugging Face read token, if required<input
               type="password"
@@ -1946,6 +2040,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $(x).tabIndex = 0;
         }
         $("title").textContent = tabs[id][1];
+        document.body.dataset.screen = id;
         try { helperScreen = id; renderHelper(); } catch (e) {}
         $("n" + id).scrollIntoView({block:"nearest",inline:"nearest"});
         if (id === "world") scene(0);
@@ -1967,59 +2062,172 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          signed quick-create proposal; tiers decide, protected work
          never auto-executes. Dismiss/snooze is local only. */
       let helperScreen = "home", helperData = {}, helperSnoozedUntil = 0;
-      const helperDismissed = new Set(JSON.parse(
-        localStorage.getItem("helperDismissed") || "[]"));
-      function renderHelper() {
-        const card = $("helperCard"); if (!card) return;
-        const snoozed = Date.now() < helperSnoozedUntil;
-        card.hidden = snoozed;
-        if (snoozed) return;
-        const chips = (helperData[helperScreen] || [])
+      let helperDismissed = new Set(), helperKey = "", helperTimer;
+      const helperInFlight = new Set();
+      try {
+        const saved = JSON.parse(localStorage.getItem("helperDismissed") || "[]");
+        if (Array.isArray(saved)) helperDismissed = new Set(saved);
+        helperSnoozedUntil = Number(localStorage.getItem("helperSnoozedUntil")) || 0;
+      } catch {}
+      function rememberHelper() {
+        try {
+          localStorage.setItem("helperDismissed", JSON.stringify([...helperDismissed]));
+          localStorage.setItem("helperSnoozedUntil", String(helperSnoozedUntil));
+        } catch {}
+      }
+      function visibleChips() {
+        return (helperData[helperScreen] || [])
           .filter(c => !helperDismissed.has(c.id)).slice(0, 3);
-        $("helperWhy").textContent = chips.length
-          ? "Pick one, or ignore me — nothing runs without the tiers."
-          : "All quiet. Nothing needs you.";
-        const box = $("helperChips"); box.replaceChildren();
-        for (const chip of chips) {
-          const b = button(chip.label, async () => {
-            if (chip.action === "propose" && chip.propose) {
-              try {
-                const r = await api.execute({action: "quickCreate",
-                  kind: chip.propose.kind, text: chip.propose.text});
-                $("helperOut").textContent =
-                  "Signed proposal created — tiers decide; nothing protected runs without your tap.";
-              } catch (e) {
-                $("helperOut").textContent = "Proposal failed: " + e;
-              }
-            }
-            go(chip.target);
-          });
-          b.title = chip.why + " " + chip.note;
-          const wrap = el("div");
-          const why = el("div", chip.why, "why");
-          const x = button("Dismiss: " + chip.label, () => {
-            helperDismissed.add(chip.id);
-            localStorage.setItem("helperDismissed",
-              JSON.stringify([...helperDismissed]));
-            renderHelper();
-          });
-          x.textContent = "×"; x.setAttribute("aria-label",
-            "Dismiss suggestion: " + chip.label);
-          wrap.append(b, why, x); box.append(wrap);
+      }
+      function chipKind(chip) {
+        if (chip.action !== "propose" || !chip.propose) return "OPEN";
+        return chip.id === "research" ? "DRAFT" : "PROPOSE";
+      }
+      function openOps(target) {
+        if ($("home").hidden) go("home");
+        if (target === "vaultRun") { $("opsDrawer").open = true; $("ccOps").open = true; }
+        $(target).focus();
+      }
+      async function chooseChip(chip, trigger) {
+        const kind = chipKind(chip);
+        if (kind === "DRAFT") {
+          openOps("createText");
+          if ($("createText").value.trim()) {
+            $("createOut").textContent = "Finish or clear your existing draft before starting another.";
+            return;
+          }
+          $("createKind").value = chip.propose.kind;
+          $("createText").value = chip.propose.text === "Topic of your choice" ? "" : chip.propose.text;
+          $("createOut").textContent = "Draft only. Enter your topic, then choose CREATE to propose it.";
+          return;
         }
+        if (kind === "PROPOSE") {
+          if (!api || helperInFlight.has(chip.id)) return;
+          helperInFlight.add(chip.id);
+          trigger.disabled = true;
+          try {
+            const r = await api.execute({action: "quickCreate",
+              kind: chip.propose.kind, text: chip.propose.text});
+            if (r.error || !r.ok) throw Error(r.error || "Proposal not confirmed.");
+            $("helperOut").textContent = "Proposal response: " + JSON.stringify(r);
+          } catch (e) {
+            $("helperOut").textContent = "Proposal failed: " + e.message;
+            return;
+          } finally {
+            helperInFlight.delete(chip.id);
+            trigger.disabled = false;
+            const current = [...$("helperChips").querySelectorAll(".helper-main")].find(b=>b.dataset.chip===chip.id);
+            if (current) current.disabled = false;
+          }
+        }
+        go(chip.target);
+        $("n" + chip.target).focus();
+      }
+      function renderHelper() {
+        const card = $("helperCard");
+        const mount = $(helperScreen === "home" ? "morningHelper" : "sidebarHelper");
+        if (card.parentElement !== mount) mount.append(card);
+        const snoozed = Date.now() < helperSnoozedUntil;
+        const chips = visibleChips();
+        const key = JSON.stringify([helperScreen, snoozed, chips, helperSnoozedUntil]);
+        if (helperKey === key) return;
+        helperKey = key;
+        $("helperWhy").textContent = snoozed
+          ? "Suggestions snoozed until " + new Date(helperSnoozedUntil).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) + "."
+          : chips.length ? "Pick one or ignore me. Keys 1–3 focus choices; Enter selects. Protected actions still need your approval."
+          : "No suggestions shown.";
+        $("helperSnooze").textContent = snoozed ? "Resume suggestions" : "Snooze 30 min";
+        const box = $("helperChips");
+        box.hidden = snoozed;
+        box.replaceChildren();
+        if (snoozed) return;
+        chips.forEach((chip, index) => {
+          const kind = chipKind(chip);
+          const b = button("", () => chooseChip(chip, b));
+          b.className = "helper-main";
+          b.dataset.chip = chip.id;
+          b.disabled = helperInFlight.has(chip.id);
+          b.setAttribute("aria-keyshortcuts", String(index + 1));
+          const badge = el("span", kind, "helper-badge");
+          badge.dataset.kind = kind;
+          b.append(el("kbd", "[" + (index+1) + "]", "helper-key"), badge,
+            el("span", kind === "DRAFT" ? "Draft a research brief" : chip.label, "helper-label"));
+          b.title = kind === "DRAFT" ? "Opens an editable draft. Nothing runs." : chip.note;
+          const wrap = el("div", "", "helper-option");
+          const why = el("div", chip.why, "why");
+          why.id = "helperWhy-" + chip.id;
+          b.setAttribute("aria-describedby", why.id);
+          const x = button("×", () => {
+            helperDismissed.add(chip.id);
+            rememberHelper();
+            renderHelper();
+            const next = box.querySelectorAll(".helper-main");
+            (next[Math.min(index,next.length-1)] || $("helperSnooze")).focus();
+          });
+          x.className = "helper-dismiss";
+          x.setAttribute("aria-label", "Dismiss suggestion: " + chip.label);
+          wrap.append(b, x, why); box.append(wrap);
+        });
+      }
+      function scheduleHelperWake() {
+        clearTimeout(helperTimer);
+        if (helperSnoozedUntil > Date.now())
+          helperTimer = setTimeout(renderHelper, helperSnoozedUntil - Date.now());
       }
       $("helperSnooze").onclick = () => {
-        helperSnoozedUntil = Date.now() + 30 * 60 * 1000;
-        renderHelper();
-        setTimeout(renderHelper, 30 * 60 * 1000);
+        helperSnoozedUntil = Date.now() < helperSnoozedUntil ? 0 : Date.now() + 30 * 60 * 1000;
+        rememberHelper(); renderHelper(); scheduleHelperWake();
       };
-      $("helperSay").onclick = async () => {
-        const chips = (helperData[helperScreen] || []).slice(0, 3);
-        const line = "Mya suggests: " +
-          chips.map(c => c.label + ". " + c.why).join(" ");
-        try { await api.briefing(); } catch (e) {}
-        $("helperOut").textContent = line;
-      };
+      document.addEventListener("keydown", e => {
+        if (!/^[123]$/.test(e.key) || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+            !e.target.closest("#helperCard") ||
+            e.target.closest("input,textarea,select,[contenteditable]") ||
+            Date.now() < helperSnoozedUntil) return;
+        const choice = $("helperChips").querySelectorAll(".helper-main")[Number(e.key)-1];
+        if (choice && choice.offsetParent && !choice.disabled) { e.preventDefault(); choice.focus(); }
+      });
+      renderHelper(); scheduleHelperWake();
+      let voiceConfirmed = null, voiceRevision = 0, voicePending = false, readingBrief = false;
+      function syncVoice(status) {
+        if (!status || typeof status.muted !== "boolean" ||
+            typeof status.tts_always_on !== "boolean") return;
+        if (voiceConfirmed && !voiceConfirmed.muted && status.muted) stopVoicePlayback();
+        voiceConfirmed = status;
+        for (const id of ["ccVox","muteVoice"]) {
+          const b = $(id);
+          b.disabled = voicePending;
+          b.setAttribute("aria-pressed", String(status.muted));
+          b.setAttribute("aria-label", "Mute voice");
+          b.classList.toggle("on", !status.muted && status.tts_always_on);
+          b.textContent = status.muted ? "Voice muted · enable" : "Voice enabled · mute";
+        }
+        $("readBriefing").disabled = voicePending || readingBrief || status.muted || !status.tts_always_on;
+        if (ccState) {
+          ccState.voice_on = status.tts_always_on;
+          ccState.voice_muted = status.muted;
+        }
+      }
+      function syncStatusPills(cc) {
+        const pills = cc.plain_status_pills || (cc.plain_status || []).map(
+          label => ({label, level:"muted",target:"home"}));
+        const host = $("plainStatus");
+        pills.forEach((pill,i) => {
+          // Unknown/unloaded/reconnecting is not a green health signal.
+          let level = pill.level || "muted";
+          if (i === 0 && /not loaded|unknown|checking/i.test(pill.label)) level = "muted";
+          if (i === 2 && /awaiting scan|reconnecting|error/i.test(pill.label)) level = "warn";
+          if (i === 3 && !Number.isInteger(cc.pending)) level = "muted";
+          let b = host.children[i];
+          if (!b) { b = button("",()=>{}); b.className="status-pill"; b.type="button"; host.append(b); }
+          const key = JSON.stringify([pill,level]);
+          if (b.dataset.key === key) return;
+          b.dataset.key = key; b.dataset.level = level;
+          b.title = pill.label;
+          b.textContent = pill.label;
+          b.onclick = () => { go(pill.target || "home"); $("n"+(pill.target || "home")).focus(); };
+        });
+        [...host.children].slice(pills.length).forEach(b=>b.remove());
+      }
       let ccState = null;
       function renderSkills(skills) {
         const list = $("skillsList");
@@ -2095,7 +2303,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       };
       $("skillImportBtn").onclick = () => skillAction(
         {action: "skillImport", path: $("skillImportPath").value.trim()});
-      function renderHome(cc) {
+      function renderHome(cc, revision = voiceRevision, status = null) {
         const active = document.activeElement;
         const origin = active?.closest("#ccPanels .cc-panel") &&
           ccState?.panels?.[[...$("ccPanels").children].indexOf(active)]?.id;
@@ -2107,21 +2315,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         // The media element is authoritative even between dashboard polls.
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
         helperData = cc.helper || {}; renderHelper();
-        $("ccBrief").replaceChildren(
-          ...(cc.briefing || []).slice(0, 2).map((line) => el("p", line)));
-        $("briefMoreLines").replaceChildren(
-          ...(cc.briefing || []).slice(2).map((line) => el("p", line)));
-        $("plainStatus").replaceChildren(
-          ...(cc.plain_status_pills || (cc.plain_status || []).map(
-            label => ({label, level: "muted", target: "home"}))).map(pill => {
-            const b = button(pill.label, () => go(pill.target || "home"));
-            b.className = "status-pill"; b.dataset.level = pill.level || "muted";
-            b.type = "button"; return b;
-          }));
-        const vox = $("ccVox");
-        const on = cc.voice_on && !cc.voice_muted;
-        vox.textContent = on ? "VOX ● ENABLED" : "VOX ○ MUTED/OFF";
-        vox.classList.toggle("on", !!on);
+        if (revision === voiceRevision && !voicePending)
+          syncVoice(status || {tts_always_on:cc.voice_on,muted:cc.voice_muted});
+        else if (voiceConfirmed) syncVoice(voiceConfirmed);
+        const lines = cc.briefing || [];
+        const currentVoice = !voiceConfirmed ? "Voice state not confirmed."
+          : voiceConfirmed.muted ? "Voice output muted." : "Voice output enabled.";
+        const display = line => line.replace(/^Voice output (muted|enabled|off)\./,currentVoice);
+        $("ccBrief").replaceChildren(...lines.slice(0, 2).map(line=>el("p",display(line))));
+        $("briefMoreLines").replaceChildren(...lines.slice(2).map(line=>el("p",display(line))));
+        syncStatusPills(cc);
         if (!$("ccScene").hasAttribute("src")) $("ccScene").src = $("worldHero").src;
         const panels = $("ccPanels");
         const previous = [...panels.children];
@@ -2956,31 +3159,69 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       function watchPlayback(audio,filename){
         VoiceWave.hook(audio,filename);
       }
-      $("muteVoice").onclick=async()=>{
-        const muted = $("muteVoice").dataset.muted !== "1";
-        $("muteVoice").dataset.muted = muted ? "1" : "0";
-        $("muteVoice").textContent = muted ? "Unmute voice" : "Mute voice";
-        if (api) await api.execute({action:"voiceControl",muted});
-      };
-      $("cutVoice").onclick=async()=>{
+      function stopVoicePlayback() {
         const active=VoiceWave.active;
         VoiceWave.finish(active,"interrupt");
         active?.audio.pause();
         voiceEpoch++;
         document.querySelectorAll("audio.voice-clip-audio").forEach(a=>a.pause());
         notificationAudio?.pause();
+      }
+      $("cutVoice").onclick=async()=>{
+        stopVoicePlayback();
         await VoiceWave.acknowledgements;
         await api.execute({action:"voiceControl",interrupt:true});
       };
-      function autoVoice(msgs,message){
+      function voiceFeedback(text) {
+        $("voiceFeedback").textContent = $("voicePanelFeedback").textContent = text;
+      }
+      async function toggleMute() {
+        if (!api || !voiceConfirmed || voicePending) return;
+        const muted = !voiceConfirmed.muted;
+        voiceRevision++; voicePending = true; syncVoice(voiceConfirmed);
+        try {
+          const r = await api.execute({action:"voiceControl",muted,
+            ...(muted ? {} : {always_on:true})});
+          if (r.error || typeof r.muted !== "boolean" ||
+              typeof r.tts_always_on !== "boolean") throw Error(r.error || "Voice state not confirmed.");
+          syncVoice(r);
+          voiceFeedback(r.muted ? "Voice muted." : "Voice enabled.");
+        } catch(e) { voiceFeedback("Voice: " + e.message); }
+        finally { voicePending = false; voiceRevision++; syncVoice(voiceConfirmed); board(); }
+      }
+      $("ccVox").onclick = $("muteVoice").onclick = toggleMute;
+      async function readBriefing() {
+        if (!api || !voiceConfirmed || voiceConfirmed.muted || readingBrief) return;
+        readingBrief = true; syncVoice(voiceConfirmed);
+        $("voiceFeedback").textContent = "Requesting briefing…";
+        const revision = voiceRevision;
+        try {
+          const brief = await api.briefing();
+          renderHome(brief.command_center, revision, brief.voice);
+          if (revision !== voiceRevision || voiceConfirmed?.muted ||
+              brief.voice_line?.state !== "queued" || !Number.isInteger(brief.voice_line.seq)) {
+            $("voiceFeedback").textContent = "Briefing not queued for playback.";
+            return;
+          }
+          const result = await autoVoice(null,null,brief.voice_line);
+          $("voiceFeedback").textContent = result === "ended" ? "Briefing played."
+            : result === "interrupted" ? "Briefing interrupted."
+            : "Briefing playback not completed.";
+        } catch(e) { $("voiceFeedback").textContent = "Briefing: " + e.message; }
+        finally { readingBrief = false; syncVoice(voiceConfirmed); }
+      }
+      $("readBriefing").onclick = readBriefing;
+      function autoVoice(msgs,message,briefingLine){
         const epoch=voiceEpoch;
         speechChain=speechChain.then(async()=>{
-          if(epoch!==voiceEpoch||!api)return;
+          if(epoch!==voiceEpoch||!api)return "interrupted";
           if(message&&(!message.voice_seq||!msgs.includes(message)))return;
-          const r=await api.execute({action:"voiceNext",kind:message?"reply":undefined,seq:message?.voice_seq});
-          if(epoch!==voiceEpoch)return;
+          const r=await api.execute({action:"voiceNext",kind:message?"reply":briefingLine?"system":undefined,
+            seq:message?.voice_seq ?? briefingLine?.seq});
+          if(epoch!==voiceEpoch)return "interrupted";
           if(r.error)throw Error(r.error);
-          if(!r.clip)return;
+          if(!r.clip)return "unavailable";
+          if(briefingLine && (r.line?.seq!==briefingLine.seq || r.line?.kind!=="system"))return "unavailable";
           let audio;
           if(message){
             if(!msgs.includes(message)||r.line.seq!==message.voice_seq||r.line.kind!=="reply")return;
@@ -2996,12 +3237,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if(!audio)return;
           audio.volume=r.line.volume;
           const finished=new Promise(resolve=>{
-            for(const event of ["ended","pause","error"])audio.addEventListener(event,resolve,{once:true});
-            setTimeout(resolve,120000);
+            let timer;
+            const done = e => {
+              clearTimeout(timer);
+              for(const event of ["ended","pause","error"])audio.removeEventListener(event,done);
+              resolve(e?.type === "ended" ? "ended" : e?.type === "pause" ? "interrupted" : "unavailable");
+            };
+            for(const event of ["ended","pause","error"])audio.addEventListener(event,done);
+            timer = setTimeout(done,120000);
           });
           await audio.play();
-          await finished;
-        }).catch(e=>{if(epoch===voiceEpoch)notice("Voice: "+e.message)});
+          return await finished;
+        }).catch(e=>{if(epoch===voiceEpoch)notice("Voice: "+e.message); return "unavailable";});
+        return speechChain;
       }
       function draw() {
         const t = $("thread");
@@ -3461,12 +3709,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (refreshing || !api) return;
         refreshing = true;
         try {
+          const revision = voiceRevision;
           const b = await api.dashboard();
           if (!busy)
             $("status").textContent =
               (b.paused ? "Queue paused · " : "") + b.progress;
           $("limits").textContent = b.plan;
-          renderHome(b.command_center);
+          renderHome(b.command_center, revision, b.voice);
           const snap = JSON.stringify([b.jobs, b.paused, b.memories]);
           if (snap === lastBoard) return;
           lastBoard = snap;
@@ -3850,9 +4099,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         showPlan();
         board();
         try {
+          const revision = voiceRevision;
           const brief = await api.briefing();
-          renderHome(brief.command_center);
-          autoVoice();
+          renderHome(brief.command_center,revision,brief.voice);
+          if (brief.voice_line?.state === "queued") autoVoice(null,null,brief.voice_line);
         } catch {}
         setInterval(board, 1600);
         setInterval(meter, 3000);

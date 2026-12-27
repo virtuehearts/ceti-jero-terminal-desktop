@@ -1941,8 +1941,9 @@ class Bridge:
         """Speak Mya's command-center briefing on open (mute respected
         by the voice queue). Returns the lines for display."""
         state = command_center_state()
-        VOICE.enqueue(" ".join(state["briefing"]), kind="system")
+        line = VOICE.enqueue(" ".join(state["briefing"]), kind="system")
         return dict(lines=state["briefing"], voice=voice_status(),
+                    voice_line={"seq": line["seq"], "state": line["state"]},
                     command_center=state)
 
     def manage(self, d):
