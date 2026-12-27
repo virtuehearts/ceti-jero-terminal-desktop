@@ -42,7 +42,7 @@ def fixture_state(overrides=None):
         "pending": 1, "queued": 2, "running": 0,
         "heartbeat_label": "2m ago", "heartbeat_stale": False,
         "next_schedule": "morning-research (daily)",
-        "loop_label": "Persistent loop wired · heartbeat 2m ago · 42 tick(s) this session.",
+        "loop_label": "Persistent loop wired · heartbeat 2m ago · 42 ticks this session.",
         "loop": {"loop": "wired", "ticks": 42},
         "ledger_height": 128, "ledger_ok": True,
         "identity_status": "present", "node_id": "[fixture profile]",
@@ -222,7 +222,9 @@ def main(argv):
                         ("ntasks", "02-missions", "MISSIONS / QUEUE"),
                         ("nvoice", "03-voice", "VOICE"),
                         ("nsettings", "04-connections", "CONNECTIONS / REMOTE"),
-                        ("nreference", "05-skills-desk", "SKILLS & DESK")]:
+                        ("nreference", "05-skills-desk", "SKILLS & DESK"),
+                        ("nworld", "06-world", "JERO WORLD"),
+                        ("ncanvas", "07-images", "IMAGES")]:
                     try:
                         page.evaluate(f"document.getElementById('{nav}').click()")
                         page.wait_for_timeout(700)
@@ -238,6 +240,20 @@ def main(argv):
                     except Exception as e:
                         print("nav fail", nav, e)
                         errors.append(f"nav {nav}: {e}")
+            if tag == "1366":
+                # DEC theme + first-run states (Neon verification)
+                page.evaluate("document.getElementById('nhome').click()")
+                page.wait_for_timeout(400)
+                page.evaluate("""() => { const t = document.getElementById('theme');
+                  t.value = 'dec'; t.dispatchEvent(new Event('change')); }""")
+                page.wait_for_timeout(400)
+                shot(page, f"{tag}-08-home-dec.png", base + "HOME / DEC THEME")
+                page.evaluate("""() => { const t = document.getElementById('theme');
+                  t.value = 'sun'; t.dispatchEvent(new Event('change'));
+                  try { localStorage.removeItem('firstRunDismissed'); } catch(e) {}
+                  document.getElementById('firstRun').hidden = false; }""")
+                page.wait_for_timeout(400)
+                shot(page, f"{tag}-09-first-run.png", base + "FIRST RUN")
             overflow = page.evaluate(
                 "Math.max(0, document.documentElement.scrollWidth - innerWidth)")
             print(tag, "h-overflow", overflow)
