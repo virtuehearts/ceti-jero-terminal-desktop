@@ -45,7 +45,7 @@ class PairingAuth:
     hashes are stored, every event can audit to the ledger.
     """
 
-    def __init__(self, audit=None, code_ttl=600, session_ttl=86400,
+    def __init__(self, audit=None, code_ttl=300, session_ttl=86400,
                  max_attempts=5, clock=time.time):
         self.audit = audit
         self.code_ttl = code_ttl
@@ -62,7 +62,7 @@ class PairingAuth:
 
     def new_pairing_code(self, now=None):
         now = self.clock() if now is None else now
-        code = f"{secrets.randbelow(1000000):06d}"
+        code = f"{secrets.randbelow(100000000):08d}"
         self._code = {"hash": hashlib.sha256(code.encode()).hexdigest(),
                       "expires": now + self.code_ttl, "attempts": 0}
         self._log("remote_pairing_code", {"expires": int(now + self.code_ttl)})

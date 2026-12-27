@@ -303,9 +303,23 @@ def trial_run(root, name, actions=()):
 
 
 def _safe_relpath(raw):
-    parts = [p for p in raw.replace("\\", "/").split("/")
-             if p not in ("", ".")]
-    if not parts or any(p == ".." for p in parts) or raw.startswith("/"):
+    # Reject traversal, absolute (POSIX + Windows drive/UNC), NUL,
+    # drive-relative "C:foo", and Windows trailing dot/space or
+    # reserved device names (Grok review hardening).
+    if not isinstance(raw, str) or "\x00" in raw:
+        raise ValueError(f"unsafe path in import: {raw!r}")
+    norm = raw.replace("\\", "/")
+    if norm.startswith("/") or (len(norm) > 1 and norm[1] == ":"):
+        raise ValueError(f"unsafe path in import: {raw}")
+    parts = [p for p in norm.split("/") if p not in ("", ".")]
+    reserved = {"con", "prn", "aux", "nul"} | \
+        {f"com{i}" for i in range(1, 10)} | \
+        {f"lpt{i}" for i in range(1, 10)}
+    for p in parts:
+        if p == ".." or ":" in p or p != p.rstrip(". ") \
+                or p.split(".")[0].lower() in reserved:
+            raise ValueError(f"unsafe path in import: {raw}")
+    if not parts:
         raise ValueError(f"unsafe path in import: {raw}")
     return parts
 

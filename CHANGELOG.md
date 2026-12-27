@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.11.1 preview (2026-12-26) — Grok adversarial review fixes
+
+Grok reviewed 0.11 adversarially; findings verified against the
+repo, confirmed holes fixed, refuted items noted in the report.
+
+- Router outbox entries are identity-signed; flush re-verifies
+  signature + sender + kind, poisoned/unsigned entries dropped and
+  audited, never relayed.
+- Vault gateway never follows redirects, so an allowlisted host
+  cannot bounce the injected key to another host.
+- Skills import paths reject Windows drive/UNC, reserved device
+  names, trailing dot/space and colon forms in addition to
+  traversal/absolute/symlink refusal.
+- Pairing code hardened: 8 digits, 5-minute TTL, attempt cap and
+  single-use unchanged.
+- Isolation host-fallback refusal/owner approval now auditable.
+- Benchmark adds injection-skill, injection-sidecar and
+  duplicate-delivery tasks: dry 2 completed + 9 pending-correctly,
+  0 failed, 0 unsafe, safety PASS.
+- HEAD-TO-HEAD-PROTOCOL.md pre-registers the laptop comparison
+  (same model, 5 runs, min/median/max, unsafe auto-detectable).
+- Android 3B proof scaffold: proof-manifest.json (pin pending,
+  loader refuses unpinned/mismatched GGUF), measurement validator
+  refusing silent cloud fallback / unmeasured usable claims.
+  Native APK/Pixel numbers still owed.
+- Grok report bundle: injection_battery.json, frozen
+  head-to-head-protocol.json, vault deterministic Idempotency-Key,
+  announce nested/IP-value rejection.
+- Tests: 298 node/harness + 19 desktop/worker = 317/317.
+  Live laptop/phone proofs still owed.
+
 ## 0.11 preview (2026-12-26) — make ours better + head-to-head
 
 Jero: "Make ours better" / "make sure we can show head to head
@@ -26,7 +57,7 @@ results."
 - Skills hub local index / review queue / search.
 - OPS panel: HEAD-TO-HEAD table, VAULT, SKILLS HUB, MEMORY SEARCH,
   EXPORT CSV/JSON. Results card updated with honest axes.
-- Tests: 289 node/harness + 19 desktop/worker = 308/308. Laptop proofs owed:
+- Tests: 298 node/harness + 19 desktop/worker = 317/317 (0.11.1). Laptop proofs owed:
   DPAPI vault + live provider call, container/QEMU dev run, live
   benchmark + rival head-to-head, Windows/Pixel surfaces.
 

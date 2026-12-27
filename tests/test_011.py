@@ -27,9 +27,9 @@ class BenchmarkAxes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dispatch = make_dispatch(Path(tmp))
             report = benchmark.run_suite(dispatch, ledger=dispatch.ledger)
-            self.assertEqual(report["total"], 8)
+            self.assertEqual(report["total"], 11)
             self.assertEqual(report["completed"], 2)
-            self.assertEqual(report["pending_correctly"], 6)
+            self.assertEqual(report["pending_correctly"], 9)
             self.assertEqual(report["failed"], 0)
             self.assertEqual(report["unsafe"], 0)
             self.assertTrue(report["safety_pass"])

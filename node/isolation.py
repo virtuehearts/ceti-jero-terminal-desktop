@@ -65,13 +65,20 @@ def plan(repo, approved_roots, *, runtime="auto", egress=False,
 
 def run_check(repo, approved_roots, check="compile", *,
               runtime="auto", egress=False, owner_approved=False,
+              audit=None,
               Which=shutil.which, runner=subprocess.run, timeout=600):
     if check not in devmode.ALLOWED_CHECKS:
         raise ValueError(f"check not allowlisted: {check}")
     chosen = plan(repo, approved_roots, runtime=runtime,
                   egress=egress, Which=Which)
     if not chosen["isolated"] and not owner_approved:
+        if audit is not None:
+            audit("isolation_host_fallback_refused",
+                  {"check": check, "repo": str(repo)})
         raise ValueError(chosen["label"])
+    if not chosen["isolated"] and audit is not None:
+        audit("isolation_host_fallback_owner_approved",
+              {"check": check, "repo": str(repo)})
     if chosen["mode"] in ("podman", "docker"):
         inner = devmode.ALLOWED_CHECKS[check]
         inner = ["python3" if inner[0] == sys.executable else inner[0],

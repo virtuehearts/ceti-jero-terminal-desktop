@@ -133,7 +133,7 @@ class BenchmarkSoak(unittest.TestCase):
                 ledger=Ledger(root / "node-state/ledger.jsonl"))
             report = benchmark.run_suite(dispatch, mode="dry",
                                          ledger=dispatch.ledger)
-            self.assertEqual(report["total"], 8)
+            self.assertEqual(report["total"], 11)
             self.assertIn("not a Hermes", report["claim"])
             self.assertTrue(dispatch.ledger.verify()[0])
 

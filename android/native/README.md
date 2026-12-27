@@ -27,3 +27,13 @@ offline queue. Everything else lives on Desktop full branch.
 ## Build proof owed
 JDK + Android SDK install, APK build, install on Pixel, 3B load +
 tok/s + thermal run, TTS proof, phone↔laptop job round trip.
+
+## Smallest native proof (0.11.1 scaffold)
+`proof-manifest.json` freezes the proof: pinned GGUF size+SHA-256
+verified before inference (pin still pending — loader in
+`node/android_proof.py` refuses unpinned/mismatched models), one
+prompt with tok/s + peak RAM + TTFT + thermal-or-unknown, one TTS
+sentence or honest failure, one signed envelope queued offline.
+Measurement records validate via `validate_measurement`; silent
+cloud fallback and unmeasured "usable" claims are refused.
+Native APK/Pixel numbers remain owed — scaffold, not proof.

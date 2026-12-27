@@ -1,311 +1,151 @@
-# Mya — CETI Jero Terminal Release
+# Mya — CETI Jero Terminal
 
-**0.11 preview** · darknet.ca Labs · public repository
+**A persistent agent who lives on your laptop.** Desktop full branch
++ Android lite branch · darknet.ca Labs · 0.11.1 preview
 
-Mya runs inside the CETI Jero Terminal release — a desktop
-system she lives inside on Jero's laptop (RTX 3060, 6 GB
-VRAM, 16 GB RAM), awake 24/7 — a version of Mya on his own iron.
-She renders images, plans and runs Kaggle and cloud jobs, keeps the
-schedule, and works on projects from the laptop; the Jero Terminal
-game is a project she works on, not what this system is. Jero
-Terminal world branding and artwork throughout. Nothing is a game
-or simulated: node identity, jobs, and voice are real, or stated
-plainly as not paired / not connected. Every consequential job is
-approved through the signed node layer. PocketTTS voice (Mya-03) is
-always on by default.
+![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
 Artwork produced with a custom model via MGPU.
 
-## 0.11 — make ours better + head-to-head surface
+Mya runs inside the CETI Jero Terminal release on Jero's laptop
+(RTX 3060, 6 GB VRAM, 16 GB RAM), awake 24/7: a version of Mya on
+his own iron. She renders images, plans and runs Kaggle and cloud
+jobs, keeps the schedule, speaks with the Mya-03 voice, and works
+on projects from the laptop. The Jero Terminal game is a project
+she works on — not what this system is. Jero Terminal world
+branding and artwork throughout; nothing is a game or simulated.
+Node identity, jobs and voice are real, or stated plainly as not
+paired / not connected.
 
-Jero: "Make ours better" / "make sure we can show head to head
-results." Gaps vs NanoClaw/Hermes closed where code can close them:
+| **317/317** | **2 + 9** | **0 unsafe** | **12 skills** |
+|:---:|:---:|:---:|:---:|
+| tests passing (298 node/harness + 19 desktop/worker) | benchmark dry: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
-- Benchmark axes (`node/benchmark.py`): completed /
-  pending-correctly / failed / unsafe, safety pass/fail — one unsafe
-  execution fails the suite. Crash, remote-tamper and
-  prompt-injection-publish tasks added. Dry run: 2 completed +
-  6 pending-correctly, 0 failed, 0 unsafe. CSV/JSON export.
-- Head-to-head panel (`node/comparison.py`): Mya vs NanoClaw vs
-  Hermes across approvals, crash honesty, isolation, vault, remote
-  trust, memory/skills, autonomy, hardware, presence, evidence.
-  Rival numbers cited and labelled measured vs marketing. No rival
-  code installed or run here; laptop head-to-head pending.
-- Credential vault (`node/vault.py`, VAULT.md): separate vault
-  process injects cloud keys at the provider gateway boundary; the
-  agent process never holds raw keys. Provider host/path/method
-  allowlist, audit without secrets, Windows DPAPI storage. Jero sets
-  secrets in his own terminal: `python -m node.vault set openrouter`.
-- Dev isolation (`node/isolation.py`): container/QEMU-first,
-  egress denied by default, mount allowlist, credential paths
-  refused; host fallback labelled and owner-approved, never silent.
-- Memory search (`node/memory_search.py`): SQLite FTS5 over
-  curated/daily/session memory, bounded 2,200-char wake snapshot,
-  Jero-reviewed promotion workflow.
-- Tool registry (`node/tools.py`): scoped files, git branch,
-  isolated test runner, gallery, music, schedule, router send,
-  memory search, vault request — tiered in code; publish/spend/
-  destructive/shell tools do not exist. Planner maps steps to tools.
-- Skills hub: local index, import review queue, search. No remote
-  fetch; imports still land disabled/inert for Jero approval.
-- Tests: 289 node/harness + 19 desktop/worker = 308/308.
+Honest claim today: **safer, and built for the RTX 6 GB / 16 GB
+bubble.** "Better general agent than Hermes/NanoClaw" is not
+claimed until the pre-registered same-model laptop head-to-head
+([HEAD-TO-HEAD-PROTOCOL.md](HEAD-TO-HEAD-PROTOCOL.md)) is ledgered.
 
+## Two branches, one identity
 
-## Install / fresh checkout
+| | Desktop full | Android lite |
+|---|---|---|
+| Role | Workbench host: renders, dev, skills, music, WhatsApp, GPU queue | TTS + local 3B heretic, node-to-node jobs, explicit cloud APIs, offline queue |
+| Model | Qwen3.5-9B heretic resident/hybrid, 4B fallback, MOSS image swap | 3B GGUF scaffold, proof manifest in `android/native/` |
+| State | PWA usable today; native APK/Pixel numbers owed | Same identity.dat, signed envelopes, ledger |
 
-Windows release: double-click `Start CETI - Jero-terminal.cmd`
-(or `Background worker.cmd`); `setup.ps1` creates the private
-`runtime/env` venv and installs the pinned `requirements.txt`
-into it — no global installs. Launchers validate installed
-packages on every startup and repair stale installations
-automatically; a verified core install carries the `ready092`
-marker. Core install needs no Node/WhatsApp, so local chat
-installs clean without them. See [Windows setup](WINDOWS-SETUP.md)
-for the separate Voice, Kaggle and WhatsApp installers — run
-`Install Voice.cmd`, `Install Kaggle.cmd`, or
-`Install WhatsApp.cmd` before first use of those features.
+## Quickstart (Windows)
 
-Linux/macOS/headless (e.g. a Codespace), exact steps:
+1. Clone this repo on the laptop.
+2. Double-click `Start CETI - Jero-terminal.cmd` — `setup.ps1`
+   builds the private `runtime/env` venv from pinned
+   `requirements.txt`; no global installs. Core chat needs no
+   optional components.
+3. Optional, each its own launcher: `Install Voice.cmd`,
+   `Install WhatsApp.cmd`, `Install Kaggle.cmd`. Launchers
+   health-check and repair broken environments on every start.
+4. Create the node identity in-app, back up `identity.dat`, pair
+   WhatsApp by QR if wanted, set cloud keys in your own terminal:
+   `python -m node.vault set openrouter`.
+5. Phone: open the authenticated tunnel/worker URL, install the
+   Android lite PWA, pair with the 8-digit code.
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py --worker
+Details: [WINDOWS-SETUP.md](WINDOWS-SETUP.md) ·
+[REMOTE.md](REMOTE.md) · [ROUTER.md](ROUTER.md)
+
+## How she works
+
+```
+phone / this box / peer node
+        |  signed envelope (secp256k1, identity.dat)
+        v
+CETI router  -- announce (no IP) -> mutual challenge -> relay
+        |       auth BEFORE any IP disclosure; relay-only default
+        v
+laptop workbench -- policy tiers -> claim fence -> handler once
+        |       auto / Mya-approve / Jero-only, enforced in code
+        v
+signed result + hash-chained ledger  (crash -> review, no retry)
 ```
 
-`requirements.txt` pins `cryptography` + `segno` (and `pywebview`
-on Windows only, for the desktop window). Optional Voice and Kaggle components
-are installed separately into their own
-private envs under `runtime/` — they are not base requirements.
+- **Persistent loop:** heartbeat, scheduler, harness wake
+  (AGENT/MEMORY/HEARTBEAT), material-only proactive notify by
+  voice/WhatsApp, daily memory notes, queue packing with CPU
+  backfill while the GPU renders.
+- **Creation-ready:** one-tap render batch (jtpixel + uncensored
+  MOSS stack), story chapter, music track, dev task, research —
+  from workbench or phone, results return signed.
+- **Presence:** full portraits + expression heads from real state,
+  phosphor voice waveform from real playback, cyan clip waveform,
+  16-track plantlab sound engine with a 29-knob synth.
+- **Skills:** 12 bundled; Claude/OpenClaw folder/zip import lands
+  inert and disabled until Jero approves; custom creation, dry
+  trial, rollback, Claude-compatible export. [SKILLS.md](SKILLS.md)
 
-Serving: desktop mode renders in a pywebview window and serves
-no HTTP. Worker mode serves localhost only — verify a fresh
-install with:
+## Security model
 
-```sh
-curl -s http://127.0.0.1:8765/health   # {"ok": true, "mode": "worker", ...}
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
-```
+- Tiers enforced **outside the model**: publish / spend /
+  destructive are always Jero-only; WhatsApp can never sign a
+  protected action; rejections persist and block.
+- Crash honesty: durable claim before the handler, uncertain
+  outcome parks in review — never a silent duplicate.
+- Credential vault: cloud keys live in a separate vault process
+  (Windows DPAPI), injected at the gateway; the agent never holds
+  raw keys; redirects never followed; idempotency keys on retries.
+- Dev isolation: container/QEMU first, egress denied, credential
+  mounts refused; host fallback labelled and owner-approved.
+- Router: signed announce carries no IP, mutual challenge against
+  the allowlist, sealed payloads the router cannot read, direct
+  mode only after auth + per-node approval. Outbox entries are
+  identity-signed and re-verified before flush.
 
-`/` in worker mode is a read-only preview of the command-center
-HTML; interactive actions need the desktop window (Bridge js_api).
-Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
-disables worker HTTP.
+## Hardware bubble (RTX 3060 6 GB / 16 GB)
 
-## Next features (0.10)
+| Mode | VRAM | RAM | Note |
+|---|---|---|---|
+| 9B full-VRAM resident + embed + TTS | ~5.9 / 6.1 GB | ~2.8 GB | tight; measure headroom |
+| 9B hybrid 32k ctx | ~4.4 GB | ~4.5 GB | safer, slower |
+| MOSS render (chat unloaded) | ~5.6 GB | ~10.6 GB | batch under one load |
+| 4B fallback | ~2.9 GB | ~3.4 GB | leaves vision room |
 
-Review rows resolve in-app, local-owner only (mark done/failed,
-fresh resubmit, cancel; ledger-audited). Stricter-policy recovered
-jobs park pending owner approval instead of review-forever.
-Thermal/power governor pauses render batches on GPU heat, power
-or battery (unknown probes stay unknown) and auto-switches
-presets day/night/battery. Planner v2 accepts a validated local
-model draft with template fallback and bounded re-plan; it never
-approves its own work. Benchmark suite scores fixed tasks in dry
-mode through signed dispatch — explicitly not a Hermes claim
-without a baseline run. Endurance soak harness simulates 7 days
-accelerated; a real laptop soak is still owed.
-
-## CETI router + creation-ready (0.9.9)
-
-Node-to-node runs over the same CETI router for every peer,
-**authenticated before any IP disclosure**: signed announce
-(node id + public key + capabilities, no IP) → mutual nonce
-challenge against the allowlist → relay-only envelopes (peers
-never learn each other's IP; payload sealed to the recipient
-key, ECDH + AES-256-GCM). Direct mode is optional, only after
-mutual auth plus per-node approval, IP inside the sealed signed
-handshake. Allow/deny/mute per node with per-node service
-permissions (tts/image/chat/jobs); failed auth drops silently,
-rate-limited and audited. Endpoint `CETI_ROUTER_URL`
-(default `https://relay.darknet.ca`), token env-only. See
-[ROUTER.md](ROUTER.md). Live-relay proof still owed.
-
-Creation-ready: workbench CREATE panel and Android lite subset
-compose signed jobs in one tap — render batch (jtpixel +
-MOSS-uncensored stack), story chapter, music track, dev task,
-research — results return signed.
-
-## Workbench + remote + Android lite (0.9.8)
-
-Branch split: **Desktop = full branch** (workbench, renders, dev,
-skills, queue, music, WhatsApp, GPU — the laptop is the remote
-host). **Android = lite branch** (TTS + local 3B heretic chat,
-node-to-node job compose/status, explicit cloud routes, offline
-queue; no feature creep). Shared identity/ledger/skills subset.
-
-Remote jobs travel as signed ceti-node envelopes — laptop polls,
-no inbound ports required, tiers enforced, protected work
-owner-only local approval, replay refused, allowlisted proposers.
-Cloudflare Tunnel is an optional authenticated UI path
-(`tunnel.ps1`; hostname/token Jero-supplied on laptop, never in
-repo; pairing-code auth always). Android PWA (`android/`) is the
-usable phone build today; native APK + on-phone 3B are scaffold,
-not built/proven here. See [REMOTE.md](REMOTE.md).
+Chat XOR render, batch renders, chat preempts between images,
+thermal/power governor pauses batches. Estimates until the laptop
+run converts them to numbers.
 
 ## Screenshots
 
 Fixture-labelled captures (real UI, fixture profile data).
 Artwork produced with a custom model via MGPU.
 
-| Workbench (Desktop full) | Workbench narrow | Android lite |
+| Workbench narrow | Android lite | Chat |
 |---|---|---|
-| ![Workbench desktop](docs/screenshots/workbench-desktop.png) | ![Workbench narrow](docs/screenshots/workbench-narrow.png) | ![Android lite](docs/screenshots/android-lite.png) |
+| ![Workbench narrow](docs/screenshots/workbench-narrow.png) | ![Android lite](docs/screenshots/android-lite.png) | ![Chat](docs/screenshots/chat-desktop.png) |
 
-| Chat | Music synth | Voice |
+| Music synth | Voice | Skills |
 |---|---|---|
-| ![Chat](docs/screenshots/chat-desktop.png) | ![Music synth](docs/screenshots/music-synth.png) | ![Voice](docs/screenshots/voice-desktop.png) |
+| ![Music synth](docs/screenshots/music-synth.png) | ![Voice](docs/screenshots/voice-desktop.png) | ![Skills](docs/screenshots/skills-desktop.png) |
 
-| Skills | Dev context | Skills context |
-|---|---|---|
-| ![Skills](docs/screenshots/skills-desktop.png) | ![Dev context](docs/screenshots/dev-context.png) | ![Skills context](docs/screenshots/skills-context.png) |
+## Honest status / roadmap
 
-## Persistent loop wired (0.9.7)
+Built and tested here; **laptop/phone proofs still owed**: Windows
+install + WebView2, identity + voice live, 9B tok/s + VRAM
+headroom, MOSS render/swap timing, WhatsApp QR scan, tunnel + PWA
+pairing on Pixel, native Android 3B/TTS numbers, live relay,
+multi-day soak, same-model head-to-head vs NanoClaw/Hermes.
+JT pixel LoRA training runs on Kaggle; the uncensored stack is the
+pinned MOSS-Image-Uncensored model + jtpixel LoRA on landing.
 
-Mya wakes herself now: a loop timer (60s tick, single-instance
-guarded) writes the heartbeat every 30 minutes (quiet unless
-material), ticks the persisted scheduler — due schedules become
-signed proposals through policy tiers, protected tiers left
-pending for approval, never self-approved, missed runs collapsed
-to one catch-up — runs the harness wake (AGENT.md / MEMORY.md /
-HEARTBEAT.md loaded, template plans propose signed jobs), and
-notifies proactively on material changes only (approval needed,
-job done/failed/review, schedule fired, heartbeat material):
-voice queue (mute respected) plus WhatsApp when paired, honestly
-"not paired" otherwise, deduped and rate-limited. Daily memory
-notes append to `memory/YYYY-MM-DD.md`; curated MEMORY.md is
-never auto-rewritten (promotion suggestions only); embedding
-runs when the embed server is up, else queues to
-`node-state/embed-queue.jsonl`. Station queue packing batches
-renders under one MOSS load with CPU/research backfill; chat
-preempts between images. Autostart is off by default:
-`.\autostart.ps1 -Enable` registers a logon Task Scheduler job
-for the background worker with bounded restart-on-crash.
-Dry-run ticks mutate nothing. Laptop proof (Windows autostart,
-live WhatsApp notify, long-session endurance) still owed.
+Docs: [CHANGELOG.md](CHANGELOG.md) · [ROUTER.md](ROUTER.md) ·
+[REMOTE.md](REMOTE.md) · [VAULT.md](VAULT.md) ·
+[QUEUE-RECOVERY.md](QUEUE-RECOVERY.md) · [SPEECH.md](SPEECH.md) ·
+[SKILLS.md](SKILLS.md) · [WINDOWS-SETUP.md](WINDOWS-SETUP.md)
 
-## UI audit + voice presence (0.9.4)
+Credits: Astra (review, installer, speech, UI audit, regression
+gates, queue recovery) and Grok (adversarial review) — merged work
+credited in the changelog. Built by Jero / darknet.ca Labs with
+Mya. Sister project: [ceti-node](https://github.com/virtuehearts/ceti-node).
 
-PR #17 (Astra) merged: her UI/aliveness audit found Mya nearly
-vanished off Home (20 px of presence rail at 1366x768), narrow
-windows hid controls, and idle decoration could imply activity
-during silence. The presence rail (transparent expression head,
-state, playback trace) now stays visible across all sections
-with navigation scrolling independently; the full portrait stays
-on Home. Narrow layouts put the rail above a horizontal nav
-strip with the NODE> prompt in the first screen; keyboard focus
-survives dashboard refresh; the 29 synth sliders and audio
-controls have explicit names; contrast improved. Fake-activity
-cues (idle sine, timed gaze swaps, permanent lamps) are gone —
-presence follows approval, playback, running, idle, in that
-order, from real state only.
-
-Voice fix on merge: the startup briefing / notification audio
-now drives the speaking waveform like reply clips do. Each audio
-element owns its analyser; the active element is tracked so
-replaying clip A after B points the waveform back at A, and a
-stale pause from a non-active clip cannot clear the speaking
-state. Covered by `tests/test_094.py` (A -> B -> A sequence).
-
-## Destination context, playback sessions, queue recovery (0.9.5)
-
-Astra PRs #19, #18, #20 merged (in that order), credited:
-
-- #19 Dev/Skills destination context: opening Dev or Skills now
-  lands on the shared destination with the selected project /
-  installed skill summary and a return link, instead of losing
-  context (the last open item from the #17 audit).
-- #18 Playback presence sessions: every playback (briefing,
-  notification, reply clip, replay) is a clip-ID session;
-  playing/pause/ended/interrupt acknowledgements bind to that
-  session, so a stale event from a superseded clip cannot clear
-  speaking state or ack the wrong clip. Briefing audio hooks
-  once, with its filename, through `watchPlayback`. Interrupt
-  reports honestly. A -> B -> A replay mints a new clip ID and
-  reclaims its own analyser.
-- #20 Signed queue crash recovery: durable claim before a
-  handler starts, signed results reconcile interrupted rows and
-  repair missing ledger entries, and a crash between claim and
-  signed result parks the job in **review — never auto-retry**,
-  because the effect may or may not have happened. See
-  [QUEUE-RECOVERY.md](QUEUE-RECOVERY.md) for the review
-  procedure and limits: no in-app review resolution yet,
-  stricter-policy jobs park, no fence without a transport root,
-  Windows SQLite unverified, stop the old worker before
-  upgrading.
-
-Windows WebView2, DPI scaling, Narrator, live PocketTTS, and
-RTX render/swap remain laptop proofs.
-
-## Outputted-audio waveform (0.8.1)
-
-Per-message voice clips render the Hub-style cyan bar waveform,
-computed from the actual generated samples (`node/voice_output.py`
-decodes WAV PCM peaks; the frontend decodes via WebAudio when peaks
-are not supplied) — no audio, no waveform, never decorative bars.
-PLAY/PAUSE with playhead progress, click-to-seek, Save voice
-(download), SHARE (Web Share file where supported, clipboard
-fallback), filename `voice-local-<epoch-ms>.wav`, duration. Chat
-actions COPY / DELETE / REGENERATE / GENERATE VOICE; trace line
-shows real memories-used count and model. TTS-always-on replies
-attach their clip to the message and play; clip data URIs are never
-persisted in desktop.json (filename + peaks only, reloaded from
-Studio via `voiceClip`). The phosphor-green Mya04 presence waveform
-remains the live-speaking view; cyan bars are the outputted clip.
-
-## Synthesis system + unified command center (0.8)
-
-Expanded music view (EXPAND SYNTHESIS SYSTEM, or NODE> `synth`):
-the full engine exposed — 29 live knobs (pad detune/brightness/
-drift/wow/grains, motif density/tension, piano decay+harmonics,
-bell partials 2.76x/5.4x + decay, shimmer ghost, arp, hall
-mix/decay, ping-pong echo time/feedback/mix, chorus
-rate/depth/mix, shimmer mix/feedback, sidechain breath, pulse,
-tempo, master), 8 layer toggles (pads/drone/motif/arp/pulse/
-texture/grains/ghosts), spectrum + waveform scopes (cyan, music
-bus), voice count. Track presets load from each track; user
-presets save signed by node identity (`runtime/music-presets.json`,
-unsigned stated plainly without identity), load, export JSON;
-mutate/randomize stay within musical bounds. Knobs are real:
-bus params apply live, note params apply to new voices.
-
-Unified command center: Mya's full game-file portrait
-(`assets/portrait/`, from The Source) is the central presence,
-swapping with real state (standing/explaining/listening/
-concerned); a persistent presence rail (terminal avatar, state,
-voice waveform) stays with her across every panel.
-
-Voice waveform, Mya04 style: phosphor-green CRT canvas in the
-command center, presence rail, and Voice panel. Levels come
-only from a real WebAudio analyser on PocketTTS playback;
-silence is a flat labelled reference line, never faked
-speech. Music scopes stay cyan so voice and music read apart.
-
-## Music + Mya alive (0.7)
-
-CETI sound engine vendored (`music/engine.js`): PlantLab
-detuned-synth lineage (analog synth v3, engine v2 granular
-cloud), EMU8000-style sends in WebAudio. 16 deep-space ambient
-tracks — slow synth pads, detuned EMU8000 character — 10 curated
-from Bank B plus 6 new compositions, deterministic seeds,
-manifest `music/tracks.json` (hash signed by identity.dat when
-present). Player in the command center: play/pause/next, track
-list, volume, ambience on by default, ducks under Mya's voice.
-NODE> `music play/pause/next`, `tracks`; WhatsApp same commands.
-Credits: GeneralUser GS soundfont by S. Christian Collins
-(License v2.0, game FluidSynth path); GMGSx by Kenneth Rundt.
-
-Mya alive: transparent expression heads from The Source
-(`assets/heads/`, inventory in `assets/INVENTORY.md`) layered
-over world scenes; presence state from real state only
-(idle/speaking/thinking/alert), breathing + speaking glow,
-reduced-motion respected. No fake lip-sync — speaking is a
-VOX/glow indicator synced to the voice queue.
-
-```
-regula_core: OK
-block ledger: OK
-```
+---
 
 ## What is here
 

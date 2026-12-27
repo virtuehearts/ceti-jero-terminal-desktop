@@ -95,7 +95,21 @@ def verify_announce(announce, now=None, max_age=3600):
     if not isinstance(announce, dict) \
             or announce.get("schema") != ANNOUNCE_SCHEMA:
         return False, ["bad announce schema"]
-    leaked = _IP_KEYS & set(announce)
+    def _leaked(obj):
+        found = set()
+        if isinstance(obj, dict):
+            found |= _IP_KEYS & set(obj)
+            for value in obj.values():
+                found |= _leaked(value)
+        elif isinstance(obj, list):
+            for value in obj:
+                found |= _leaked(value)
+        elif isinstance(obj, str):
+            import re
+            if re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", obj):
+                found.add("ipv4-value")
+        return found
+    leaked = _leaked(announce)
     if leaked:
         reasons.append(f"announce carries address fields: {sorted(leaked)}")
     pub = announce.get("public_key", "")
@@ -558,9 +572,11 @@ class RouterClient:
             return {"status": "relayed", "to_node": peer_node,
                     "encrypted": encrypt}
         except RouterRefused:
-            self._outbox.append({
+            entry = {
                 "to_node": peer_node, "message": message,
-                "attempts": 0, "next_try": int(self.clock())})
+                "attempts": 0, "next_try": int(self.clock())}
+            entry["signature"] = self.identity.sign(_canonical(entry))
+            self._outbox.append(entry)
             self._save_outbox()
             return {"status": "offline-queued", "to_node": peer_node,
                     "encrypted": encrypt}
@@ -572,11 +588,40 @@ class RouterClient:
                 "\n".join(json.dumps(e) for e in self._outbox)
                 + ("\n" if self._outbox else ""), "utf-8")
 
+    def _outbox_entry_valid(self, entry):
+        """Re-verify a persisted outbox entry before flush (Grok
+        review): local file write must not inject relay traffic.
+        Entry must carry this node's signature over its contents,
+        sender fields must match this identity, kind allowlisted."""
+        try:
+            if not isinstance(entry, dict):
+                return False
+            message = entry.get("message") or {}
+            if message.get("kind") not in ("envelope",
+                                            "envelope_sealed"):
+                return False
+            if message.get("from_node") != self.identity.node_id:
+                return False
+            if message.get("from_public_key") != \
+                    self.identity.public_key.hex():
+                return False
+            return identity_mod.verify(
+                self.identity.public_key.hex(),
+                _canonical(_unsigned(entry)),
+                entry.get("signature", ""))
+        except Exception:
+            return False
+
     def flush_outbox(self, now=None):
-        """Retry offline queue with exponential backoff."""
+        """Retry offline queue with exponential backoff. Poisoned
+        or unsigned entries are dropped + audited, never sent."""
         now = int(self.clock()) if now is None else now
         sent, remaining = 0, []
         for entry in self._outbox:
+            if not self._outbox_entry_valid(entry):
+                self._log("router_outbox_dropped",
+                          {"reason": "signature/sender check failed"})
+                continue
             if entry["next_try"] > now:
                 remaining.append(entry)
                 continue
@@ -586,6 +631,8 @@ class RouterClient:
             except RouterRefused:
                 entry["attempts"] += 1
                 entry["next_try"] = now + min(3600, 30 * 2 ** entry["attempts"])
+                entry["signature"] = self.identity.sign(
+                    _canonical(_unsigned(entry)))
                 remaining.append(entry)
         self._outbox = remaining
         self._save_outbox()

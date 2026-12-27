@@ -142,11 +142,27 @@ class VaultStore:
         if parsed.hostname != cfg["host"]:
             raise ValueError("host mismatch")
         secret = self._secret(provider)
+        # Deterministic idempotency key (Grok kill matrix): a retry
+        # of the same provider/path/body reuses the key, so a kill
+        # after provider acceptance cannot double-spend silently
+        # where the provider honours the header.
+        import hashlib
+        idem = hashlib.sha256(json.dumps(
+            {"provider": provider, "path": path, "body": body},
+            sort_keys=True).encode()).hexdigest()
         req = urlrequest.Request(
             url, data=json.dumps(body).encode(), method=method,
             headers={"Content-Type": "application/json",
+                     "Idempotency-Key": idem,
                      "Authorization": f"Bearer {secret}"})
-        open_fn = opener or urlrequest.urlopen
+        # Never follow redirects (Grok review): an allowlisted host
+        # redirecting elsewhere must not carry the injected key.
+        class _NoRedirect(urlrequest.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers,
+                                 newurl):
+                return None
+        open_fn = opener or urlrequest.build_opener(
+            _NoRedirect).open
         try:
             with open_fn(req, timeout=timeout) as resp:
                 payload = resp.read().decode("utf8", "replace")
