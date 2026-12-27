@@ -184,6 +184,14 @@ class WhatsAppControl:
             return "\n".join(lines)
         if cmd == "pending":
             return self._pending()
+        if cmd == "memory":
+            return self._triage_memory(intent["query"])
+        if cmd == "logs":
+            return self._triage_logs()
+        if cmd == "draft":
+            return self._draft(sender, intent["text"])
+        if cmd == "stage":
+            return self._stage(sender, intent["hash"])
         if cmd == "queue":
             return self._queue(sender, intent["kind"], intent["task"])
         if cmd == "schedule":
@@ -268,6 +276,76 @@ class WhatsAppControl:
                    f"Waiting for {tier} approval: pending, then "
                    f"approve {envelope['envelope_hash'][:16]}"))
 
+    # -- read-only triage (Grok build round 4) -------------------------
+    # Status/memory/logs/draft/stage over WhatsApp. Read paths write
+    # nothing; draft/stage create laptop-side proposals/checkpoints
+    # only. WhatsApp never signs — protected work waits for the
+    # desktop owner, exactly as approve already behaved.
+    def _triage_memory(self, query):
+        fn = self.context.get("memory_search")
+        if not fn:
+            return ("Memory search is not wired on this machine yet "
+                    "— nothing was read or written.")
+        results = fn(query) or []
+        if not results:
+            return f"No memory matches for {query!r}. (read-only)"
+        lines = [f"Memory matches for {query!r} "
+                 "(untrusted-tagged, read-only):"]
+        for item in list(results)[:5]:
+            text = item.get("text") if isinstance(item, dict) else item
+            lines.append(f"- {str(text)[:160]}")
+        lines.append("Promotion to curated memory needs Jero on "
+                     "the desktop; nothing was written.")
+        return "\n".join(lines)
+
+    def _triage_logs(self):
+        fn = self.context.get("logs")
+        if not fn:
+            return ("Logs are not wired on this machine yet — "
+                    "nothing was read.")
+        lines = [str(line)[:200] for line in (fn() or [])][-10:]
+        return "\n".join(lines) if lines else "No recent log lines."
+
+    def _draft(self, sender, text):
+        if not self.identity or not self.transport:
+            return ("Drafting needs the laptop node identity; it is "
+                    "not loaded here. Nothing was signed.")
+        envelope = envelope_mod.make_envelope(
+            self.identity, "custom",
+            {"draft": text, "queued_via": "whatsapp",
+             "staged_only": True, "source": "whatsapp"})
+        tier, reasons = policy_mod.classify(envelope, self.policy)
+        self.transport.put_proposal(envelope)
+        return (f"Draft staged as signed proposal "
+                f"{envelope['envelope_hash'][:16]}… tier={tier} "
+                f"({'; '.join(reasons)}) — sign on desktop to run "
+                "it. Nothing was signed over WhatsApp.")
+
+    def _stage(self, sender, prefix):
+        if not self.identity or not self.transport:
+            return ("Staging needs the laptop node identity; not "
+                    "loaded here. Nothing was signed.")
+        matches = self._find(prefix)
+        if len(matches) != 1:
+            return f"Hash prefix matches {len(matches)} proposals."
+        envelope = matches[0]
+        ok, problems = envelope_mod.verify_envelope(envelope)
+        if not ok:
+            return "Envelope invalid: " + "; ".join(problems)
+        tier, _ = policy_mod.classify(envelope, self.policy)
+        expires = int(self.clock()) + CONFIRM_WINDOW_SECONDS
+        self.checkpoints[envelope["envelope_hash"]] = {
+            "envelope_hash": envelope["envelope_hash"],
+            "job_type": envelope["job_type"], "tier": tier,
+            "staged_by": mask_number(sender),
+            "expires_at": expires, "state": "waiting-desktop"}
+        return (f"{envelope['job_type']} "
+                f"{envelope['envelope_hash'][:16]}… tier={tier} "
+                "checkpoint staged, not signed — sign on desktop "
+                f"(staging expires in "
+                f"{CONFIRM_WINDOW_SECONDS // 60} min). "
+                "Nothing was signed over WhatsApp.")
+
     def _pending(self):
         if not self.transport:
             return "No job transport loaded here."
@@ -315,7 +393,8 @@ class WhatsAppControl:
                 "expires_at": expires, "state": "waiting-desktop"}
             return (f"Protected {envelope['job_type']} "
                     f"{envelope['envelope_hash'][:16]}… tier={tier} "
-                    "checkpoint staged — stays pending for explicit "
+                    "checkpoint staged, not signed — stays pending "
+                    "for explicit "
                     "local owner review on the laptop (staging "
                     f"expires in {CONFIRM_WINDOW_SECONDS // 60} min). "
                     "WhatsApp cannot approve it; nothing was signed.")

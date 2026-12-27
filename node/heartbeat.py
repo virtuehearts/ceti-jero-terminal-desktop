@@ -18,7 +18,7 @@ DISK_LOW_GB = 10
 
 
 def beat(pending=0, queued=0, due=0, ledger_ok=None, disk_path=".",
-         now=None, disk_free_gb=None):
+         now=None, disk_free_gb=None, probes=None):
     now = int(time.time() if now is None else now)
     if disk_free_gb is not None:
         free_gb = disk_free_gb
@@ -38,6 +38,12 @@ def beat(pending=0, queued=0, due=0, ledger_ok=None, disk_path=".",
     # (Astra #11), but also not a failure alarm by itself.
     if free_gb is not None and free_gb < DISK_LOW_GB:
         attention.append(f"disk low: {free_gb} GB free")
+    # Deep health probes (Grok build round 4): material probe
+    # states join attention; unknown stays recorded, not alarmed.
+    probe_map = None
+    if probes:
+        probe_map = probes.get("probes", probes)
+        attention.extend(probes.get("attention", []))
     return {
         "ts": now,
         "pending": pending,
@@ -47,6 +53,7 @@ def beat(pending=0, queued=0, due=0, ledger_ok=None, disk_path=".",
         "ledger_state": ("verified" if ledger_ok else
                          "failed" if ledger_ok is False else "unknown"),
         "disk_free_gb": free_gb,
+        "probes": probe_map,
         "status": "attention" if attention else "ok",
         "attention": attention,
     }
@@ -58,7 +65,13 @@ def material_change(previous, current):
         return current["status"] != "ok"
     if current["status"] != previous.get("status"):
         return True
-    return set(current["attention"]) != set(previous.get("attention", []))
+    if set(current["attention"]) != set(previous.get("attention", [])):
+        return True
+    # Probe transitions into a material state surface even when the
+    # attention wording happens to match (paired -> disconnected).
+    from . import health_probes
+    return bool(health_probes.probe_changes(
+        previous.get("probes"), current.get("probes")))
 
 
 def is_stale(record, now=None, interval=DEFAULT_INTERVAL):

@@ -25,9 +25,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import harness as harness_mod
+from . import health_probes
 from . import heartbeat as hb
 from . import hardware
 from . import policy as policy_mod
+from .wake_budget import WakeBudget
 
 DEFAULT_HEARTBEAT_INTERVAL = hb.DEFAULT_INTERVAL  # 1800s
 MATERIAL_EVENTS = ("approval_needed", "job_done", "job_failed",
@@ -172,7 +174,8 @@ class PersistentLoop:
     def __init__(self, root, identity, transport, ledger=None,
                  scheduler=None, dispatch=None, notifier=None,
                  memory=None, heartbeat_interval=DEFAULT_HEARTBEAT_INTERVAL,
-                 clock=time.time, state_provider=None):
+                 clock=time.time, state_provider=None,
+                 health_provider=None):
         self.root = Path(root)
         self.identity = identity
         self.transport = transport
@@ -184,6 +187,9 @@ class PersistentLoop:
         self.heartbeat_interval = heartbeat_interval
         self.clock = clock
         self.state_provider = state_provider  # () -> {pending,queued}
+        # () -> deep_health aggregate; None = honest unknowns +
+        # sleep probe from the previous beat (never invented).
+        self.health_provider = health_provider
         self._last_beat = None
         self._lock = threading.Lock()
         self.last_report = None
@@ -221,11 +227,20 @@ class PersistentLoop:
             "notify_history": len(self.notifier.history),
         }
 
-    def _propose_due(self, due, now, dry_run):
+    def _propose_due(self, due, now, dry_run, budget=None):
         """Due schedules -> signed proposals via tiers. Protected
-        tiers are proposed and left pending — never self-approved."""
+        tiers are proposed and left pending — never self-approved.
+        Wake budget caps issuance: over cap, remaining due work
+        waits for the next wake and the digest says why."""
         proposed = []
         for entry in due:
+            if budget is not None:
+                if not budget.charge_retry(
+                        f"sched:{entry['schedule']}:{int(now)}"):
+                    break
+                if not budget.charge_tool(
+                        f"propose:{entry['schedule']}"):
+                    break
             job = entry.get("job") or {}
             job_type = job.get("job_type", "custom")
             payload = dict(job.get("payload") or {})
@@ -250,6 +265,8 @@ class PersistentLoop:
                              "job_type": job_type, "tier": tier,
                              "hash": envelope["envelope_hash"][:12],
                              "pending_approval": tier != "auto"})
+            if budget is not None:
+                budget.stage_proposal()
             if not dry_run:
                 self.notifier.notify(
                     "schedule_fired",
@@ -260,7 +277,8 @@ class PersistentLoop:
                     now=now)
         return proposed
 
-    def tick(self, now=None, dry_run=False, goal=None, force_beat=False):
+    def tick(self, now=None, dry_run=False, goal=None, force_beat=False,
+             budget=None, wake_kind="scheduled"):
         """One loop tick. Heartbeat only when interval elapsed
         (or forced); scheduler checked every tick."""
         if not self._lock.acquire(blocking=False):
@@ -269,6 +287,10 @@ class PersistentLoop:
             now = int(self.clock() if now is None else now)
             self.ticks += 1
             report = {"at": now, "dry_run": dry_run}
+            # Wake budget (Grok round 4): hard caps + digest.
+            # Caps are data, not authority — tiers unchanged.
+            if budget is None:
+                budget = WakeBudget(wake_kind, clock=self.clock)
             # Sleep/resume (Gemini #4): a long tick gap means the
             # laptop slept or stalled — force a fresh heartbeat and
             # say so, never report stale state as healthy.
@@ -283,7 +305,8 @@ class PersistentLoop:
                 due = (self.scheduler.peek_due(now=now) if dry_run
                        else self.scheduler.tick(now=now))
             report["due_schedules"] = due
-            report["proposed"] = self._propose_due(due, now, dry_run)
+            report["proposed"] = self._propose_due(
+                due, now, dry_run, budget=budget)
             beat_due = (force_beat or self._last_beat is None
                         or now - self._last_beat
                         >= self.heartbeat_interval)
@@ -302,6 +325,26 @@ class PersistentLoop:
                         f"{len(due)} schedule(s) due"]
                 previous = hb.HeartbeatStore(
                     self.root / "node-state" / "heartbeat.json").load()
+                # Deep health probes (Grok round 4): provider when
+                # wired, else honest unknowns + sleep-gap probe
+                # from the previous beat. Never invented healthy.
+                if self.health_provider is not None:
+                    health = self.health_provider()
+                else:
+                    health = health_probes.deep_health(
+                        sleep=health_probes.sleep_probe(
+                            last_beat_ts=(previous or {}).get("ts"),
+                            now=now,
+                            interval=self.heartbeat_interval),
+                        whatsapp=health_probes.whatsapp_probe(
+                            state_path=self.root / "node-state"
+                            / "whatsapp.json"))
+                record["probes"] = health["probes"]
+                for line in health["attention"]:
+                    if line not in record["attention"]:
+                        record["attention"].append(line)
+                if record["attention"]:
+                    record["status"] = "attention"
                 surface = hb.material_change(previous, record)
                 if not dry_run:
                     hb.HeartbeatStore(
@@ -330,7 +373,17 @@ class PersistentLoop:
             else:
                 report["heartbeat"] = None
                 report["surface"] = False
-            # Stale check: previous beat too old before this tick.
+            # Wake digest: always recorded, even on early budget
+            # stop. Dry-run mutates nothing (report only).
+            digest = budget.digest()
+            digest["at"] = now
+            report["wake_digest"] = digest
+            if not dry_run:
+                path = (self.root / "node-state"
+                        / "wake-digests.jsonl")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(digest, sort_keys=True) + "\n")
             self.last_report = report
             return report
         finally:

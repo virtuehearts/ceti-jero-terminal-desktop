@@ -22,7 +22,7 @@ import re
 COMMANDS = ("help", "status", "briefing", "pending", "approve",
             "reject", "confirm", "pause", "resume", "kill", "queue",
             "schedule", "gallery", "model", "voice", "music", "tracks",
-            "ambience")
+            "ambience", "memory", "logs", "draft", "stage")
 QUEUE_KINDS = {"render": "render_batch", "kaggle": "kaggle_launch",
                "cloud": "cloud_inference", "worker": "qemu_worker",
                "research": "research"}
@@ -36,6 +36,10 @@ confirm — never signs; protected work needs local owner review
 queue render <prompt> · queue kaggle <goal> · queue cloud <task>
 queue worker <task> · queue research <topic>
 schedule <when> <goal>
+memory <query> — read-only memory search (untrusted-tagged)
+logs — recent loop/heartbeat lines, read-only
+draft <text> — stage a draft proposal; sign on desktop
+stage <hash> — stage a checkpoint; sign on desktop
 gallery — latest renders with JSON prompts
 model heretic-9b|heretic|gemma-vision|moss|embeddinggemma
 voice on|off
@@ -58,7 +62,7 @@ def parse_command(text):
     if cmd not in COMMANDS:
         raise ValueError(f"unknown command {cmd!r}; try help")
     rest = raw[len(parts[0]):].strip()
-    if cmd in ("approve", "reject", "confirm", "kill"):
+    if cmd in ("approve", "reject", "confirm", "kill", "stage"):
         if len(parts) < 2 or not _HASH.match(parts[1].lower()):
             raise ValueError(f"{cmd} needs an envelope hash prefix")
         return {"cmd": cmd, "hash": parts[1].lower(),
@@ -85,6 +89,16 @@ def parse_command(text):
         if len(parts) < 2 or parts[1].lower() not in ("on", "off"):
             raise ValueError("voice needs on or off")
         return {"cmd": "voice", "on": parts[1].lower() == "on"}
+    if cmd == "memory":
+        if not rest:
+            raise ValueError("memory needs a query")
+        return {"cmd": "memory", "query": rest}
+    if cmd == "draft":
+        if not rest:
+            raise ValueError("draft needs text")
+        return {"cmd": "draft", "text": rest}
+    if cmd == "logs":
+        return {"cmd": "logs", "arg": rest}
     if cmd == "gallery":
         return {"cmd": "gallery", "arg": rest}
     return {"cmd": cmd}
@@ -112,7 +126,7 @@ def stage_intent(sender, text, registered_sender, job_type=None):
     parsed["needs_signed_decision"] = parsed["cmd"] in (
         "approve", "reject", "kill", "confirm")
     parsed["needs_signed_proposal"] = parsed["cmd"] in (
-        "queue", "schedule")
+        "queue", "schedule", "draft")
     # Publish/spend/destructive: local owner review only (0.9.2).
     # WhatsApp confirmation never signs them.
     parsed["needs_confirmation"] = (

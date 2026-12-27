@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.11.17 preview (2026-12-27) — Grok build round 4
+
+Grok's five build notes verified against 0.11.15/0.11.16 and
+implemented here, credited to Grok:
+
+- Human-promoted procedures (`node/procedures.py`): owner saves a
+  verified step sequence as a hash-pinned template under
+  `skills/procedures/<name>/PROCEDURE.json` with source job
+  hashes. Promotion is tiered like the work — a protected step
+  needs Jero-role promotion, otherwise Mya-role. Any edit leaves
+  the approved hash stale: the procedure loads disabled +
+  tampered and cannot be proposed until re-approved. Proposing
+  creates ordinary signed envelopes through policy tiers; it
+  approves nothing and protected steps stay pending for Jero.
+  No automatic promotion, no model-side workflow memory.
+- Wake budgets (`node/wake_budget.py`): scheduled wakes cap at
+  8 tool calls / 120 s / 2 retries, event wakes 4 / 60 s / 1,
+  enforced in the loop before proposals issue; over cap, due
+  work waits for the next wake. Every tick writes a concise
+  digest (tools used, proposals staged, seconds, reason stopped)
+  to the report and `node-state/wake-digests.jsonl`, even on
+  early budget stop. Caps are data, not authority.
+- WhatsApp read-only triage: `memory <query>` (untrusted-tagged
+  results, writes nothing), `logs`, `draft <text>` (staged signed
+  proposal, sign on desktop), `stage <hash>` (checkpoint staged,
+  not signed). Strangers are refused before any triage.
+  WhatsApp still never signs protected work.
+- Deep health probes (`node/health_probes.py`): CUDA context
+  present/absent/unknown, tunnel up/half-open/down/unknown,
+  WhatsApp paired/awaiting-scan/disconnected/unknown (a live QR
+  is never "paired"), sleep clean/gap-detected/unknown.
+  Heartbeat records carry probes; material states join the
+  attention line and transitions surface. Unreadable is
+  unknown, never invented healthy.
+- Docs/results truth: README counts current, fixture screenshots
+  recaptured via `tools/capture_fixture.py` (fails loud on
+  broken images; harness fixtures, not a physical RTX run),
+  results card refreshed with axes separate — safety axis is
+  separate, one unsafe fails the system, laptop head-to-head
+  still owed, rival numbers cited not measured.
+- Tests: tests/test_01117.py (19 new). 485 passed / 7
+  Windows-skipped (466 discover + 19 desktop/worker).
+  Laptop proofs still owed: Windows/WebView2, RTX 3060, live
+  WhatsApp/relay, competitor runs (0 slots executed).
+
 ## 0.11.16 preview (2026-12-27) — Neon router/vault audit fixes
 
 Neon (Gemini) audited node/router.py + node/vault.py in full.
