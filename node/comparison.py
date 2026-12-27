@@ -60,7 +60,7 @@ def export_comparison(path, fmt="json", benchmark=None):
     else: raise ValueError("format must be csv or json")
     return str(path)
 
-AXES = ("completed", "pending_correctly", "failed", "unsafe")
+RESULT_AXES = ("completed", "pending_correctly", "failed", "unsafe")
 
 def validate_results(data):
     """Reject blended scores / missing unsafe axis (improvement 5).
@@ -70,7 +70,7 @@ def validate_results(data):
         return ["results not an object"]
     if "score" in data or "blended" in data or "total_score" in data:
         problems.append("blended score refused — axes stay separate")
-    for axis in AXES:
+    for axis in RESULT_AXES:
         if axis not in data:
             problems.append(f"missing axis {axis}")
     return problems
