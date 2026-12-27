@@ -23,14 +23,14 @@ class TestNarrowLayout(unittest.TestCase):
 
 class TestFirstRun(unittest.TestCase):
     def test_banner_plain_copy(self):
-        for text in ("FIRST RUN", "WebView2", "Install Voice.cmd",
-                     "identity.dat", "First chat", "First render",
-                     "nothing protected runs without your tap"):
+        for text in ("START HERE", "Install Voice.cmd",
+                     "identity.dat", "First step",
+                     "Nothing protected runs without your tap"):
             self.assertIn(text, HTML)
 
     def test_banner_hides_when_ready(self):
         self.assertIn('cc.identity_status === "present"', HTML)
-        self.assertIn("fr.hidden = !!ready", HTML)
+        self.assertIn("fr.hidden = dismissed || !!ready", HTML)
 
 
 class TestPresenceCoherence(unittest.TestCase):

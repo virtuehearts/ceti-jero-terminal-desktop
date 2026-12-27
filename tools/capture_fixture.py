@@ -77,6 +77,7 @@ def fixture_state(overrides=None):
     state["model_label"] = "Running locally (heretic-9b · RTX 3060 · 6 GB) [fixture]"
     state["vault_label"] = "Vault: active (keys hidden from model) [fixture]"
     state["plain_status"] = ccmod.plain_status(state)
+    state["plain_status_pills"] = ccmod.plain_status_pills(state)
     state["panels"] = ccmod.panels(state)
     return state
 

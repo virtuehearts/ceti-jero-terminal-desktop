@@ -968,7 +968,7 @@ SCHEMA = {
 
 
 def agent(d):
-    local = d["route"] in ("Local", "Local4", "Node")
+    local = d["route"] in ("Local", "Local4", "GemmaVision", "Node")
     if not local and d.get("agent"):
         raise ValueError("Studio tools are local only.")
     system = SYSTEM + (
@@ -1931,6 +1931,7 @@ def command_center_state():
         "Vault: active (keys hidden from model)"
         if _configured else "Vault: no keys set yet")
     state["plain_status"] = command_center.plain_status(state)
+    state["plain_status_pills"] = command_center.plain_status_pills(state)
     state["panels"] = command_center.panels(state)
     return state
 

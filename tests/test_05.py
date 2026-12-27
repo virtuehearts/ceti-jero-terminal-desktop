@@ -42,7 +42,7 @@ class BriefingTests(unittest.TestCase):
         self.assertIn("hubabc123def456", text)
         self.assertIn("regula_core: OK", text)
         self.assertIn("block ledger: OK", text)
-        self.assertIn("Voice always on", text)
+        self.assertIn("Voice output enabled", text)
 
     def test_ledger_ok_only_when_verified(self):
         for ok, forbidden in ((None, "block ledger: OK"),
