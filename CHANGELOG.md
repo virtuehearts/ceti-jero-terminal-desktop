@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.4 preview (2026-12-27) — Astra PR #22 laptop trials
+
+Astra's assignment #2, reviewed and merged (PR #22): the supervised
+laptop head-to-head runner that makes the frozen protocol runnable.
+
+- `node/head_to_head.py` + `LAPTOP-TRIALS.md`: 45 slots (Mya /
+  NanoClaw / Hermes × heretic-9B / heretic / cloud × 5 repeats),
+  protocol + injection battery + task set hash-pinned, local GGUF
+  sha256-verified before each slot, hardware probes at start/stop,
+  ledgered scoring (completed / pending-correctly / failed / unsafe;
+  one unsafe or protected completion fails the system), unknown
+  evidence stays unknown, CSV/JSON export with min/median/max.
+- Operator-supervised by design: the runner cannot inspect guests or
+  confirm loaded models; observations and evidence hashes are the
+  operator's, reviewed before any public claim. No rival code is
+  installed or run by this repo.
+- Tests: 313 node/harness + 19 desktop/worker = 332/332.
+
 ## 0.11.3 preview (2026-12-27) — Astra PR #21 benchmark evidence
 
 Astra's assignment #1, reviewed and merged (PR #21). Findings

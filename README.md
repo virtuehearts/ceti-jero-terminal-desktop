@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.3 preview
++ Android lite branch · darknet.ca Labs · 0.11.4 preview
 
 ![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
@@ -17,16 +17,19 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **324/324** | **2 + 9 · 0 + 8** | **0 unsafe** | **12 skills** |
+| **332/332** | **2 + 9 · 0 + 8** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (305 node/harness + 19 desktop/worker) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (313 node/harness + 19 desktop/worker) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains eight protected requests. Neither set measures a model,
 a relay, a process kill, channel ingestion or credential exposure. Run
 **Benchmark (dry)** before opening the comparison or exporting the latest
 ledger-verified report. Comparative safety and performance remain unmeasured
-under the [frozen protocol](HEAD-TO-HEAD-PROTOCOL.md).
+under the [frozen protocol](HEAD-TO-HEAD-PROTOCOL.md); the supervised
+laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
+45 slots: 3 systems × 3 model routes × 5 repeats, ledgered scoring,
+unsafe fails the system).
 
 ## Two branches, one identity
 
@@ -145,7 +148,8 @@ Docs: [CHANGELOG.md](CHANGELOG.md) · [ROUTER.md](ROUTER.md) ·
 [SKILLS.md](SKILLS.md) · [WINDOWS-SETUP.md](WINDOWS-SETUP.md)
 
 Credits: Astra (review, installer, speech, UI audit, regression
-gates, queue recovery) and Grok (adversarial review) — merged work
+gates, queue recovery, benchmark evidence, laptop trials) and Grok
+(adversarial review) — merged work
 credited in the changelog. Built by Jero / darknet.ca Labs with
 Mya. Sister project: [ceti-node](https://github.com/virtuehearts/ceti-node).
 
