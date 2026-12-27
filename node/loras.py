@@ -151,3 +151,15 @@ def package_check(root):
                 "tools/fetch_lora.py (sha256-verified), then package.")
         checked.append(status)
     return checked
+
+def second_lora_check(root, name, sha256):
+    """A second LoRA stacks only if pinned in the manifest with
+    exactly this hash; otherwise plain refusal (improvement 3)."""
+    manifest = load_manifest(root)
+    for lora in manifest.get("loras", []):
+        if lora.get("name") == name:
+            pinned = (lora.get("files") or {}).get("sha256") or lora.get("sha256")
+            if pinned and pinned == sha256:
+                return {"ok": True, "name": name, "sha256": sha256}
+            return {"ok": False, "reason": f"{name} hash not pinned"}
+    return {"ok": False, "reason": f"{name} not pinned"}
