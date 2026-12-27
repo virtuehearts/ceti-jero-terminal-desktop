@@ -248,6 +248,9 @@ def main(argv):
                         broken = page.evaluate(BROKEN_JS)
                         if broken:
                             errors.append(f"{name} broken visible images: {broken}")
+                        if name == "08-studio-editor":
+                            page.evaluate("document.getElementById('wysiwyg').scrollIntoView()")
+                            page.wait_for_timeout(400)
                         shot(page, f"{tag}-{name}.png", base + text)
                     except Exception as e:
                         print("nav fail", nav, e)

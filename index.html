@@ -1342,6 +1342,15 @@
       }
       .skill-row { border:1px solid var(--jt-screen-line,#3a5a63);
         border-left:4px solid #ffca75; padding:12px; margin:6px 0; }
+
+      .wysiwyg { margin-top:12px; border:1px solid var(--jt-screen-line,#6f929b); padding:10px; }
+      .wysiwyg .row { flex-wrap:wrap; gap:6px; }
+      .wysiwyg-split { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+      @media (max-width:760px){ .wysiwyg-split{grid-template-columns:1fr} }
+      #wysiwygFrame { width:100%; min-height:260px; background:#fff; border:1px solid #888; }
+      .code-wrap { display:flex; min-height:260px; }
+      #lineNums { margin:0; padding:8px 6px; text-align:right; overflow:hidden; opacity:.7; font:12px/1.45 monospace; }
+      #wysiwygSource { flex:1; min-height:260px; font:12px/1.45 monospace; tab-size:2; }
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1453,6 +1462,10 @@
                   <option value="music_track">Music track</option>
                   <option value="dev_task">Dev task</option>
                   <option value="research">Research</option>
+                  <option value="web_research">Web research</option>
+                  <option value="youtube_research">YouTube research</option>
+                  <option value="media_edit">Media edit (ffmpeg)</option>
+                  <option value="html_edit">HTML edit + preview</option>
                   <option value="image_edit">Image edit</option>
                 </select>
                 <input id="createText" placeholder="What shall we create, Jero?" autocomplete="off" />
@@ -1829,6 +1842,26 @@
             ><button id="toLab">Copy to research</button
             ><button id="compare">Review changes</button
             ><button id="suggest">Ask Mya to edit</button>
+          </div>
+
+          <div class="wysiwyg" id="wysiwyg">
+            <b>Visual editor</b>
+            <p class="meta">FrontPage-style: edit the preview or the source — they stay in sync. README.md and Studio HTML/Markdown/code. Save is signed; publish stays your tap.</p>
+            <div class="row" role="toolbar" aria-label="Formatting">
+              <button data-fmt="bold"><b>B</b></button>
+              <button data-fmt="italic"><i>I</i></button>
+              <button data-fmt="h1">H1</button>
+              <button data-fmt="h2">H2</button>
+              <button data-fmt="ul">List</button>
+              <button data-fmt="link">Link</button>
+              <button id="wysiwygLoad">Load from editor above</button>
+              <button id="wysiwygSave" class="primary">Signed save</button>
+            </div>
+            <div class="wysiwyg-split">
+              <iframe id="wysiwygFrame" title="Visual preview" sandbox="allow-same-origin"></iframe>
+              <div class="code-wrap"><pre id="lineNums" aria-hidden="true">1</pre><textarea id="wysiwygSource" aria-label="Source code" spellcheck="false" placeholder="&lt;h1&gt;Hello&lt;/h1&gt; or # README"></textarea></div>
+            </div>
+            <p class="meta" id="wysiwygOut" role="status">Visual editor ready. Nothing saved yet.</p>
           </div>
           <div id="reviewBox" hidden>
             <pre id="patch"></pre>
@@ -3760,6 +3793,79 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             val("filename") +
             " and use save to propose a complete revised file with the same name. Requested edit: ",
         );
+
+      // WYSIWYG visual editor (0.11.28): preview/source split sync.
+      (() => {
+        const frame = $("wysiwygFrame"), src = $("wysiwygSource"),
+          out = $("wysiwygOut"), nums = $("lineNums");
+        if (!frame || !src) return;
+        let syncing = false;
+        const mode = () => /\.md$/i.test(val("filename")) ? "markdown"
+          : /\.html?$/i.test(val("filename")) ? "wysiwyg" : "code";
+        function lineNums() {
+          const n = src.value.split("\n").length;
+          nums.textContent = Array.from({length:n}, (_,i)=>i+1).join("\n");
+          nums.scrollTop = src.scrollTop;
+        }
+        async function render() {
+          if (syncing) return; syncing = true;
+          try {
+            let preview = src.value;
+            if (api && mode() !== "wysiwyg") {
+              const r = await api.execute({action:"wysiwygPreview",
+                name: val("filename"), content: src.value});
+              if (!r.error) preview = r.preview;
+            }
+            const doc = frame.contentDocument;
+            doc.open(); doc.write(preview || "<body></body>"); doc.close();
+            doc.body.contentEditable = mode() === "wysiwyg" ? "true" : "false";
+            doc.body.oninput = () => {
+              if (mode() !== "wysiwyg") return;
+              src.value = doc.body.innerHTML; lineNums();
+            };
+          } finally { syncing = false; }
+        }
+        src.addEventListener("input", () => { lineNums(); render(); });
+        src.addEventListener("scroll", lineNums);
+        src.addEventListener("keydown", (e) => {
+          if (e.key === "Tab") { e.preventDefault();
+            document.execCommand("insertText", false, "  "); }
+        });
+        document.querySelectorAll("[data-fmt]").forEach((b) => {
+          b.onclick = () => {
+            const doc = frame.contentDocument, fmt = b.dataset.fmt;
+            doc.body.focus();
+            if (fmt === "bold") doc.execCommand("bold");
+            else if (fmt === "italic") doc.execCommand("italic");
+            else if (fmt === "h1") doc.execCommand("formatBlock", false, "h1");
+            else if (fmt === "h2") doc.execCommand("formatBlock", false, "h2");
+            else if (fmt === "ul") doc.execCommand("insertUnorderedList");
+            else if (fmt === "link") {
+              const url = prompt("Link URL (https)"); 
+              if (url && url.startsWith("https://"))
+                doc.execCommand("createLink", false, url);
+            }
+            src.value = doc.body.innerHTML; lineNums();
+            out.textContent = "Formatted in preview. Signed save when ready.";
+          };
+        });
+        $("wysiwygLoad").onclick = () => {
+          src.value = val("editor"); lineNums(); render();
+          out.textContent = "Loaded " + val("filename") + " (" + mode() + ").";
+        };
+        $("wysiwygSave").onclick = async () => {
+          if (!api) { out.textContent = "Desktop app needed for signed save."; return; }
+          const r = await api.execute({action:"wysiwygSave",
+            name: val("filename"), content: src.value});
+          out.textContent = r.error ? r.error :
+            "Signed save done: " + (r.file || val("filename")) +
+            " · backup " + (r.backup || "none") +
+            " · envelope " + String(r.envelope_hash || "").slice(0, 8);
+          $("editor").value = src.value;
+        };
+        src.value = "<h1>Hello from Mya</h1><p>Edit me visually, or edit the source.</p>";
+        lineNums(); render();
+      })();
       $("filename").onchange = persist;
       $("save").onclick = () =>
         job("save", { name: val("filename"), content: val("editor") }, (r) =>
@@ -4167,7 +4273,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       $("tovm").onclick = () => bench(val("editor"));
       $("refresh").onclick = () =>
         job("filelist", {}, (r) =>
-          $("pick").replaceChildren(...r.names.map((n) => new Option(n, n))),
+          $("pick").replaceChildren(...(Array.isArray(r.names) ? r.names : []).map((n) => new Option(n, n))),
         );
       $("load").onclick = () =>
         job("loadfile", { name: val("pick") }, (r) => {

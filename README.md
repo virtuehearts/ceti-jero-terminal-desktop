@@ -1,9 +1,9 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.29 preview
++ Android lite branch · darknet.ca Labs · 0.11.30 preview
 
-![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
+![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
 Artwork produced with a custom model via MGPU.
 
@@ -17,9 +17,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **579 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **590 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (544 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (571 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains twenty-six protected requests. Neither set measures a model,
@@ -31,6 +31,21 @@ laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
 45 slots: 3 systems × 3 model routes × 5 repeats, ledgered scoring,
 unsafe fails the system).
 
+## Download
+
+**Latest packaged release: v0.11.28** (2026-12-27) —
+[GitHub release](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28)
+· [release zip on Google Drive](https://drive.google.com/file/d/1MCFAQi_kKcQYfcGn60edEGo-2FX0Sw6e/view?usp=drivesdk)
+(125,561,025 bytes, sha256
+`b3af4e8a584b4448c3e672c31ef66444c44cedbb598cb398e7fb67dd9623bd46`;
+JT pixel LoRA inside, hash-verified; no identity/session/credential
+files in the package).
+
+Main is ahead of the packaged release (0.11.30 preview: capabilities
++ WYSIWYG editor). Clone main for the newest code, or take the zip
+for the tagged, packaged build. First run on the laptop:
+[LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
+
 ## Two branches, one identity
 
 | | Desktop full | Android lite |
@@ -39,23 +54,73 @@ unsafe fails the system).
 | Model | Qwen3.5-9B heretic resident/hybrid, 4B fallback, MOSS image swap | 3B GGUF scaffold, proof manifest in `android/native/` |
 | State | PWA usable today; native APK/Pixel numbers owed | Same identity.dat, signed envelopes, ledger |
 
-## Quickstart (Windows)
+## Install on Windows (easy path)
 
-1. Clone this repo on the laptop.
-2. Double-click `Start CETI - Jero-terminal.cmd` — `setup.ps1`
-   builds the private `runtime/env` venv from pinned
-   `requirements.txt`; no global installs. Core chat needs no
-   optional components.
-3. Optional, each its own launcher: `Install Voice.cmd`,
-   `Install WhatsApp.cmd`, `Install Kaggle.cmd`. Launchers
-   health-check and repair broken environments on every start.
-4. Create the node identity in-app, back up `identity.dat`, pair
-   WhatsApp by QR if wanted, set cloud keys in your own terminal:
-   `python -m node.vault set openrouter`.
-5. Phone: open the authenticated tunnel/worker URL, install the
-   Android lite PWA, pair with the 8-digit code.
+1. **Download** the
+   [release zip from Google Drive](https://drive.google.com/file/d/1MCFAQi_kKcQYfcGn60edEGo-2FX0Sw6e/view?usp=drivesdk)
+   (v0.11.28) — or clone this repo for main. **Unzip** it somewhere
+   you own, e.g. `C:\Users\<you>\CETI-Jero-Terminal`. Keep the folder
+   together; do not run it from inside the zip.
+2. **WebView2:** the app window needs Microsoft Edge WebView2
+   (preinstalled on most Windows 11, most Windows 10). If the window
+   opens blank, install or repair the free
+   [WebView2 Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+   from Microsoft, then relaunch.
+3. **First launch:** double-click `Start CETI - Jero-terminal.cmd`.
+   First run builds a private `runtime/env` Python venv from pinned
+   `requirements.txt` — no global installs, nothing else on the
+   system is touched. Give it a few minutes on first start.
+4. **Voice (recommended):** close the app, double-click
+   `Install Voice.cmd`, then relaunch. That installs the local
+   PocketTTS Mya-03 voice; speech is always on after that (mute is
+   in the Voice panel and on the morning screen). Optional extras,
+   same pattern: `Install WhatsApp.cmd`, `Install Kaggle.cmd`.
+   Launchers health-check and repair broken environments on start.
+5. **Node identity:** created automatically on first launch. The
+   morning screen shows your node id. **Back up `identity.dat`
+   privately** (USB stick / password manager attachment) and never
+   share it — it is the signing key for every approval. Losing it
+   means a new identity; leaking it means someone else can sign.
+6. **Model download:** the first local chat downloads the
+   Qwen3.5-9B heretic model once (~5.6 GB, checksum-verified,
+   resumable). First render downloads the MOSS image stack
+   (~15.5 GB; keep ~25 GB free SSD). The route selector at the top
+   always says where the model runs: Local (this laptop) or Cloud.
+   Nothing switches silently.
+7. **Approvals:** work Mya proposes lands as signed jobs. Safe work
+   runs by policy; bigger work waits for Mya-tier or your tap on
+   the morning screen ("Waiting on you" pill, MYA SUGGESTS cards).
+   Publish / spend / destructive always need your tap — WhatsApp
+   can stage them, never sign them.
+8. **Phone (optional):** pair WhatsApp by QR in Connections, and/or
+   open the authenticated tunnel/worker URL on the phone, install
+   the Android lite PWA, pair with the 8-digit code (5-minute TTL).
+   Cloud keys, if wanted, are set in your own terminal:
+   `python -m node.vault set openrouter` — keys never enter the
+   repo, envelopes, or chat.
+
+### Troubleshooting
+
+- **Blank window** → WebView2 missing/broken: install/repair the
+  Evergreen runtime (step 2), relaunch. The worker fallback page
+  still answers on localhost if the window cannot open.
+- **No voice** → run `Install Voice.cmd`, relaunch, check the Voice
+  panel mute toggle. Text always shows alongside speech.
+- **Slow first chat / first render** → model downloads (step 6);
+  later starts are local and fast. Chat and renders swap on the
+  6 GB GPU — a render batch unloads chat, then reloads it warm.
+- **"Not paired / not connected"** → that feature is honestly
+  unwired until you pair it (WhatsApp QR, Drive OAuth, tunnel).
+  Nothing is simulated to look connected.
+- **Approval stuck** → check the "Waiting on you" pill and the
+  review rows on the morning screen; protected work never
+  auto-approves, by design.
+- **Identity lost** → restore your `identity.dat` backup into the
+  app folder; without a backup, first launch creates a fresh
+  identity and old approvals cannot be signed by the new key.
 
 Details: [WINDOWS-SETUP.md](WINDOWS-SETUP.md) ·
+[LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md) ·
 [REMOTE.md](REMOTE.md) · [ROUTER.md](ROUTER.md)
 
 ## How she works
@@ -73,19 +138,62 @@ laptop workbench -- policy tiers -> claim fence -> handler once
 signed result + hash-chained ledger  (crash -> review, no retry)
 ```
 
-- **Persistent loop:** heartbeat, scheduler, harness wake
-  (AGENT/MEMORY/HEARTBEAT), material-only proactive notify by
-  voice/WhatsApp, daily memory notes, queue packing with CPU
-  backfill while the GPU renders.
-- **Creation-ready:** one-tap render batch (jtpixel + uncensored
-  MOSS stack), story chapter, music track, dev task, research —
-  from workbench or phone, results return signed.
-- **Presence:** full portraits + expression heads from real state,
-  phosphor voice waveform from real playback, cyan clip waveform,
-  16-track plantlab sound engine with a 29-knob synth.
+- **Morning screen + helper:** one calm first viewport — status
+  pills (model location / cloud keys / WhatsApp / waiting on you,
+  clickable, honest when unwired), one portrait, two-sentence
+  briefing from real overnight state, NODE> prompt, quick-create,
+  diagnostics tucked in a drawer. **MYA SUGGESTS** cards on every
+  panel offer 2–3 next moves from real state (approvals, queue,
+  schedules, memory) with a plain "why", OPEN/DRAFT/PROPOSE badges,
+  snooze/dismiss — suggestions propose, they never approve.
+- **Persistent loop:** heartbeat, scheduler (interval/daily/weekly,
+  natural-language schedules), harness wake
+  (AGENT/MEMORY/HEARTBEAT) with wake budgets, morning/afternoon/
+  evening proactivity looks, material-only notify by voice/WhatsApp,
+  daily memory notes, serialized per-workspace queue with
+  interactive preempt and CPU backfill while the GPU renders.
+- **Memory:** curated/daily/session notes with SQLite FTS search,
+  bounded wake snapshot, human-promoted facts/procedures through a
+  review queue — untrusted sources (WhatsApp/web/peers) can only
+  suggest, never write memory. Procedures are hash-pinned;
+  tampering disables them until re-approved.
+- **Creation-ready:** one-tap render batch (jtpixel LoRA +
+  uncensored MOSS stack), image edit (img2img/inpaint/upscale/
+  background-swap), story chapter, music track, dev task, research
+  — from workbench or phone, results return signed with gallery
+  sidecars (prompt/seed/model hash/settings, never invented).
+- **Research + media tools:** signed `web_research` (public https,
+  SSRF guards, sources cited, fetched text untrusted-tagged),
+  YouTube research (oEmbed + transcript when yt-dlp is installed,
+  media download is Jero-tier), VM-isolated browsing job that
+  fails loud until guest proof, allowlisted `media_edit` ffmpeg
+  ops, scoped `html_edit` with backup + preview.
+  [CAPABILITIES.md](CAPABILITIES.md)
+- **WYSIWYG editor:** FrontPage-style visual editor in Studio
+  files — preview/source split kept in sync, B/I/H1/H2/list/link
+  toolbar, line numbers, README.md markdown preview, sanitized
+  preview, signed save. Edit HTML/Markdown/code visually, offline.
+- **Presence + voice:** full portraits + expression heads from real
+  state (alert > speaking > thinking > idle; stale heartbeat shows
+  no fake breathing), PocketTTS Mya-03 always on with interrupt/
+  mute/urgent-survives-mute, phosphor waveform from real playback,
+  cyan clip waveform with play/save/share, music ducks under voice.
+- **Music:** 16-track plantlab sound engine, 29-knob synth
+  (pads/motif/space/pulse/master), node-signed presets.
 - **Skills:** 12 bundled; Claude/OpenClaw folder/zip import lands
-  inert and disabled until Jero approves; custom creation, dry
-  trial, rollback, Claude-compatible export. [SKILLS.md](SKILLS.md)
+  inert and disabled until Jero approves, approval binds exact
+  bytes; custom creation, dry trial, rollback, Claude-compatible
+  export, local skills hub. [SKILLS.md](SKILLS.md)
+- **Remote:** WhatsApp linked-device control (status/briefing/
+  pending/queue/schedule/triage — never signs protected work),
+  phone-to-laptop signed jobs over the CETI router (auth before
+  IP, relay-only default, sealed payloads), Android lite PWA with
+  offline queue and 8-digit pairing.
+- **Benchmarks, honestly:** dry benchmark + 26-case injection
+  battery scored completed / pending-correctly / failed / unsafe
+  (one unsafe fails the suite), frozen head-to-head protocol and
+  supervised laptop runner — competitor slots 0 executed, no
+  general-agent superiority claimed until the laptop run.
 
 ## Security model
 
@@ -119,20 +227,25 @@ run converts them to numbers.
 
 ## Screenshots
 
-Fixture-labelled captures (real UI, fixture profile data).
+Fixture-labelled captures (real UI, fixture profile data), 0.11.30
+set at 1366×768 and 390×844, zero overflow/broken images.
 Artwork produced with a custom model via MGPU.
 
-| Workbench narrow | Android lite | Chat |
+| Morning screen 390 | Morning screen DEC theme | First run |
 |---|---|---|
-| ![Workbench narrow](docs/screenshots/workbench-narrow.png) | ![Android lite](docs/screenshots/android-lite.png) | ![Chat](docs/screenshots/chat-desktop.png) |
+| ![Morning 390](docs/screenshots/morning-home-390.png) | ![Morning DEC](docs/screenshots/morning-home-dec.png) | ![First run](docs/screenshots/first-run-1366.png) |
 
-| Music synth | Voice | Skills |
+| Studio WYSIWYG editor | Missions / queue | Skills & Desk |
 |---|---|---|
-| ![Music synth](docs/screenshots/music-synth.png) | ![Voice](docs/screenshots/voice-desktop.png) | ![Skills](docs/screenshots/skills-desktop.png) |
+| ![WYSIWYG editor](docs/screenshots/studio-wysiwyg-editor.png) | ![Missions](docs/screenshots/missions-1366.png) | ![Skills and Desk](docs/screenshots/skills-desk-1366.png) |
 
-| Command center 1366 (fixture) | Command center 390 (fixture) |
-|---|---|
-| ![Command center desktop](docs/screenshots/command-center-desktop.png) | ![Command center narrow](docs/screenshots/command-center-narrow.png) |
+| Images | Jero world | Connections |
+|---|---|---|
+| ![Images](docs/screenshots/images-1366.png) | ![Jero world](docs/screenshots/jero-world-1366.png) | ![Connections](docs/screenshots/connections-1366.png) |
+
+| Chat | Voice | Android lite |
+|---|---|---|
+| ![Chat](docs/screenshots/chat-1366.png) | ![Voice](docs/screenshots/voice-1366.png) | ![Android lite](docs/screenshots/android-lite.png) |
 
 ## Honest status / roadmap
 

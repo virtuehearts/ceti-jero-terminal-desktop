@@ -26,7 +26,8 @@ KNOWN_JOB_TYPES = (
     "render_batch", "kaggle_launch", "cloud_inference", "research",
     "schedule", "publish", "spend", "destructive", "custom",
     "qemu_worker", "dev_task", "skill_write", "image_edit",
-    "github_upload", "story_edit",
+    "github_upload", "story_edit", "web_research", "media_edit",
+    "html_edit",
 )
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _ADULT_RATINGS = {"r_rated", "r-rated", "nsfw", "adult", "18+",
@@ -331,6 +332,32 @@ def classify(envelope, policy=None):
                             f"{ram:g} MB, {minutes:g} min, "
                             f"model {payload.get('model', 'heretic')})")
 
+    elif job_type == "web_research":
+        minutes, bad_m = _quantity(payload, cost, "minutes")
+        if bad_m:
+            escalate("jero", "web research minutes not finite non-negative")
+        minutes = minutes or 30
+        if flag("needs_login") or flag("purchase") or flag("download_media"):
+            escalate("jero", "web login/purchase/media-download is Jero-only; credentials never enter guest/fetch")
+        elif minutes > 120:
+            escalate("jero", f"web research {minutes:g} min over Mya cap")
+        else:
+            escalate("mya", "web/YouTube research: public egress, untrusted sources")
+    elif job_type == "media_edit":
+        minutes, bad_m = _quantity(payload, cost, "minutes")
+        if bad_m:
+            escalate("jero", "media minutes not finite non-negative")
+        if flag("overwrite") or flag("destructive"):
+            escalate("jero", "ffmpeg overwrite/destructive is Jero-only")
+        elif (minutes or 0) > 120:
+            escalate("jero", "ffmpeg job over Mya cap")
+        else:
+            escalate("mya", "ffmpeg allowlisted media edit, scoped roots")
+    elif job_type == "html_edit":
+        if flag("external_publish") or flag("push"):
+            escalate("jero", "HTML publish/push is Jero-only")
+        else:
+            escalate("mya", "scoped HTML edit + preview; publish stays Jero")
     elif job_type == "custom":
         escalate("mya", "custom jobs need at least Mya approval")
 
