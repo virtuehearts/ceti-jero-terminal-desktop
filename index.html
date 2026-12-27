@@ -991,16 +991,130 @@
       body.reduced-motion .presence-rail img.avatar { animation:none !important; }
       @media (max-width: 760px) { .cc-hero { grid-template-columns: 1fr; }
         .cc-hero img { width: 100%; height: 240px; } }
+      /* JT-98: reserve the resident display, let the key bank scroll. */
+      body { grid-template: minmax(0,1fr) / 212px minmax(0,1fr); padding:8px; gap:8px }
+      main, aside, section, .block, .compose, #thread, .cc-hero > *, .row > *,
+      .synth-group, .synth-scopes > *, .cc-music-row > *, .cc-music-row input,
+      input, select, textarea, button, #status { min-width:0; max-width:100% }
+      main, aside, section, #thread { min-height:0 }
+      section, #status { overflow-wrap:anywhere }
+      section { scroll-padding:10px }
+      pre { white-space:pre-wrap; overflow-wrap:anywhere }
+      canvas, audio, img { max-width:100% }
+      aside { gap:6px; padding:9px; overflow:hidden }
+      aside > * { flex:none }
+      #nav { flex:1 1 auto; min-height:0; overflow:auto; padding:4px; scrollbar-width:thin }
+      #nav button { min-height:31px; margin:0 0 4px; padding:6px 9px }
+      #nav button i { color:inherit }
+      .jt-lights, .jt-mya, .jt98mock, .vents, #railAvatar, .presence-rail:after,
+      .cc-hero:after, .voice-wave:after, .cc-panel img, section:after, #chat:after { display:none }
+      .presence-rail { margin:0; padding:7px; text-align:center; background:#061418 radial-gradient(ellipse at 50% 28%,#22404b,#061418 76%) }
+      .presence-rail .cc-mya-head { position:static; height:clamp(62px,13vh,132px); width:100%; object-fit:contain; animation:none; filter:none; display:block }
+      .presence-rail .rail-state { margin:3px 0; letter-spacing:0; line-height:1.35 }
+      #railWave { height:29px }
+      #railWaveLabel { letter-spacing:0; font-size:11px; padding:2px }
+      .jt98sub, header small, footer small { color:#16262b }
+      header { gap:10px }
+      #route { max-width:34%; text-overflow:ellipsis }
+      #status { max-height:3em; overflow:auto }
+      #home { padding:12px }
+      .cc-hero .cc-scene { width:100%; height:auto; object-fit:contain; margin:0; border:0 }
+      .cc-hero { grid-template-columns:minmax(166px,22%) minmax(0,1fr); gap:12px }
+      .cc-mya-wrap { align-self:start; background:#07161b; border:2px inset #8fa8ae }
+      .cc-hero .cc-portrait { width:100%; height:clamp(260px,45vh,430px); border:0; object-position:center }
+      .cc-presence { position:static; display:block; border-radius:0; text-align:center; line-height:1.5 }
+      .cc-brief { padding:12px 15px }
+      .cc-brief p { margin:4px 0; font:14px/1.4 Consolas,monospace }
+      .cc-brief .who, .cc-music .who { letter-spacing:1px; color:var(--jt-key-lit); margin-bottom:8px }
+      .cc-suggest, .cc-prompt { margin-top:9px; gap:6px }
+      .cc-suggest button { padding:7px 10px }
+      .cc-prompt input::placeholder, .compose textarea::placeholder { color:#c1d7dd; opacity:1 }
+      #heroWave { height:40px }
+      .cc-out:empty { display:none }
+      .cc-panel { display:flex; flex-direction:column; align-items:flex-start; background:#12262d; color:#def2f3; border:1px solid #567780; border-left:4px solid var(--jt-key-lit); align-self:stretch }
+      .cc-panel h2 { line-height:1.4; color:var(--jt-key-lit); letter-spacing:1px }
+      .cc-panel:hover { background:#203941 }
+      .cc-panels { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(262px,100%),1fr)) }
+      .cc-music-row, .row { flex-wrap:wrap }
+      #musicList button { display:block; width:100%; color:inherit; background:transparent; border:0; box-shadow:none; text-align:left; font:inherit; padding:6px }
+      .synth-grid, .gal-grid { grid-template-columns:repeat(auto-fill,minmax(min(246px,100%),1fr)) }
+      .knob input { width:100%; min-height:24px }
+      .voice-output .vo-head .vo-trace, .msg-trace, .art-credit { color:#b5cbd3 }
+      .art-credit { font:13px/1.5 Consolas,monospace }
+      body :focus-visible { outline:3px solid #ffda75 !important; outline-offset:1px; box-shadow:0 0 0 5px #07131a !important }
+      section:focus-visible, #thread:focus-visible { outline-offset:-4px }
+      @media(max-width:1050px){
+        .jt98sub, header .spacer { display:none }
+        header { justify-content:space-between; gap:5px }
+        #title { letter-spacing:0 }
+        #route { flex:1 }
+        main { padding:0 6px }
+      }
+      @media(max-width:760px), (max-height:515px) {
+        body { grid-template:auto minmax(0,1fr) / minmax(0,1fr); padding:3px; gap:3px }
+        aside { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:4px; gap:3px }
+        .brand, footer small { display:none }
+        #nav { grid-column:1/-1; grid-row:2; display:flex; gap:5px; overflow-x:auto }
+        #nav button { flex:none; width:auto; margin:0; white-space:nowrap }
+        #folder { margin:0; width:72px; padding:3px; font-size:12px }
+        .presence-rail { display:grid; grid-template-columns:58px minmax(0,1fr); padding:2px; align-items:center }
+        .presence-rail .cc-mya-head { height:60px; grid-row:1/3 }
+        .presence-rail .voice-wave, .presence-rail .rail-state { margin:0; padding:0; min-width:0 }
+        #railWave { height:15px }
+        header { display:grid; grid-template-columns:1fr auto auto; padding:4px 0 }
+        #scope { font-size:11px }
+        #route { grid-column:2/-1; width:100%; max-width:100% }
+        header select, .row button { padding:6px }
+        #strip { gap:2px }
+        #strip button { min-height:26px; font-size:11px }
+        #home, section, .block, .cc-music, .cc-brief, .compose, #thread { padding:8px }
+        .cc-hero, .synth-scopes { grid-template-columns:minmax(0,1fr) }
+        .cc-mya-wrap { display:grid; grid-template-columns:92px 1fr; align-items:center; gap:6px }
+        .cc-hero .cc-portrait { width:92px; height:138px; grid-area:1 / 1 / 3 / 2 }
+        .cc-presence { font-size:11px; padding:3px }
+        .cc-hero .cc-scene { max-height:100px }
+        .cc-music-list { columns:1; padding-left:6px }
+        .grid { grid-template-columns:1fr }
+        .cc-prompt { flex-wrap:wrap }
+        .cc-prompt label { width:100%; font-size:14px }
+        .cc-prompt input { width:0 }
+        .compose textarea { min-height:48px; height:60px }
+        .row, .cc-music-row { gap:6px }
+        footer { min-height:28px; padding:3px 0 }
+      }
+      @media(prefers-reduced-motion:reduce) {
+        *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important }
+      }
+      .cc-panel p { margin:2px 0 }
+      #thread, #nav { scroll-padding:6px }
+      #status { line-height:1.3 }
+      .cc-music-list li { break-inside:avoid }
+      .cc-brief .cc-vox:not(.on) { color:#c6dce2 }
+      @media(max-width:760px) {
+        #title { font: bold 12px/1.25 Consolas,monospace }
+        #scope { display:block; line-height:1.2 }
+        #thread { padding:10px }
+        .cc-suggest button { width:100% }
+      }
+      section input::placeholder, section textarea::placeholder { color:#afc6cb; opacity:1 }
+      @media (max-width:760px) {
+        .cc-brief p { margin:3px 0; font-size:13px }
+        .cc-brief { display:flex; flex-direction:column }
+        .cc-brief .cc-vox { align-self:flex-start }
+        .cc-brief .voice-wave { display:none }
+        .cc-prompt { gap:4px }
+      }
     </style>
   </head>
   <body data-theme="sun">
     <aside>
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
-      <nav id="nav"></nav>
+      <nav id="nav" aria-label="Workstations"></nav>
       <div class="vents"></div>
       <div class="presence-rail" id="presenceRail">
+        <img class="cc-mya-head" id="ccMyaHead" src="MYA_HEAD_URI" alt="" />
         <img class="avatar" id="railAvatar" src="MYA_AVATAR_URI" alt="Mya" />
-        <div class="rail-state" id="railState">● MYA — here, listening</div>
+        <div class="rail-state" id="railState" role="status">● MYA — connecting</div>
         <div class="voice-wave" aria-label="Mya-03 voice waveform">
           <canvas id="railWave" width="220" height="44"></canvas>
           <div class="vw-label" id="railWaveLabel">VOICE — IDLE · SILENT</div>
@@ -1030,46 +1144,47 @@
           <option>AMD</option>
         </select>
       </header>
-      <div hidden id="notice"></div>
+      <div hidden id="notice" role="status"></div>
 
       <section id="home">
-        <img class="cc-scene" id="ccScene" alt="Jero Terminal world" />
+
         <div class="cc-hero">
           <div class="cc-mya-wrap">
-          <img class="cc-portrait" id="ccPortrait" src="MYA_PORTRAIT_STANDING_URI" alt="Mya, living in this system" />
-          <img class="cc-mya-head" id="ccMyaHead" src="MYA_HEAD_URI" alt="" />
-          <span class="cc-presence" id="ccPresence">● here, listening</span>
-        </div>
+            <img class="cc-scene" id="ccScene" alt="Jero Terminal world" />
+            <img class="cc-portrait" id="ccPortrait" src="MYA_PORTRAIT_STANDING_URI" alt="Mya, living in this system" />
+
+            <span class="cc-presence" id="ccPresence">● connecting</span>
+          </div>
           <div class="cc-brief">
             <div class="who">MYA // COMMAND CENTER FOR CETI</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
-            <span class="cc-vox on" id="ccVox">VOX ● ALWAYS ON</span>
+            <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
               <canvas id="heroWave" width="640" height="74"></canvas>
-              <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · SILENT (breathing pattern; speaks from real playback)</div>
+              <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
             </div>
-            <div class="cc-suggest" id="ccSuggest"></div>
             <div class="cc-prompt">
               <label for="ccCmd">NODE&gt;</label>
               <input id="ccCmd" placeholder="Type help, status, briefing — or talk to Mya" autocomplete="off" />
               <button class="enter" id="ccEnter">ENTER ↵</button>
             </div>
-            <div class="cc-out" id="ccOut"></div>
+            <div class="cc-out" id="ccOut" role="status"></div>
+            <div class="cc-suggest" id="ccSuggest"></div>
           </div>
         </div>
         <div class="cc-music" id="ccMusic">
           <div class="who">MUSIC // CETI SOUND ENGINE · 16 DEEP-SPACE AMBIENT TRACKS</div>
           <div id="musicNow">Ambience on — press play, or NODE&gt; music play</div>
           <div class="cc-music-row">
-            <button id="musicPrev">⏮</button>
+            <button id="musicPrev" aria-label="Previous track">⏮</button>
             <button id="musicToggle">▶ PLAY</button>
-            <button id="musicNext">⏭</button>
+            <button id="musicNext" aria-label="Next track">⏭</button>
             <label>VOL <input type="range" id="musicVol" min="0" max="100" value="55"></label>
             <label><input type="checkbox" id="musicAmb" checked> ambience</label>
             <label><input type="checkbox" id="musicAnnounce"> Mya announces tracks</label>
           </div>
           <div class="cc-music-row">
-            <button id="synthToggle">⛶ EXPAND SYNTHESIS SYSTEM</button>
+            <button id="synthToggle" aria-expanded="false" aria-controls="synthView">⛶ EXPAND SYNTHESIS SYSTEM</button>
             <span id="synthVoices" class="meta"></span>
           </div>
           <div class="synth" id="synthView" hidden>
@@ -1084,9 +1199,9 @@
             <div class="synth-grid" id="knobGrid"></div>
             <div class="cc-music-row">
               <button id="presetTrack">LOAD TRACK PRESET</button>
-              <input id="presetName" placeholder="preset name" style="flex:1">
+              <input id="presetName" aria-label="Preset name" placeholder="preset name" style="flex:1">
               <button id="presetSave">SAVE PRESET (SIGNED)</button>
-              <select id="presetList"><option value="">user presets…</option></select>
+              <select id="presetList" aria-label="Saved presets"><option value="">user presets…</option></select>
               <button id="presetLoad">LOAD</button>
               <button id="presetExport">EXPORT JSON</button>
               <button id="synthMutate">MUTATE</button>
@@ -1098,9 +1213,10 @@
           <p class="meta">PlantLab detuned synth · slow pads · EMU8000 character · ducks under Mya's voice. GeneralUser GS soundfont by S. Christian Collins (game path).</p>
         </div>
         <div class="cc-panels" id="ccPanels"></div>
+        <p class="art-credit">Artwork produced with a custom model via MGPU</p>
       </section>
       <section id="chat" hidden>
-        <div id="thread"></div>
+        <div id="thread" tabindex="0" role="region" aria-label="Conversation"></div>
         <audio id="audio" hidden controls></audio>
         <div class="compose">
           <textarea
@@ -1139,8 +1255,8 @@
         </div>
         <div class="block">
           <div class="row">
-            <button id="prev">◀</button><b id="frame">Archive</b
-            ><button id="next">▶</button>
+            <button id="prev" aria-label="Previous archive scene">◀</button><b id="frame" aria-live="polite">Archive</b
+            ><button id="next" aria-label="Next archive scene">▶</button>
           </div>
           <img id="scenePic" alt="Scene from Jero Terminal" />
         </div>
@@ -1154,16 +1270,16 @@
             below enters the guest. No network, shared folders or host shell.
           </p>
           <div class="row">
-            <select id="language">
+            <select id="language" aria-label="Runtime">
               <option value="python">Python 3.12</option>
               <option value="shell">BusyBox shell</option>
             </select>
-            <select id="seconds">
+            <select id="seconds" aria-label="Time limit">
               <option value="60">1 minute</option>
               <option value="300" selected>5 minutes</option>
               <option value="600">10 minutes</option>
               <option value="900">15 minutes</option></select
-            ><select id="accel">
+            ><select id="accel" aria-label="Acceleration">
               <option value="whpx">Windows Hypervisor</option>
               <option value="tcg">Software · trusted code only</option>
             </select>
@@ -1171,7 +1287,7 @@
           <textarea
             class="code"
             rows="11"
-            id="scratch"
+            id="scratch" aria-label="Sandbox source"
             spellcheck="false"
           ></textarea>
           <div class="row">
@@ -1208,7 +1324,7 @@
             Only the search term is sent to Wikipedia. Check the linked sources
             before relying on a result.
           </p>
-          <input id="topic" placeholder="Example: AlphaWorld" />
+          <input id="topic" aria-label="Reference search" placeholder="Example: AlphaWorld" />
           <div class="row">
             <button class="primary" id="lookup">Look up ↗</button
             ><button id="summarize">Review with Mya</button>
@@ -1240,7 +1356,7 @@
                 id="when"
                 type="datetime-local"
             /></label>
-            <select id="repeat">
+            <select id="repeat" aria-label="Research frequency">
               <option value="0">Once</option>
               <option value="3600">Hourly</option>
               <option value="86400">Every 24 h</option>
@@ -1264,7 +1380,7 @@
           </p>
           <textarea
             maxlength="1100"
-            id="vector"
+            id="vector" aria-label="Memory or search phrase"
             placeholder="Write a memory or a search phrase"
           ></textarea>
           <div class="row">
@@ -1296,8 +1412,8 @@
             Runs once with local Heretic while the desktop is open. Missed jobs
             wait for the next launch. No automatic VM execution or uploads.
           </p>
-          <input type="datetime-local" id="due" /><textarea
-            id="goal"
+          <input type="datetime-local" id="due" aria-label="Scheduled local time" /><textarea
+            id="goal" aria-label="Scheduled task"
             placeholder="Review archive.md and propose the next scene"
           ></textarea>
           <div class="row">
@@ -1313,7 +1429,7 @@
             Sent only to local Heretic and CETI Node. Keep credentials out of
             notes and Studio.
           </p>
-          <textarea maxlength="900" id="memory" rows="6"></textarea
+          <textarea maxlength="900" id="memory" aria-label="Project memory" rows="6"></textarea
           ><button id="remember">Save memory</button>
         </div>
       </section>
@@ -1328,11 +1444,11 @@
           </p>
           <div class="row">
             <button id="refresh">List files</button
-            ><select id="pick"></select
+            ><select id="pick" aria-label="Studio file"></select
             ><button id="load">Open</button><button id="tovm">Test code</button>
           </div>
-          <input id="filename" value="scene.md" /><textarea
-            id="editor"
+          <input id="filename" aria-label="File name" value="scene.md" /><textarea
+            id="editor" aria-label="File contents"
             rows="15"
             placeholder="Paste a scene, a reference or a code fragment…"
           ></textarea>
@@ -1357,7 +1473,7 @@
             GB RAM. Chat and vector models unload before rendering. Separate
             prompts with --- on a line by itself. Up to 32 images per batch.
           </p>
-          <textarea id="picture" rows="5">
+          <textarea id="picture" aria-label="Image prompt" rows="5">
 Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late winter snow outside, cinematic indigo shadows and warm amber LEDs.</textarea>
           <div class="row">
             <label
@@ -1394,7 +1510,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
             quota.
           </p>
           <textarea
-            id="code"
+            id="code" aria-label="Notebook source"
             rows="11"
             class="code"
             spellcheck="false"
@@ -1433,7 +1549,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
             >Hugging Face read token, if required<input
               type="password"
               id="hf" /></label
-          ><textarea id="speech" rows="4" maxlength="700">
+          ><textarea id="speech" aria-label="Speech text" rows="4" maxlength="700">
 Jero, the archive survived. There's one message left on the carrier.</textarea
           ><button id="speak" class="primary">Generate WAV</button
           ><div class="voice-wave" aria-label="Mya-03 voice waveform">
@@ -1499,8 +1615,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             value="meta/llama-3.3-70b-instruct"
           />
           <label>AMD · deployment key<input type="password" id="AMD" /></label
-          ><input id="url" placeholder="https://your-amd-deployment/v1" /><input
-            id="AMDmodel"
+          ><input id="url" aria-label="AMD deployment URL" placeholder="https://your-amd-deployment/v1" /><input
+            id="AMDmodel" aria-label="AMD model"
             placeholder="Your vLLM model ID"
           />
         </div>
@@ -1573,8 +1689,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         for (const x in tabs) {
           $(x).hidden = x !== id;
           $("n" + x).classList.toggle("active", x === id);
+          $("n" + x).setAttribute("aria-current", x === id ? "page" : "false");
+          $(x).setAttribute("aria-labelledby", "n" + x);
+          $(x).tabIndex = 0;
         }
         $("title").textContent = tabs[id][1];
+        $("n" + id).scrollIntoView({block:"nearest",inline:"nearest"});
         if (id === "world") scene(0);
         if (api) meter();
         if (id === "chat") $("thread").scrollTop = $("thread").scrollHeight;
@@ -1593,44 +1713,36 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!cc) return;
         ccState = cc;
         $("ccBrief").replaceChildren(
-          ...(cc.briefing || []).map((line) => el("p", line)),
+          ...(cc.briefing || []).map((line) => el("p", line.replace("Voice always on (muted).", "Voice output muted.").replace("Voice always on.", "Voice output enabled."))),
         );
         const vox = $("ccVox");
         const on = cc.voice_on && !cc.voice_muted;
-        vox.textContent = cc.voice_speaking
-          ? "VOX ● SPEAKING"
-          : on
-            ? "VOX ● ALWAYS ON"
-            : "VOX ○ MUTED/OFF";
+        vox.textContent = on ? "VOX ● ENABLED" : "VOX ○ MUTED/OFF";
         vox.classList.toggle("on", !!on);
-        $("ccSuggest").replaceChildren(
-          ...(cc.suggestions || []).map((sug) =>
-            button(sug.label, () => go(sug.target)),
-          ),
-        );
-        // Reuse artwork already inlined once (hero + world banner)
-        // so the single-file app stays lean; generated terminal
-        // pages carry per-panel scene art from World/assets.
-        const artSrcs = [
-          document.querySelector(".cc-hero img")?.src,
-          $("worldHero")?.src,
-        ].filter(Boolean);
-        if ($("ccScene") && artSrcs[1]) $("ccScene").src = artSrcs[1];
-        $("ccPanels").replaceChildren(
-          ...(cc.panels || []).map((panel) => {
-            const card = el("button", "", "cc-panel");
-            const art = document.createElement("img");
-            art.src = artSrcs[panel.title.length % artSrcs.length] || "";
-            art.alt = "";
-            card.append(art);
-            const motif = el("img", "", "mya-motif"); motif.src = "MYA_HEAD_URI";
-          motif.alt = ""; card.append(motif);
-          card.append(el("h2", panel.title));
-            for (const line of panel.lines) card.append(el("p", line));
-            card.onclick = () => go(panel.target);
-            return card;
-          }),
-        );
+        // Preserve keyboard focus across dashboard polls with unchanged controls.
+        const suggestions = JSON.stringify(cc.suggestions);
+        if ($("ccSuggest").dataset.items !== suggestions) {
+          $("ccSuggest").dataset.items = suggestions;
+          $("ccSuggest").replaceChildren(
+            ...(cc.suggestions || []).map((sug) =>
+              button(sug.label, () => go(sug.target)),
+            ),
+          );
+        }
+        if (!$("ccScene").hasAttribute("src")) $("ccScene").src = $("worldHero").src;
+        const panels = $("ccPanels");
+        const previous = [...panels.children];
+        (cc.panels || []).forEach((panel, i) => {
+          const card = previous[i] || el("button", "", "cc-panel");
+          const content = JSON.stringify(panel);
+          if (card.dataset.content === content) return;
+          card.dataset.content = content;
+          card.replaceChildren(el("h2", panel.title));
+          for (const line of panel.lines) card.append(el("p", line));
+          card.onclick = () => go(panel.target);
+          if (!card.isConnected) panels.append(card);
+        });
+        previous.slice((cc.panels || []).length).forEach(card => card.remove());
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";
@@ -1713,7 +1825,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       if (window.MyaMusic) {
         $("musicList").innerHTML = MyaMusic.tracks.map(t =>
-          "<li>" + t.title + " — " + t.scene + " · " + t.bpm + " bpm</li>").join("");
+          "<li><button type=button>" + t.title + " — " + t.scene + " · " + t.bpm + " bpm</button></li>").join("");
         [...$("musicList").children].forEach((li, i) =>
           li.onclick = () => { MyaMusic.play(i); musicRefresh(); });
         $("musicToggle").onclick = () => { MyaMusic.toggle(); musicRefresh(); };
@@ -1729,33 +1841,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         // Duck under TTS: voice speaking state drives the music bus.
         setInterval(() => {
           const speaking = ccState && ccState.voice_speaking;
-          const wrap = document.querySelector(".cc-mya-wrap");
-          if (wrap && ccState) {
-            const st = ccState.pending ? "alert" : speaking ? "speaking"
-              : ccState.running ? "thinking" : "idle";
-            wrap.className = "cc-mya-wrap " + st;
-            const heads = {idle:"MYA_HEAD_NEUTRAL_URI", speaking:"MYA_HEAD_SPEAKING_URI",
-              thinking:"MYA_HEAD_CURIOUS_URI", alert:"MYA_HEAD_WORRIED_URI"};
-            const headEl = $("ccMyaHead");
-            if (headEl.dataset.state !== st) { headEl.src = heads[st]; headEl.dataset.state = st; }
-            $("ccPresence").textContent = "● " + (st === "alert"
-              ? ccState.pending + " approval(s) waiting"
-              : st === "speaking" ? "speaking"
-              : st === "thinking" ? ccState.running + " job(s) running"
-              : "here, listening");
-          }
+
           if (MyaMusic.state().ducked !== !!speaking) { MyaMusic.duck(!!speaking); musicRefresh(); }
         }, 400);
         musicRefresh();
-        setInterval(() => {
-          const headEl = $("ccMyaHead");
-          if (headEl && headEl.dataset.state === "idle" &&
-              !document.body.classList.contains("reduced-motion"))
-            headEl.src = headEl.src.includes("data:image/webp") &&
-              headEl.dataset.gaze === "listen"
-              ? "MYA_HEAD_NEUTRAL_URI" : "MYA_HEAD_LISTENING_URI",
-            headEl.dataset.gaze = headEl.dataset.gaze === "listen" ? "" : "listen";
-        }, 6000);
+
       }
 
       /* 0.8 expanded synthesis view + voice waveform + presence */
@@ -1776,6 +1866,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             const input=document.createElement("input");
             input.type="range";input.min=sp.min;input.max=sp.max;
             input.step=(sp.max-sp.min)/200;input.value=cur[k];
+            input.setAttribute("aria-label",sp.label);
             input.id="knob-"+k;input.dataset.param=k;
             input.oninput=e=>{const v=MyaMusic.setParam(k,parseFloat(e.target.value));
               out.textContent=fmtKnob(sp,v);
@@ -1808,7 +1899,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const c1=$("synthSpectrum"),x1=c1.getContext("2d");
         x1.fillStyle="#04101a";x1.fillRect(0,0,c1.width,c1.height);
         x1.fillStyle="#17cfff";
-        spec.forEach((v,i)=>{const h=Math.max(1,v*c1.height);
+        spec.forEach((v,i)=>{const h=Math.max(0,v*c1.height);
           x1.fillRect(i*c1.width/32,c1.height-h,c1.width/32-2,h);});
         const c2=$("synthWave"),x2=c2.getContext("2d");
         x2.fillStyle="#04101a";x2.fillRect(0,0,c2.width,c2.height);
@@ -1823,6 +1914,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         buildKnobs();
         $("synthToggle").onclick=()=>{
           const v=$("synthView");v.hidden=!v.hidden;
+          $("synthToggle").setAttribute("aria-expanded",String(!v.hidden));
           $("synthToggle").textContent=v.hidden?
             "⛶ EXPAND SYNTHESIS SYSTEM":"⛶ COLLAPSE SYNTHESIS";
           if(!v.hidden){refreshKnobs();drawScopes();}
@@ -1873,7 +1965,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       /* Voice waveform (Mya04 style): phosphor-green CRT canvas.
          Levels come only from a real WebAudio analyser on the TTS
-         playback elements; silent = labelled idle breathing pattern,
+         playback elements; silence uses a flat reference line,
          never faked speech levels. Music scopes stay cyan/distinct. */
       const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,
         hook(el){
@@ -1916,19 +2008,24 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if(live){
             live.forEach((v,i)=>{const px=i*W/95,py=H/2+v*H*.46;
               i?x.lineTo(px,py):x.moveTo(px,py);});
-            if(label)label.textContent="MYA-03 VOICE — SPEAKING (real playback)";
+            if(label)label.textContent=canvas.id==="railWave"?"VOICE · PLAYING":"MYA-03 VOICE — SPEAKING (real playback)";
           }else{
-            /* honest idle: slow breathing sine, low amplitude */
-            for(let i=0;i<=96;i++){const px=i*W/96;
-              const py=H/2+Math.sin(i/9+t/900)*H*.07*(0.6+0.4*Math.sin(t/2400));
-              i?x.lineTo(px,py):x.moveTo(px,py);}
-            if(label)label.textContent="MYA-03 VOICE — IDLE · SILENT";
+            x.moveTo(0,H/2);x.lineTo(W,H/2);
+            if(label)label.textContent=this.speaking
+              ? "PLAYBACK · SIGNAL UNAVAILABLE" : canvas.id==="railWave"?"VOICE · SILENT":"MYA-03 VOICE — IDLE · SILENT";
           }
           x.stroke();x.shadowBlur=0;
         }};
       window.VoiceWave=VoiceWave;
       ["audio","player"].forEach(id=>VoiceWave.hook($(id)));
+      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      let lastWave = -Infinity;
       (function waveLoop(t){
+        if ((reduceMotion.matches || document.body.classList.contains("reduced-motion")) && t-lastWave < 250) {
+          requestAnimationFrame(waveLoop);
+          return;
+        }
+        lastWave = t;
         VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
         VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
         VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
@@ -1937,15 +2034,23 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       /* Presence rail + portrait follow the same real state as hero */
       setInterval(()=>{
         if(!ccState)return;
-        const speaking=!!ccState.voice_speaking||VoiceWave.speaking;
-        const st=ccState.pending?"alert":speaking?"speaking":
+        const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
           ccState.running?"thinking":"idle";
         const rail=$("presenceRail");
+        const description=st==="alert"?ccState.pending+" approval(s) waiting":
+          st==="speaking"?"speaking":st==="thinking"?ccState.running+" job(s) running":"idle";
+        const message="● MYA — "+description;
+        if ($("railState").textContent!==message) {
+          $("railState").textContent=message;
+          $("ccPresence").textContent="● "+description;
+        }
         if(rail&&rail.dataset.state!==st){
           rail.dataset.state=st;rail.className="presence-rail "+st;
-          $("railState").textContent="● MYA — "+(st==="alert"?
-            ccState.pending+" approval(s) waiting":st==="speaking"?"speaking":
-            st==="thinking"?ccState.running+" job(s) running":"here, listening");
+          document.querySelector(".cc-mya-wrap").className="cc-mya-wrap "+st;
+          const heads={idle:"MYA_HEAD_NEUTRAL_URI", speaking:"MYA_HEAD_SPEAKING_URI",
+            thinking:"MYA_HEAD_CURIOUS_URI", alert:"MYA_HEAD_WORRIED_URI"};
+          $("ccMyaHead").src=heads[st];
+          $("ccMyaHead").dataset.state=st;
           const portraits={idle:"MYA_PORTRAIT_STANDING_URI",
             speaking:"MYA_PORTRAIT_EXPLAINING_URI",
             thinking:"MYA_PORTRAIT_LISTENING_URI",
@@ -2050,7 +2155,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           x.fillStyle="#02090d";x.fillRect(0,0,W,H);
           const n=peaks.length,bw=W/n;
           peaks.forEach((v,i)=>{
-            const h=Math.max(2,v*(H-8));
+            const h=Math.max(0,v*(H-8));
             x.fillStyle=(i+0.5)/n<=progress?"#a8f4ff":"#17cfff";
             x.fillRect(i*bw+1,(H-h)/2,Math.max(1,bw-2),h);
           });
@@ -2132,6 +2237,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const redraw=()=>{
             const dur=audio.duration||clip.duration||0;
             const prog=dur?audio.currentTime/dur:0;
+            canvas.setAttribute("aria-valuenow",String(Math.round(100*prog)));
             if(peaks.length)this.drawBars(canvas,peaks,prog);
             time.textContent=this.fmt(audio.currentTime||0)+" / "+
               this.fmt(dur);
@@ -2140,10 +2246,22 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           else this.peaksFor(clip).then(p=>{peaks=p;redraw();})
             .catch(e=>{status.textContent="waveform unavailable: "+e.message;
               wrap.dataset.state="no-waveform";});
-          canvas.onclick=async(e)=>{
+          canvas.tabIndex=0;
+          canvas.setAttribute("role","slider");
+          canvas.setAttribute("aria-label","Clip position in percent");
+          canvas.setAttribute("aria-valuenow","0");
+          canvas.onkeydown=e=>{
+            const change={ArrowLeft:-.05,ArrowDown:-.05,ArrowRight:.05,ArrowUp:.05,Home:-1,End:1};
+            if(!Object.hasOwn(change,e.key))return;
+            e.preventDefault();
+            seekClip(Number(canvas.getAttribute("aria-valuenow"))/100+change[e.key]);
+          };
+          canvas.onclick=e=>{
             const rect=canvas.getBoundingClientRect();
-            const frac=Math.max(0,Math.min(1,
-              (e.clientX-rect.left)/rect.width));
+            seekClip((e.clientX-rect.left)/rect.width);
+          };
+          const seekClip=async(position)=>{
+            const frac=Math.max(0,Math.min(1,position));
             try{
               if(!audio.src)audio.src=await this.ensureSrc(clip);
               const seek=()=>{audio.currentTime=
@@ -3000,6 +3118,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const k = button("F" + (i + 1), () => go(id));
         k.id = "key" + i;
         k.title = tabs[id][1];
+        k.setAttribute("aria-label", k.textContent + " · " + k.title);
+        k.setAttribute("aria-keyshortcuts", k.textContent);
         $("strip").append(k);
       });
       addEventListener("keydown", (e) => {
