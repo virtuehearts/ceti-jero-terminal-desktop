@@ -32,7 +32,7 @@ RELEASE_FILES = {
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
     "WINDOWS-SETUP.md", "QUEUE-RECOVERY.md", "SKILLS.md", "runtime_check.py",
     "autostart.ps1", "REMOTE.md", "ROUTER.md", "tunnel.ps1",
-    "VAULT.md", "HEAD-TO-HEAD-PROTOCOL.md", "COMPARISON.md", "RELEASE-CANDIDATE.md", "injection_battery.json", "head-to-head-protocol.json",
+    "VAULT.md", "HEAD-TO-HEAD-PROTOCOL.md", "COMPARISON.md", "RELEASE-CANDIDATE.md", "LAPTOP-FIRST-RUN.md", "injection_battery.json", "head-to-head-protocol.json",
     "test_desktop.py", "test_worker.py",
     "Studio/archive.md",
     "jobs/README.md", "jobs/decisions/.gitkeep",

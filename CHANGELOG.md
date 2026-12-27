@@ -1,3 +1,13 @@
+## Unreleased — Grok release round
+
+Grok release checklist/results/laptop/credits/limits verified
+against 0.11.27: packaging exclusions and leak surface closed
+for named secrets, README numbers honest with axes separate,
+credits complete for Astra/Grok/Neon. Implemented: known-limits
+and credits sections in RELEASE-CANDIDATE.md, LAPTOP-FIRST-RUN.md
+sheet (allowlisted for packaging), tests/test_release_round.py
+(5 checks, counts not pinned). Grok credited. Laptop proof owed.
+
 ## 0.11.27 preview (2026-12-27) — Astra PR #27 morning UI polish
 
 Astra's PR #27 (rebased on 0.11.23) merged over 0.11.24-0.11.26:
