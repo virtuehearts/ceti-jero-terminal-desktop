@@ -1,8 +1,10 @@
-"""0.9.4: PR #17 UI audit + voice presence fix.
+"""0.9.4/0.9.5: voice presence sessions (PR #17 audit + PR #18).
 
-The briefing/notification audio element must drive the speaking
-waveform, each element owns its analyser, and a stale pause from a
-non-active clip must not clear the speaking state (A -> B -> A).
+Briefing/notification audio drives the speaking waveform through
+watchPlayback with its filename (clip-ID session acks); hooking it
+again without a filename would break briefing acknowledgements.
+Each element owns its analyser, replay A after B reclaims it, and a
+stale pause/end from a non-active session must not clear speaking.
 """
 import pathlib
 import re
@@ -15,16 +17,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class VoicePresenceWiring(unittest.TestCase):
-    def test_notification_audio_is_hooked(self):
+    def test_notification_audio_hooked_once_with_filename(self):
         html = (ROOT / "index.html").read_text("utf8")
         self.assertIn(
             "audio=notificationAudio=new Audio(r.clip.src);\n"
-            "            VoiceWave.hook(notificationAudio);",
+            "            watchPlayback(audio,r.clip.filename);",
             html,
         )
-        self.assertIn("el._waveAnalyser", html)
-        self.assertIn("this.active=el;this.analyser=el._waveAnalyser", html)
-        self.assertIn("if(this.active!==el)return;", html)
+        self.assertNotIn("VoiceWave.hook(notificationAudio)", html)
+        self.assertIn('clipId:"play-"+(++this.serial)', html)
+        self.assertIn("finish(session,event)", html)
+        self.assertIn("if(!session || this.active!==session)return;", html)
 
     @unittest.skipUnless(shutil.which("node"), "node not available")
     def test_aba_replay_and_briefing_drive_speaking(self):
@@ -45,48 +48,60 @@ class FakeAudioContext {
   createAnalyser() { return new FakeAnalyser(); }
 }
 global.window = { AudioContext: FakeAudioContext };
+let api = null;
+function notice() {}
 function fakeEl(name) {
   const listeners = {};
   return {
-    name, dataset: {},
+    name, dataset: {}, paused: true, ended: false,
     addEventListener(ev, fn) { (listeners[ev] ||= []).push(fn); },
     fire(ev) { (listeners[ev] || []).forEach(fn => fn()); },
+    pause() { this.paused = true; },
+    play() { this.paused = false; this.ended = false;
+             this.fire("play"); this.fire("playing"); },
+    end() { this.ended = true; this.paused = true; this.fire("ended"); },
   };
 }
 function check(cond, msg) { if (!cond) throw new Error(msg); }
 """ + match.group(0) + """
 const A = fakeEl("A"), B = fakeEl("B"), briefing = fakeEl("briefing");
-[A, B, briefing].forEach(el => VoiceWave.hook(el));
+VoiceWave.hook(A, "voice-local-a.wav");
+VoiceWave.hook(B, "voice-local-b.wav");
+VoiceWave.hook(briefing, "voice-local-briefing.wav");
 
-// Briefing/notification playback drives speaking state.
-briefing.fire("play"); briefing.fire("playing");
+// Briefing/notification playback drives speaking state via its session.
+briefing.play();
 check(VoiceWave.speaking, "briefing did not set speaking");
-check(VoiceWave.active === briefing, "briefing not active");
-check(VoiceWave.analyser === briefing._waveAnalyser,
-      "briefing analyser not selected");
-briefing.fire("ended");
-check(!VoiceWave.speaking, "briefing end did not clear speaking");
+check(VoiceWave.active && VoiceWave.active.audio === briefing,
+      "briefing session not active");
+check(VoiceWave.active.clipId, "briefing session has no clipId");
+check(VoiceWave.analyser, "briefing analyser not selected");
+briefing.end();
+check(!VoiceWave.speaking && !VoiceWave.active,
+      "briefing end did not clear speaking");
 
 // A plays, then B takes over; A's late pause must not clear B.
-A.fire("play"); A.fire("playing");
-check(VoiceWave.active === A && VoiceWave.analyser === A._waveAnalyser,
-      "A not active with its own analyser");
-B.fire("play"); B.fire("playing");
-check(VoiceWave.active === B && VoiceWave.analyser === B._waveAnalyser,
-      "B not active with its own analyser");
-check(A._waveAnalyser !== B._waveAnalyser, "analysers must be per-element");
+A.play();
+const analyserA = VoiceWave.analyser, clipA = VoiceWave.active.clipId;
+check(VoiceWave.active.audio === A && analyserA, "A not active");
+B.play();
+const analyserB = VoiceWave.analyser;
+check(VoiceWave.active.audio === B && analyserB, "B not active");
+check(analyserA !== analyserB, "analysers must be per-element");
+check(A.paused, "superseded A was not paused");
 A.fire("pause");
-check(VoiceWave.speaking && VoiceWave.active === B,
+check(VoiceWave.speaking && VoiceWave.active.audio === B,
       "stale A pause cleared B speaking state");
 
-// Replay A after B: analyser must point back at A.
-A.fire("play"); A.fire("playing");
-check(VoiceWave.active === A && VoiceWave.analyser === A._waveAnalyser,
+// Replay A after B: new clipId, analyser points back at A.
+A.play();
+check(VoiceWave.active.audio === A && VoiceWave.analyser === analyserA,
       "replayed A did not reclaim active/analyser");
+check(VoiceWave.active.clipId !== clipA, "replay must mint a new clipId");
 B.fire("pause");
-check(VoiceWave.speaking && VoiceWave.active === A,
+check(VoiceWave.speaking && VoiceWave.active.audio === A,
       "stale B pause cleared replayed A");
-A.fire("ended");
+A.end();
 check(!VoiceWave.speaking && VoiceWave.active === null,
       "active clip end did not clear speaking");
 console.log("voice-presence-ok");

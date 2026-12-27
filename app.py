@@ -1155,7 +1155,7 @@ def handle(d):
         name = voice_output.safe_clip_path(WORK, d["filename"])
         if not name.is_file():
             raise ValueError("Unknown voice clip")
-        SPEECH.ack(name.name, d["event"])
+        SPEECH.ack(name.name, d["event"], d.get("clipId"))
         return {"ok": True}
     if a == "voiceStatus":
         return voice_status()
