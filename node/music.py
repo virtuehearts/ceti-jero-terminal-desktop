@@ -174,3 +174,138 @@ def music_command(player, text):
     if raw in ("ambience off", "music ambience off"):
         return player.set_ambience(False)
     return None
+
+
+# --- 0.8 full synthesis system: parameter specs mirror
+# music/engine.js PARAM_SPECS; knobs map 1:1 to engine params. ---
+PARAM_SPECS = {
+    "detune": (0, 25, 7.5), "brightness": (200, 2400, 800),
+    "driftRate": (0, .3, .06), "driftDepth": (0, 40, 14),
+    "wow": (0, 1, .45), "grainDensity": (0, 1, .55),
+    "density": (0, 1, .34), "tension": (0, 1, .3),
+    "pianoDecay": (.5, 9, 4.6), "pianoHarmonics": (0, 1, .5),
+    "bellRatio2": (1.5, 4, 2.76), "bellRatio3": (3, 8, 5.4),
+    "bellDecay": (1, 12, 6), "ghostLevel": (0, 1, .32),
+    "arpLevel": (0, 1, .3), "reverbMix": (0, 1, .38),
+    "reverbDecay": (.5, 9, 4.5), "echoTime": (.05, 1.2, .42),
+    "echoFeedback": (0, .85, .42), "echoMix": (0, 1, .3),
+    "chorusRate": (0, 1, .17), "chorusDepth": (0, 12, 4),
+    "chorusMix": (0, 1, .28), "shimmerMix": (0, 1, .26),
+    "shimmerFeedback": (0, .85, .48), "sidechain": (0, 1, .3),
+    "pulseLevel": (0, 1, .3), "tempoScale": (.5, 1.6, 1),
+    "master": (0, 1, .55),
+}
+LAYERS = ("pads", "drone", "motif", "arp", "pulse", "texture",
+          "grains", "ghosts")
+
+
+def clamp_param(name, value):
+    if name not in PARAM_SPECS:
+        return None
+    lo, hi, _ = PARAM_SPECS[name]
+    return max(lo, min(hi, float(value)))
+
+
+def default_params():
+    return {k: spec[2] for k, spec in PARAM_SPECS.items()}
+
+
+def validate_preset(preset):
+    """Clamp/validate a preset dict; unknown params dropped,
+    never trusted blindly. Returns clean preset."""
+    if not isinstance(preset, dict):
+        raise ValueError("preset must be an object")
+    params = {}
+    for k, v in (preset.get("params") or {}).items():
+        c = clamp_param(k, v)
+        if c is not None:
+            params[k] = c
+    layers = {k: bool(v) for k, v in
+              (preset.get("layers") or {}).items() if k in LAYERS}
+    return {"name": str(preset.get("name") or "user preset")[:80],
+            "track": int(preset.get("track") or 0) % 16,
+            "params": params, "layers": layers}
+
+
+def preset_hash(preset):
+    body = {k: v for k, v in validate_preset(preset).items()}
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True).encode()).hexdigest()
+
+
+def sign_preset(identity, preset):
+    clean = validate_preset(preset)
+    digest = preset_hash(clean)
+    clean["preset_sha256"] = digest
+    clean["signature"] = identity.sign(digest.encode())
+    clean["signed_by"] = identity.node_id
+    return clean
+
+
+def save_preset(path, preset, identity=None):
+    """Append/replace by name in a JSON preset file (runtime,
+    local). Signed when an identity is present; unsigned is
+    stated, never fabricated."""
+    path = Path(path)
+    data = {"presets": []}
+    if path.exists():
+        data = json.loads(path.read_text("utf8"))
+    clean = (sign_preset(identity, preset) if identity
+             else validate_preset(preset))
+    data["presets"] = [p for p in data["presets"]
+                       if p.get("name") != clean["name"]]
+    data["presets"].append(clean)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1), "utf8")
+    return clean
+
+
+def load_presets(path):
+    path = Path(path)
+    if not path.exists():
+        return []
+    return json.loads(path.read_text("utf8")).get("presets", [])
+
+
+def mutate_params(params, amount=0.18, seed=12345):
+    """Deterministic mutation within musical bounds (clamped)."""
+    state = seed & 0xFFFFFFFF
+    out = dict(params)
+    for k, (lo, hi, _d) in PARAM_SPECS.items():
+        if k == "master":
+            continue
+        state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+        r = state / 4294967296
+        out[k] = clamp_param(
+            k, out.get(k, _d) + (r * 2 - 1) * (hi - lo) * amount)
+    return out
+
+
+class VoiceWaveform:
+    """Mya04-style voice waveform state. Levels come only from a
+    real analyser feed (set_level from playback); silent state
+    is an honest idle/breathing pattern, labelled as such."""
+
+    def __init__(self):
+        self.speaking = False
+        self.level = 0.0
+        self.source = "idle"  # idle | analyser
+
+    def set_speaking(self, on):
+        self.speaking = bool(on)
+        if not on:
+            self.level = 0.0
+            self.source = "idle"
+        return self.describe()
+
+    def feed_level(self, level):
+        """Real analyser level from TTS playback (0..1)."""
+        self.level = max(0.0, min(1.0, float(level)))
+        self.source = "analyser"
+        self.speaking = self.level > 0.01
+        return self.level
+
+    def describe(self):
+        if self.source == "analyser" and self.speaking:
+            return f"voice waveform: speaking (level {self.level:.2f})"
+        return "voice waveform: idle (silent, breathing pattern)"

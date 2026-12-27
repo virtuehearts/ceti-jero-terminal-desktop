@@ -918,6 +918,22 @@ def handle(d):
         return {"text": path.read_text("utf8")[:18000]}
     if a in ("diff", "revise"):
         return revise(d)
+    if a in ("musicPresetSave", "musicPresetList"):
+        from node import music as music_mod
+        presets_file = RUN / "music-presets.json"
+        if a == "musicPresetList":
+            return {"presets": music_mod.load_presets(presets_file)}
+        identity = None
+        if station is not None:
+            try:
+                from node.identity import Identity
+                identity = Identity.load(station.home / "identity.dat")
+            except Exception:
+                identity = None
+        saved = music_mod.save_preset(
+            presets_file, d.get("preset") or {}, identity=identity)
+        return {"preset": saved,
+                "signed": bool(saved.get("signature"))}
     if a == "identityFolder":
         os.startfile(station.home)
         return {}
@@ -1245,6 +1261,8 @@ class Bridge:
             "whatsappStart",
             "whatsappStop",
             "whatsappUnpair",
+            "musicPresetSave",
+            "musicPresetList",
         ):
             try:
                 return handle(d)
@@ -1285,6 +1303,12 @@ def html():
         .replace("MYA_HEAD_SPEAKING_URI", inline(ROOT / "assets/heads/mya-speaking.webp", "image/webp"))
         .replace("MYA_HEAD_CURIOUS_URI", inline(ROOT / "assets/heads/mya-curious.webp", "image/webp"))
         .replace("MYA_HEAD_WORRIED_URI", inline(ROOT / "assets/heads/mya-worried.webp", "image/webp"))
+        .replace("MYA_PORTRAIT_STANDING_URI", inline(ROOT / "assets/portrait/mya-standing.webp", "image/webp"))
+        .replace("MYA_PORTRAIT_EXPLAINING_URI", inline(ROOT / "assets/portrait/mya-explaining.webp", "image/webp"))
+        .replace("MYA_PORTRAIT_LISTENING_URI", inline(ROOT / "assets/portrait/mya-listening.webp", "image/webp"))
+        .replace("MYA_PORTRAIT_TECHNICIAN_URI", inline(ROOT / "assets/portrait/mya-technician.webp", "image/webp"))
+        .replace("MYA_AVATAR_URI", inline(ROOT / "assets/portrait/mya-terminal-avatar.webp", "image/webp"))
+        .replace("MYA_PORTRAIT_CONCERNED_URI", inline(ROOT / "assets/portrait/mya-portrait-concerned.webp", "image/webp"))
         .replace("/*MUSIC_ENGINE_JS*/",
                  (ROOT / "music/engine.js").read_text("utf8"))
     )

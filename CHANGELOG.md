@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8 preview (2026-12-26) — full synthesis view, unified presence, voice waveform
+
+Jero: "include the full synthesis system and display of the
+knobs etc. in the music system. Like an expand music system
+view. Also make use of Mya's portrait and game files, make it
+feel more like a unified command center. But feels like she is
+alive inside the system"; "Her voice should be a waveform view
+like Mya04 is too".
+
+- Engine parameters: 29 knobs in `music/engine.js` PARAM_SPECS
+  mirrored in `node/music.py`; every knob wired to real voice/
+  bus params (detune, brightness, drift, wow, grains, density,
+  tension, piano/bell/ghost/arp, hall, echo, chorus, shimmer,
+  sidechain, pulse, tempo, master), 8 layer toggles, spectrum/
+  waveform scopes, voice count, track presets, user presets
+  signed by identity.dat (runtime/music-presets.json), export
+  JSON, mutate/randomize in musical bounds. NODE> `synth`.
+- Unified command center: full portrait artwork from The
+  Source (`assets/portrait/`, standing/explaining/listening/
+  technician/terminal avatar/concerned, ~275 KB selected,
+  credit: Artwork produced with a custom model via MGPU) as
+  central presence swapping with real state; persistent
+  presence rail across panels.
+- Voice waveform (Mya04 feel: phosphor green, CRT scanlines):
+  command center + rail + Voice panel; real WebAudio analyser
+  on TTS playback elements only, idle breathing pattern
+  labelled silent, music scopes cyan/distinct.
+- Headless proof: music analyser level 0.08-0.11, 17-19
+  voices, knob detune 7.5->20c + hall mix .38->.85 applied,
+  pulse layer off, spectrum max 0.69; voice waveform speaking
+  from real Mya-03 sample playback (fixture audio, level 0.98,
+  label SPEAKING real playback), zero page errors.
+- Tests: 144 node/harness + 17 app = 161/161 OK.
+
 ## 0.7 preview (2026-12-26) — CETI sound engine, 16 tracks, Mya alive
 
 Jero: "Where's our sound engine from CETI plantlab? We should

@@ -30,6 +30,70 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let AC=null,master,musicBus,verbIn,echoIn,chIn,shimmerIn,analyser,onTrack=null,volume=.55,ducked=false;
 let playing=false,trackIdx=0,pattern=[],step=0,barCount=0,nextTime=0,timer=null,cycle=0;
 let tension=0.3,levels={},lastNote={},activeVoices=0;
+/* 0.8 full synthesis parameters - every knob is a real control.
+   Note-level params apply to new voices; bus params apply live. */
+const PARAM_SPECS={
+ detune:{label:"Pad detune",unit:"c",min:0,max:25,def:7.5,group:"PADS"},
+ brightness:{label:"Brightness",unit:"Hz",min:200,max:2400,def:800,group:"PADS"},
+ driftRate:{label:"Drift LFO rate",unit:"Hz",min:0,max:.3,def:.06,group:"PADS"},
+ driftDepth:{label:"Drift depth",unit:"%",min:0,max:40,def:14,group:"PADS"},
+ wow:{label:"Wow (tape)",unit:"",min:0,max:1,def:.45,group:"PADS"},
+ grainDensity:{label:"Grain density",unit:"",min:0,max:1,def:.55,group:"PADS"},
+ density:{label:"Motif density",unit:"",min:0,max:1,def:.34,group:"MOTIF"},
+ tension:{label:"Tension",unit:"",min:0,max:1,def:.3,group:"MOTIF"},
+ pianoDecay:{label:"Piano decay",unit:"s",min:.5,max:9,def:4.6,group:"MOTIF"},
+ pianoHarmonics:{label:"Piano harmonics",unit:"",min:0,max:1,def:.5,group:"MOTIF"},
+ bellRatio2:{label:"Bell partial 2",unit:"x",min:1.5,max:4,def:2.76,group:"MOTIF"},
+ bellRatio3:{label:"Bell partial 3",unit:"x",min:3,max:8,def:5.4,group:"MOTIF"},
+ bellDecay:{label:"Bell decay",unit:"s",min:1,max:12,def:6,group:"MOTIF"},
+ ghostLevel:{label:"Shimmer ghost",unit:"",min:0,max:1,def:.32,group:"MOTIF"},
+ arpLevel:{label:"Arp level",unit:"",min:0,max:1,def:.3,group:"MOTIF"},
+ reverbMix:{label:"Hall mix",unit:"",min:0,max:1,def:.38,group:"SPACE"},
+ reverbDecay:{label:"Hall decay",unit:"s",min:.5,max:9,def:4.5,group:"SPACE"},
+ echoTime:{label:"Echo time",unit:"s",min:.05,max:1.2,def:.42,group:"SPACE"},
+ echoFeedback:{label:"Echo feedback",unit:"",min:0,max:.85,def:.42,group:"SPACE"},
+ echoMix:{label:"Echo mix",unit:"",min:0,max:1,def:.3,group:"SPACE"},
+ chorusRate:{label:"Chorus rate",unit:"Hz",min:0,max:1,def:.17,group:"SPACE"},
+ chorusDepth:{label:"Chorus depth",unit:"ms",min:0,max:12,def:4,group:"SPACE"},
+ chorusMix:{label:"Chorus mix",unit:"",min:0,max:1,def:.28,group:"SPACE"},
+ shimmerMix:{label:"Shimmer mix",unit:"",min:0,max:1,def:.26,group:"SPACE"},
+ shimmerFeedback:{label:"Shimmer feedback",unit:"",min:0,max:.85,def:.48,group:"SPACE"},
+ sidechain:{label:"Sidechain breath",unit:"",min:0,max:1,def:.3,group:"PULSE"},
+ pulseLevel:{label:"Pulse level",unit:"",min:0,max:1,def:.3,group:"PULSE"},
+ tempoScale:{label:"Tempo scale",unit:"x",min:.5,max:1.6,def:1,group:"PULSE"},
+ master:{label:"Master",unit:"",min:0,max:1,def:.55,group:"MASTER"}};
+const params={};for(const k in PARAM_SPECS)params[k]=PARAM_SPECS[k].def;
+const layerOn={pads:true,drone:true,motif:true,arp:true,pulse:true,texture:true,grains:true,ghosts:true};
+let bus={};
+function clampParam(k,v){const sp=PARAM_SPECS[k];if(!sp)return null;
+ return Math.max(sp.min,Math.min(sp.max,Number(v)));}
+function applyBus(){
+ if(!AC)return;const t=AC.currentTime;
+ if(bus.verbWet)bus.verbWet.gain.setTargetAtTime(params.reverbMix,t,.05);
+ if(bus.echoWet)bus.echoWet.gain.setTargetAtTime(params.echoMix,t,.05);
+ if(bus.dlyL){bus.dlyL.delayTime.setTargetAtTime(params.echoTime,t,.05);
+  bus.dlyR.delayTime.setTargetAtTime(params.echoTime*1.5,t,.05);
+  bus.fbL.gain.value=params.echoFeedback;bus.fbR.gain.value=params.echoFeedback;}
+ if(bus.chWet){bus.chWet.gain.setTargetAtTime(params.chorusMix,t,.05);
+  bus.chLfo.frequency.value=params.chorusRate;
+  bus.chLfoG.gain.value=params.chorusDepth/1000;}
+ if(bus.shWet){bus.shWet.gain.setTargetAtTime(params.shimmerMix,t,.05);
+  bus.shFb.gain.value=params.shimmerFeedback;}
+ volume=params.master;applyGain();
+}
+function rebuildHall(){
+ if(!AC||!bus.conv)return;
+ const len=Math.floor(AC.sampleRate*params.reverbDecay);
+ const ir=AC.createBuffer(2,len,AC.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;
+  for(let i=0;i<len;i++){const w=(Math.random()*2-1)*Math.pow(1-i/len,2.4);
+   lp+=.1*(w-lp);d[i]=lp*2.4}}
+ bus.conv.buffer=ir;
+}
+function trackPreset(i){const tr=TRACKS[i];return{name:tr.t+" preset",track:i,
+ params:{brightness:tr.bright,wow:tr.wow,density:tr.density,
+  arpLevel:tr.arp,pulseLevel:tr.drums,tension:.3},
+ layers:Object.assign({},layerOn)};}
 LAYERS.forEach(([k])=>levels[k]=0);
 const rollNotes=[];
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
@@ -79,25 +143,25 @@ function ensureAudio(){
  analyser=AC.createAnalyser();analyser.fftSize=256;master.connect(analyser);
  musicBus=AC.createGain();musicBus.gain.value=1;musicBus.connect(master);
  /* generated dark hall reverb — plantlab recipe, longer tail */
- const conv=AC.createConvolver(),len=Math.floor(AC.sampleRate*4.5);
+ const conv=AC.createConvolver(),len=Math.floor(AC.sampleRate*params.reverbDecay);
  const ir=AC.createBuffer(2,len,AC.sampleRate);
  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;
   for(let i=0;i<len;i++){const w=(Math.random()*2-1)*Math.pow(1-i/len,2.4);lp+=.1*(w-lp);d[i]=lp*2.4}}
  conv.buffer=ir;
- const wet=AC.createGain();wet.gain.value=.38;conv.connect(wet);wet.connect(master);
+ const wet=AC.createGain();wet.gain.value=params.reverbMix;conv.connect(wet);wet.connect(master);bus.conv=conv;bus.verbWet=wet;
  verbIn=conv;
  /* shimmer: feedback delay network, bandpassed, octave ghosts feed it */
  const shD=AC.createDelay(2);shD.delayTime.value=.42;
  const shF=AC.createBiquadFilter();shF.type="bandpass";shF.frequency.value=2400;shF.Q.value=.6;
- const shFb=AC.createGain();shFb.gain.value=.48;
- const shWet=AC.createGain();shWet.gain.value=.26;
+ const shFb=AC.createGain();shFb.gain.value=params.shimmerFeedback;
+ const shWet=AC.createGain();shWet.gain.value=params.shimmerMix;bus.shWet=shWet;bus.shFb=shFb;
  shimmerIn=AC.createGain();shimmerIn.connect(shD);
  shD.connect(shF);shF.connect(shFb);shFb.connect(shD);
  shD.connect(shWet);shWet.connect(master);shWet.connect(conv);
  /* ping-pong spiral echo — plantlab */
- const dlyL=AC.createDelay(2),dlyR=AC.createDelay(2);
- const fbL=AC.createGain(),fbR=AC.createGain();fbL.gain.value=.42;fbR.gain.value=.42;
- const dwet=AC.createGain();dwet.gain.value=.3;
+ const dlyL=AC.createDelay(2),dlyR=AC.createDelay(2);dlyL.delayTime.value=params.echoTime;dlyR.delayTime.value=params.echoTime*1.5;
+ const fbL=AC.createGain(),fbR=AC.createGain();fbL.gain.value=params.echoFeedback;fbR.gain.value=params.echoFeedback;bus.dlyL=dlyL;bus.dlyR=dlyR;bus.fbL=fbL;bus.fbR=fbR;
+ const dwet=AC.createGain();dwet.gain.value=params.echoMix;bus.echoWet=dwet;
  echoIn=AC.createGain();echoIn.connect(dlyL);
  dlyL.connect(fbL);fbL.connect(dlyR);dlyR.connect(fbR);fbR.connect(dlyL);
  [[dlyL,-.55],[dlyR,.55]].forEach(([d,pan])=>{
@@ -105,9 +169,9 @@ function ensureAudio(){
  dwet.connect(master);dwet.connect(conv);
  /* chorus 12ms / 0.17Hz — plantlab */
  const chD=AC.createDelay(.05);chD.delayTime.value=.012;
- const chWet=AC.createGain();chWet.gain.value=.28;
- const lfo=AC.createOscillator();lfo.frequency.value=.17;
- const lfoG=AC.createGain();lfoG.gain.value=.004;
+ const chWet=AC.createGain();chWet.gain.value=params.chorusMix;bus.chWet=chWet;
+ const lfo=AC.createOscillator();lfo.frequency.value=params.chorusRate;bus.chLfo=lfo;
+ const lfoG=AC.createGain();lfoG.gain.value=params.chorusDepth/1000;bus.chLfoG=lfoG;
  lfo.connect(lfoG);lfoG.connect(chD.delayTime);lfo.start();
  chIn=AC.createGain();chIn.connect(chD);chD.connect(chWet);chWet.connect(master);
 }
@@ -123,7 +187,7 @@ function out(node,pan,opts){
 }
 /* granular cloud: long detuned pad pair (plantlab, widened) */
 function cloudPad(t,note,vel,dur,bright,idx,wow){
- [-8,7].forEach(det=>{
+ [-params.detune,params.detune*.875].forEach(det=>{
   const o=AC.createOscillator();o.type=idx%2?"sawtooth":"square";
   o.frequency.value=freq(note);o.detune.value=det+(Math.random()*4-2);
   if(wow>0){const wl=AC.createOscillator();wl.frequency.value=.06+Math.random()*.05;
@@ -133,8 +197,8 @@ function cloudPad(t,note,vel,dur,bright,idx,wow){
   f.frequency.setValueAtTime(bright*.55,t);
   f.frequency.linearRampToValueAtTime(bright,t+dur*.45);
   f.frequency.linearRampToValueAtTime(bright*.45,t+dur);
-  const drift=AC.createOscillator();drift.frequency.value=.04+Math.random()*.05;
-  const dg=AC.createGain();dg.gain.value=bright*.14;
+  const drift=AC.createOscillator();drift.frequency.value=params.driftRate*(0.7+Math.random()*.6);
+  const dg=AC.createGain();dg.gain.value=bright*params.driftDepth/100;
   drift.connect(dg);dg.connect(f.frequency);drift.start(t);drift.stop(t+dur+1);
   const g=AC.createGain(),amp=.024*(vel/55);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+dur*.35);
@@ -147,7 +211,7 @@ function cloudPad(t,note,vel,dur,bright,idx,wow){
 function grain(t,note,vel){
  const dur=.7+Math.random()*1.3;
  const o=AC.createOscillator();o.type=Math.random()<.5?"sine":"triangle";
- o.frequency.value=freq(note);o.detune.value=(Math.random()*28-14);
+ o.frequency.value=freq(note);o.detune.value=(Math.random()*2-1)*params.detune*1.9;
  const g=AC.createGain(),amp=.05*(vel/60);
  g.gain.setValueAtTime(0,t);
  g.gain.linearRampToValueAtTime(amp,t+dur*.5);
@@ -159,7 +223,7 @@ function grain(t,note,vel){
 }
 function droneVoice(t,note,vel,dur,wow){
  [[note-12,"sine",.13],[note-5,"triangle",.045]].forEach(([n,type,amp0])=>{
-  [-3,3].forEach(det=>{
+  [-params.detune*.4,params.detune*.4].forEach(det=>{
    const o=AC.createOscillator();o.type=type;o.frequency.value=freq(n);o.detune.value=det;
    if(wow>0){const wl=AC.createOscillator();wl.frequency.value=.05;
     const wg=AC.createGain();wg.gain.value=7*wow;wl.connect(wg);wg.connect(o.detune);
@@ -172,37 +236,38 @@ function droneVoice(t,note,vel,dur,wow){
  });
 }
 function pianoVoice(t,note,vel,ghost){
- [[1,.5],[2,.18],[3,.07]].forEach(([mult,amp])=>{
+ [[1,.5],[2,.36*params.pianoHarmonics],[3,.14*params.pianoHarmonics]].forEach(([mult,amp])=>{
   const o=AC.createOscillator();o.type="triangle";o.frequency.value=freq(note)*mult;
   const g=AC.createGain();g.gain.setValueAtTime(amp*vel/127,t);
-  g.gain.exponentialRampToValueAtTime(.0001,t+4.6/mult);
+  g.gain.exponentialRampToValueAtTime(.0001,t+params.pianoDecay/mult);
   o.connect(g);out(g,0,{verb:true,echo:true,shimmer:!!ghost});
-  o.start(t);o.stop(t+4.8);
+  o.start(t);o.stop(t+params.pianoDecay+.2);
  });
- voiceOn(4.6);
+ voiceOn(params.pianoDecay);
 }
 function bellVoice(t,note,vel,ghost){
- [[1,.16],[2.76,.05],[5.4,.02]].forEach(([mult,amp])=>{
+ [[1,.16],[params.bellRatio2,.05],[params.bellRatio3,.02]].forEach(([mult,amp])=>{
   const o=AC.createOscillator();o.type="sine";o.frequency.value=freq(note)*mult;
   const g=AC.createGain();g.gain.setValueAtTime(amp*vel/80,t);
-  g.gain.exponentialRampToValueAtTime(.0001,t+6/mult);
+  g.gain.exponentialRampToValueAtTime(.0001,t+params.bellDecay/mult);
   o.connect(g);out(g,.1,{verb:true,echo:true,shimmer:!!ghost});
-  o.start(t);o.stop(t+6.2);
+  o.start(t);o.stop(t+params.bellDecay+.2);
  });
- voiceOn(6);
+ voiceOn(params.bellDecay);
 }
 function motifVoice(t,note,vel,kind){
  if(kind==="piano")pianoVoice(t,note,vel,false);else bellVoice(t,note,vel,false);
  /* shimmer ghost: quiet octave-up into the feedback network */
+ if(!layerOn.ghosts||params.ghostLevel<=0)return;
  const gt=t+.02;
- if(kind==="piano")pianoVoice(gt,note+12,Math.round(vel*.32),true);
- else bellVoice(gt,note+12,Math.round(vel*.32),true);
+ if(kind==="piano")pianoVoice(gt,note+12,Math.round(vel*params.ghostLevel),true);
+ else bellVoice(gt,note+12,Math.round(vel*params.ghostLevel),true);
 }
 function arpVoice(t,note,vel){
  const o=AC.createOscillator();o.type="square";o.frequency.value=freq(note);
  const f=AC.createBiquadFilter();f.type="lowpass";
  f.frequency.setValueAtTime(1800,t);f.frequency.exponentialRampToValueAtTime(300,t+.2);
- const g=AC.createGain();g.gain.setValueAtTime(.05*vel/55,t);
+ const g=AC.createGain();g.gain.setValueAtTime(.16*params.arpLevel*vel/55,t);
  g.gain.exponentialRampToValueAtTime(.0001,t+.26);
  o.connect(f);f.connect(g);out(g,-.25,{echo:true,verb:true});
  o.start(t);o.stop(t+.3);voiceOn(.3);
@@ -239,7 +304,7 @@ function pulseHit(t,kind,vel,duck){
   if(duck){ /* sidechain breathing */
    musicBus.gain.cancelScheduledValues(t);
    musicBus.gain.setValueAtTime(musicBus.gain.value,t);
-   musicBus.gain.linearRampToValueAtTime(.7,t+.03);
+   musicBus.gain.linearRampToValueAtTime(1-params.sidechain,t+.03);
    musicBus.gain.linearRampToValueAtTime(1,t+.5);
   }
   return;
@@ -254,26 +319,27 @@ function pulseHit(t,kind,vel,duck){
 }
 function playRow(row,t,stepDur,absBar){
  const tr=TRACKS[trackIdx],sec=sectionOf(absBar);
- const bright=tr.bright*(0.65+0.9*tension)*(0.7+0.5*sec.i);
+ tension=params.tension;
+ const bright=params.brightness*(0.65+0.9*tension)*(0.7+0.5*sec.i);
  const chord=chordAt(tr,absBar)[1];
- if(row.cloud)row.cloud.notes.forEach((n,i)=>
-  cloudPad(t,n,row.cloud.vel,stepDur*64,bright,i,tr.wow));
- if(row.drone)droneVoice(t,row.drone.note,row.drone.vel,stepDur*64,tr.wow);
+ if(layerOn.pads&&row.cloud)row.cloud.notes.forEach((n,i)=>
+  cloudPad(t,n,row.cloud.vel,stepDur*64,bright,i,params.wow));
+ if(layerOn.drone&&row.drone)droneVoice(t,row.drone.note,row.drone.vel,stepDur*64,params.wow);
  /* grains: cloud weather between rows */
- const grainP=clamp(.16+.55*sec.i*(0.5+tension),0,.95);
+ const grainP=layerOn.grains?clamp(params.grainDensity*(.3+.7*sec.i)*(0.5+tension),0,.95):0;
  if(Math.random()<grainP){
   const n=chord[Math.floor(Math.random()*chord.length)]+12+(Math.random()<.35?12:0);
   grain(t+Math.random()*stepDur,n,Math.round(30+34*sec.i+20*tension));
   if(sec.i>.85&&Math.random()<.5)
    grain(t+Math.random()*stepDur,chord[Math.floor(Math.random()*chord.length)]+24,40);
  }
- if(row.motif)motifVoice(t,row.motif.note,row.motif.vel,tr.motif);
- if(row.arp)arpVoice(t,row.arp.note,row.arp.vel);
- if(row.pulse)row.pulse.hits.forEach(h=>pulseHit(t,h,row.pulse.vel,sec.i>.55));
- if(row.texture)textureSwell(t,row.texture.vel,tr.wow);
+ if(layerOn.motif&&row.motif&&Math.random()<params.density*2.2)motifVoice(t,row.motif.note,row.motif.vel,tr.motif);
+ if(layerOn.arp&&row.arp)arpVoice(t,row.arp.note,row.arp.vel);
+ if(layerOn.pulse&&row.pulse)row.pulse.hits.forEach(h=>pulseHit(t,h,row.pulse.vel*(0.3+params.pulseLevel),sec.i>.55));
+ if(layerOn.texture&&row.texture)textureSwell(t,row.texture.vel,params.wow);
 }
 function scheduler(){
- const tr=TRACKS[trackIdx],stepDur=60/(tr.bpm*(1+0.06*(tension-0.3)))/4;
+ const tr=TRACKS[trackIdx],stepDur=60/(tr.bpm*params.tempoScale*(1+0.06*(params.tension-0.3)))/4;
  while(nextTime<AC.currentTime+0.35){
   if(step>=pattern.length){barCount+=4;step=0;
    if(barCount%56===0&&barCount>0)cycle++;
@@ -308,12 +374,45 @@ window.MyaMusic={
  toggle(){return playing?this.pause():this.play(trackIdx);},
  next(){return this.play(trackIdx+1);},
  prev(){return this.play(trackIdx-1);},
- setVolume(v){volume=Math.max(0,Math.min(1,v));applyGain();return volume;},
+ setVolume(v){volume=Math.max(0,Math.min(1,v));params.master=volume;applyGain();return volume;},
  duck(on){ducked=!!on;applyGain();return ducked;},
  setTension(v){tension=Math.max(0,Math.min(1,v));return tension;},
  onTrack(fn){onTrack=fn;},
  level(){if(!analyser||!playing)return 0;const a=new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(a);let s=0;for(const v of a)s+=v;return s/a.length/255;},
  state(){return {playing:playing,index:trackIdx,title:TRACKS[trackIdx].t,
-  volume:volume,ducked:ducked,ctx:AC?AC.state:"none",voices:activeVoices};}
+  volume:volume,ducked:ducked,ctx:AC?AC.state:"none",voices:activeVoices};},
+ paramSpecs:PARAM_SPECS,
+ params(){return Object.assign({},params);},
+ setParam(k,v){const c=clampParam(k,v);if(c===null)return null;
+  params[k]=c;if(k==="tension")tension=c;
+  if(k==="reverbDecay")rebuildHall();applyBus();return c;},
+ layers(){return Object.assign({},layerOn);},
+ setLayer(k,on){if(!(k in layerOn))return null;layerOn[k]=!!on;return layerOn[k];},
+ trackPreset(i){return trackPreset(i==null?trackIdx:i);},
+ exportPreset(name){return{name:name||"user preset",track:trackIdx,
+  params:Object.assign({},params),layers:Object.assign({},layerOn)};},
+ applyPreset(p){if(!p)return null;
+  for(const k in (p.params||{}))this.setParam(k,p.params[k]);
+  for(const k in (p.layers||{}))this.setLayer(k,p.layers[k]);
+  return this.exportPreset(p.name);},
+ mutate(amount,seed){const R=rng(seed||12345),a=amount==null?.18:amount;
+  for(const k in PARAM_SPECS){if(k==="master")continue;const sp=PARAM_SPECS[k];
+   this.setParam(k,params[k]+(R()*2-1)*(sp.max-sp.min)*a);}
+  return this.params();},
+ randomize(seed){const R=rng(seed||999);
+  for(const k in PARAM_SPECS){if(k==="master")continue;const sp=PARAM_SPECS[k];
+   this.setParam(k,sp.min+(sp.max-sp.min)*(.15+.7*R()));}
+  return this.params();},
+ spectrum(){if(!analyser)return new Array(32).fill(0);
+  const a=new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(a);const out=[];
+  for(let i=0;i<32;i++){let sm=0;const lo=Math.floor(i*a.length/32),
+   hi=Math.max(lo+1,Math.floor((i+1)*a.length/32));
+   for(let j=lo;j<hi;j++)sm+=a[j];out.push(sm/(hi-lo)/255);}return out;},
+ waveform(){if(!analyser)return new Array(64).fill(0);
+  const a=new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(a);const out=[];
+  for(let i=0;i<64;i++)out.push((a[Math.floor(i*a.length/64)]-128)/128);
+  return out;}
 };

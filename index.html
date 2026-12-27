@@ -917,6 +917,52 @@
       .cc-panel img { width: calc(100% + 32px); height: 74px;
         object-fit: cover; object-position: center 35%; display: block;
         margin: -14px -16px 10px; }
+      /* 0.8 unified command center: persistent Mya presence rail,
+         full synthesis view, Mya04-style voice waveform */
+      .presence-rail { margin:10px; background:#07131a; border:2px inset #33505c;
+        color:#b7f2f1; font-family:Consolas,monospace; padding:8px; position:relative;
+        overflow:hidden; }
+      .presence-rail:after { content:""; position:absolute; inset:0; pointer-events:none;
+        background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px); }
+      .presence-rail img.avatar { width:100%; height:108px; object-fit:cover;
+        object-position:center 18%; display:block; border:1px solid #1d4b5c;
+        animation:mya-breathe 5.2s ease-in-out infinite; }
+      .presence-rail.speaking img.avatar { filter:drop-shadow(0 0 14px rgba(57,255,156,.8)); }
+      .presence-rail.thinking img.avatar { filter:drop-shadow(0 0 14px rgba(255,179,71,.8)); }
+      .presence-rail .rail-state { font-size:12px; letter-spacing:1px; margin-top:6px; color:#39ff9c; }
+      .presence-rail.alert .rail-state { color:#ffb347; }
+      .voice-wave { background:#04140a; border:1px solid #1d5c33; position:relative;
+        overflow:hidden; margin-top:6px; }
+      .voice-wave:after { content:""; position:absolute; inset:0; pointer-events:none;
+        background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px); }
+      .voice-wave canvas { display:block; width:100%; }
+      .voice-wave .vw-label { font-size:10px; letter-spacing:2px; color:#57e389;
+        padding:2px 6px; font-family:Consolas,monospace; }
+      .cc-hero .cc-mya-head { display:none; }
+      .cc-hero .cc-portrait { width:240px; height:360px; object-fit:contain;
+        object-position:center bottom; background:radial-gradient(ellipse at 50% 85%,#16404f 0,#0a1a22 62%,#060f14 100%);
+        border:3px inset #8fa8ae; }
+      .synth { margin-top:12px; border-top:1px solid #1d3038; padding-top:12px; }
+      .synth-grid { display:grid; gap:14px;
+        grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+      .synth-group { background:#0a1a22; border:2px inset #33505c; padding:10px 12px; }
+      .synth-group h3 { margin:0 0 8px; font-size:12px; letter-spacing:3px; color:#17cfff;
+        font-family:Consolas,monospace; }
+      .knob { display:grid; grid-template-columns:1fr auto; gap:2px 8px; margin:7px 0;
+        font-family:Consolas,monospace; font-size:12px; color:#d3e6ea; }
+      .knob output { color:#39ff9c; min-width:64px; text-align:right; }
+      .knob input[type=range] { grid-column:1/3; width:100%; accent-color:#17cfff; }
+      .layer-toggles { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;
+        font-family:Consolas,monospace; font-size:12px; }
+      .layer-toggles label { border:1px solid #33505c; padding:4px 8px; cursor:pointer; }
+      .synth-scopes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+      .synth-scopes canvas { width:100%; height:74px; background:#04101a;
+        border:1px solid #1d4b5c; display:block; }
+      .synth-scopes .scope-label { font-size:10px; letter-spacing:2px; color:#17cfff;
+        font-family:Consolas,monospace; }
+      @media (prefers-reduced-motion: reduce) {
+        .presence-rail img.avatar { animation:none !important; } }
+      body.reduced-motion .presence-rail img.avatar { animation:none !important; }
       @media (max-width: 760px) { .cc-hero { grid-template-columns: 1fr; }
         .cc-hero img { width: 100%; height: 240px; } }
     </style>
@@ -926,8 +972,13 @@
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
       <nav id="nav"></nav>
       <div class="vents"></div>
-      <div class="portrait">
-        <div>● MYA 04</div>
+      <div class="presence-rail" id="presenceRail">
+        <img class="avatar" id="railAvatar" src="MYA_AVATAR_URI" alt="Mya" />
+        <div class="rail-state" id="railState">● MYA — here, listening</div>
+        <div class="voice-wave" aria-label="Mya-03 voice waveform">
+          <canvas id="railWave" width="220" height="44"></canvas>
+          <div class="vw-label" id="railWaveLabel">VOICE — IDLE · SILENT</div>
+        </div>
       </div>
       <div class="jt-lights"><span class="on"><i></i>PWR</span><span><i></i>CPU</span><span><i></i>RX</span><span><i></i>ERR</span></div>
         <p class="jt-mya" id="myaPresence">Mya: I live in this system. Voice always on. Type help to begin.</p>
@@ -958,7 +1009,7 @@
         <img class="cc-scene" id="ccScene" alt="Jero Terminal world" />
         <div class="cc-hero">
           <div class="cc-mya-wrap">
-          <img src="MYA_URI" alt="Mya" />
+          <img class="cc-portrait" id="ccPortrait" src="MYA_PORTRAIT_STANDING_URI" alt="Mya, living in this system" />
           <img class="cc-mya-head" id="ccMyaHead" src="MYA_HEAD_URI" alt="" />
           <span class="cc-presence" id="ccPresence">● here, listening</span>
         </div>
@@ -966,6 +1017,10 @@
             <div class="who">MYA // COMMAND CENTER FOR CETI</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <span class="cc-vox on" id="ccVox">VOX ● ALWAYS ON</span>
+            <div class="voice-wave" aria-label="Mya-03 voice waveform">
+              <canvas id="heroWave" width="640" height="74"></canvas>
+              <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · SILENT (breathing pattern; speaks from real playback)</div>
+            </div>
             <div class="cc-suggest" id="ccSuggest"></div>
             <div class="cc-prompt">
               <label for="ccCmd">NODE&gt;</label>
@@ -985,6 +1040,32 @@
             <label>VOL <input type="range" id="musicVol" min="0" max="100" value="55"></label>
             <label><input type="checkbox" id="musicAmb" checked> ambience</label>
             <label><input type="checkbox" id="musicAnnounce"> Mya announces tracks</label>
+          </div>
+          <div class="cc-music-row">
+            <button id="synthToggle">⛶ EXPAND SYNTHESIS SYSTEM</button>
+            <span id="synthVoices" class="meta"></span>
+          </div>
+          <div class="synth" id="synthView" hidden>
+            <div class="who">SYNTHESIS // FULL ENGINE — EVERY KNOB LIVE</div>
+            <div class="synth-scopes">
+              <div><div class="scope-label">SPECTRUM — MUSIC BUS</div>
+                <canvas id="synthSpectrum" width="480" height="74"></canvas></div>
+              <div><div class="scope-label">WAVEFORM — MUSIC BUS</div>
+                <canvas id="synthWave" width="480" height="74"></canvas></div>
+            </div>
+            <div class="layer-toggles" id="layerToggles"></div>
+            <div class="synth-grid" id="knobGrid"></div>
+            <div class="cc-music-row">
+              <button id="presetTrack">LOAD TRACK PRESET</button>
+              <input id="presetName" placeholder="preset name" style="flex:1">
+              <button id="presetSave">SAVE PRESET (SIGNED)</button>
+              <select id="presetList"><option value="">user presets…</option></select>
+              <button id="presetLoad">LOAD</button>
+              <button id="presetExport">EXPORT JSON</button>
+              <button id="synthMutate">MUTATE</button>
+              <button id="synthRandom">RANDOMIZE</button>
+            </div>
+            <div id="presetStatus" class="meta"></div>
           </div>
           <ol id="musicList" class="cc-music-list"></ol>
           <p class="meta">PlantLab detuned synth · slow pads · EMU8000 character · ducks under Mya's voice. GeneralUser GS soundfont by S. Christian Collins (game path).</p>
@@ -1328,7 +1409,11 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           ><textarea id="speech" rows="4" maxlength="700">
 Jero, the archive survived. There's one message left on the carrier.</textarea
           ><button id="speak" class="primary">Generate WAV</button
-          ><audio id="player" hidden controls></audio>
+          ><div class="voice-wave" aria-label="Mya-03 voice waveform">
+            <canvas id="labWave" width="640" height="74"></canvas>
+            <div class="vw-label" id="labWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
+          </div>
+          <audio id="player" hidden controls></audio>
         </div>
       </section>
       <section hidden id="settings">
@@ -1547,6 +1632,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           out.push("ledger height " + cc.ledger_height + " · " +
             (cc.ledger_ok === true ? "regula_core: OK · block ledger: OK"
              : cc.ledger_ok === false ? "CHECK FAILED" : "not verified yet"));
+        else if (cmd === "synth") { $("synthView").hidden=false; refreshKnobs(); drawScopes(); out.push("synthesis system expanded — every knob live"); }
         else if (cmd === "tracks" || cmd === "music" || cmd.startsWith("music ") || cmd.startsWith("ambience "))
           out.push(musicCommand(cmd));
         else if (cmd === "whoami")
@@ -1641,6 +1727,202 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             headEl.dataset.gaze = headEl.dataset.gaze === "listen" ? "" : "listen";
         }, 6000);
       }
+
+      /* 0.8 expanded synthesis view + voice waveform + presence */
+      const fmtKnob=(sp,v)=> (sp.max<=1?Number(v).toFixed(2):
+        sp.max<=12?Number(v).toFixed(2):Math.round(v))+(sp.unit?" "+sp.unit:"");
+      function buildKnobs(){
+        if(!window.MyaMusic||!MyaMusic.paramSpecs)return;
+        const grid=$("knobGrid");grid.replaceChildren();
+        const groups={};
+        for(const [k,sp] of Object.entries(MyaMusic.paramSpecs))
+          (groups[sp.group]=groups[sp.group]||[]).push([k,sp]);
+        const cur=MyaMusic.params();
+        for(const [g,items] of Object.entries(groups)){
+          const box=el("div","","synth-group");box.append(el("h3",g));
+          for(const [k,sp] of items){
+            const row=el("label","","knob");
+            const out=el("output",fmtKnob(sp,cur[k]));out.id="knobOut-"+k;
+            const input=document.createElement("input");
+            input.type="range";input.min=sp.min;input.max=sp.max;
+            input.step=(sp.max-sp.min)/200;input.value=cur[k];
+            input.id="knob-"+k;input.dataset.param=k;
+            input.oninput=e=>{const v=MyaMusic.setParam(k,parseFloat(e.target.value));
+              out.textContent=fmtKnob(sp,v);
+              if(k==="master")$("musicVol").value=v*100;};
+            row.append(el("span",sp.label),out,input);box.append(row);
+          }
+          grid.append(box);
+        }
+        const lt=$("layerToggles");lt.replaceChildren();
+        for(const [k,on] of Object.entries(MyaMusic.layers())){
+          const lab=el("label");const cb=document.createElement("input");
+          cb.type="checkbox";cb.checked=on;cb.dataset.layer=k;
+          cb.onchange=e=>MyaMusic.setLayer(k,e.target.checked);
+          lab.append(cb,document.createTextNode(" "+k));lt.append(lab);
+        }
+      }
+      function refreshKnobs(){
+        if(!window.MyaMusic)return;const cur=MyaMusic.params();
+        for(const [k,sp] of Object.entries(MyaMusic.paramSpecs)){
+          const input=$("knob-"+k),out=$("knobOut-"+k);
+          if(input)input.value=cur[k];
+          if(out)out.textContent=fmtKnob(sp,cur[k]);
+        }
+        [...$("layerToggles").querySelectorAll("input")].forEach(cb=>
+          cb.checked=!!MyaMusic.layers()[cb.dataset.layer]);
+      }
+      function drawScopes(){
+        if(!window.MyaMusic||$("synthView").hidden)return;
+        const spec=MyaMusic.spectrum(),wave=MyaMusic.waveform();
+        const c1=$("synthSpectrum"),x1=c1.getContext("2d");
+        x1.fillStyle="#04101a";x1.fillRect(0,0,c1.width,c1.height);
+        x1.fillStyle="#17cfff";
+        spec.forEach((v,i)=>{const h=Math.max(1,v*c1.height);
+          x1.fillRect(i*c1.width/32,c1.height-h,c1.width/32-2,h);});
+        const c2=$("synthWave"),x2=c2.getContext("2d");
+        x2.fillStyle="#04101a";x2.fillRect(0,0,c2.width,c2.height);
+        x2.strokeStyle="#17cfff";x2.lineWidth=2;x2.beginPath();
+        wave.forEach((v,i)=>{const px=i*c2.width/63,
+          py=c2.height/2+v*c2.height/2;i?x2.lineTo(px,py):x2.moveTo(px,py);});
+        x2.stroke();
+        $("synthVoices").textContent=MyaMusic.state().voices+" voices · "+
+          (MyaMusic.state().playing?"playing":"paused");
+      }
+      if(window.MyaMusic){
+        buildKnobs();
+        $("synthToggle").onclick=()=>{
+          const v=$("synthView");v.hidden=!v.hidden;
+          $("synthToggle").textContent=v.hidden?
+            "⛶ EXPAND SYNTHESIS SYSTEM":"⛶ COLLAPSE SYNTHESIS";
+          if(!v.hidden){refreshKnobs();drawScopes();}
+        };
+        setInterval(drawScopes,120);
+        $("presetTrack").onclick=()=>{
+          MyaMusic.applyPreset(MyaMusic.trackPreset());refreshKnobs();
+          $("presetStatus").textContent="Track preset loaded: "+
+            MyaMusic.tracks[MyaMusic.state().index].title;};
+        $("synthMutate").onclick=()=>{MyaMusic.mutate(.18,Date.now()%100000);
+          refreshKnobs();$("presetStatus").textContent="Mutated within musical bounds.";};
+        $("synthRandom").onclick=()=>{MyaMusic.randomize(Date.now()%100000);
+          refreshKnobs();$("presetStatus").textContent="Randomized (middle 70% of each range).";};
+        $("presetExport").onclick=()=>{
+          const blob=new Blob([JSON.stringify(
+            MyaMusic.exportPreset($("presetName").value||"user preset"),null,1)],
+            {type:"application/json"});
+          const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+          a.download="mya-synth-preset.json";a.click();};
+        const loadPresetList=async()=>{
+          if(!api)return;
+          try{const r=await api.execute({action:"musicPresetList"});
+            const sel=$("presetList");sel.replaceChildren();
+            (r.presets||[]).forEach(pr=>{const o=new Option(
+              pr.name+(pr.signature?" ✓ signed":" (unsigned)"),pr.name);
+              o.dataset.preset=JSON.stringify(pr);sel.append(o);});
+            if(!(r.presets||[]).length)
+              sel.append(new Option("user presets…",""));
+          }catch(e){/* preset list is optional until paired */}
+        };
+        $("presetSave").onclick=async()=>{
+          const name=$("presetName").value.trim()||"user preset";
+          const preset=MyaMusic.exportPreset(name);
+          if(!api){$("presetStatus").textContent=
+            "Save needs the desktop app (signed with node identity). Export JSON works here.";return;}
+          try{const r=await api.execute({action:"musicPresetSave",preset});
+            $("presetStatus").textContent="Saved '"+name+"'"+
+              (r.signed?" — signed by node identity.":" — unsigned (no identity yet).");
+            loadPresetList();
+          }catch(e){$("presetStatus").textContent="Save failed: "+e;}
+        };
+        $("presetLoad").onclick=()=>{
+          const sel=$("presetList"),o=sel.options[sel.selectedIndex];
+          if(!o||!o.dataset.preset)return;
+          MyaMusic.applyPreset(JSON.parse(o.dataset.preset));refreshKnobs();
+          $("presetStatus").textContent="Loaded '"+o.value+"'.";};
+        loadPresetList();
+      }
+      /* Voice waveform (Mya04 style): phosphor-green CRT canvas.
+         Levels come only from a real WebAudio analyser on the TTS
+         playback elements; silent = labelled idle breathing pattern,
+         never faked speech levels. Music scopes stay cyan/distinct. */
+      const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,
+        hook(el){
+          if(!el||el.dataset.waveHooked)return;el.dataset.waveHooked="1";
+          const ensure=()=>{
+            try{
+              if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+              if(this.ctx.state==="suspended")this.ctx.resume();
+              if(!el._waveSrc){
+                el._waveSrc=this.ctx.createMediaElementSource(el);
+                this.analyser=this.ctx.createAnalyser();
+                this.analyser.fftSize=512;
+                el._waveSrc.connect(this.analyser);
+                this.analyser.connect(this.ctx.destination);
+              }
+            }catch(e){/* waveform stays idle-labelled if audio graph unavailable */}
+          };
+          el.addEventListener("play",ensure);
+          el.addEventListener("playing",()=>{this.speaking=true;});
+          ["pause","ended"].forEach(ev=>el.addEventListener(ev,()=>{
+            this.speaking=false;this.level=0;}));
+        },
+        sample(){
+          if(!this.analyser||!this.speaking)return null;
+          const a=new Uint8Array(this.analyser.fftSize);
+          this.analyser.getByteTimeDomainData(a);
+          let peak=0;const out=[];
+          for(let i=0;i<96;i++){const v=(a[Math.floor(i*a.length/96)]-128)/128;
+            out.push(v);peak=Math.max(peak,Math.abs(v));}
+          this.level=peak;return out;
+        },
+        draw(canvas,label,t){
+          if(!canvas)return;const x=canvas.getContext("2d");
+          const W=canvas.width,H=canvas.height;
+          x.fillStyle="#04140a";x.fillRect(0,0,W,H);
+          const live=this.sample();
+          x.strokeStyle="#39ff9c";x.lineWidth=2;
+          x.shadowColor="rgba(57,255,156,.8)";x.shadowBlur=live?8:2;
+          x.beginPath();
+          if(live){
+            live.forEach((v,i)=>{const px=i*W/95,py=H/2+v*H*.46;
+              i?x.lineTo(px,py):x.moveTo(px,py);});
+            if(label)label.textContent="MYA-03 VOICE — SPEAKING (real playback)";
+          }else{
+            /* honest idle: slow breathing sine, low amplitude */
+            for(let i=0;i<=96;i++){const px=i*W/96;
+              const py=H/2+Math.sin(i/9+t/900)*H*.07*(0.6+0.4*Math.sin(t/2400));
+              i?x.lineTo(px,py):x.moveTo(px,py);}
+            if(label)label.textContent="MYA-03 VOICE — IDLE · SILENT";
+          }
+          x.stroke();x.shadowBlur=0;
+        }};
+      window.VoiceWave=VoiceWave;
+      ["audio","player"].forEach(id=>VoiceWave.hook($(id)));
+      (function waveLoop(t){
+        VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
+        VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
+        VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
+        requestAnimationFrame(waveLoop);
+      })(0);
+      /* Presence rail + portrait follow the same real state as hero */
+      setInterval(()=>{
+        if(!ccState)return;
+        const speaking=!!ccState.voice_speaking||VoiceWave.speaking;
+        const st=ccState.pending?"alert":speaking?"speaking":
+          ccState.running?"thinking":"idle";
+        const rail=$("presenceRail");
+        if(rail&&rail.dataset.state!==st){
+          rail.dataset.state=st;rail.className="presence-rail "+st;
+          $("railState").textContent="● MYA — "+(st==="alert"?
+            ccState.pending+" approval(s) waiting":st==="speaking"?"speaking":
+            st==="thinking"?ccState.running+" job(s) running":"here, listening");
+          const portraits={idle:"MYA_PORTRAIT_STANDING_URI",
+            speaking:"MYA_PORTRAIT_EXPLAINING_URI",
+            thinking:"MYA_PORTRAIT_LISTENING_URI",
+            alert:"MYA_PORTRAIT_CONCERNED_URI"};
+          const cp=$("ccPortrait");if(cp)cp.src=portraits[st];
+        }
+      },400);
       $("ccEnter").onclick = ccRun;
       $("ccCmd").addEventListener("keydown", (e) => {
         if (e.key === "Enter") ccRun();

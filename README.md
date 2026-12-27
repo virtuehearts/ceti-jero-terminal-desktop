@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.7 preview** · darknet.ca Labs · private repository
+**0.8 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -15,6 +15,34 @@ approved through the signed node layer. PocketTTS voice (Mya-03) is
 always on by default.
 
 Artwork produced with a custom model via MGPU.
+
+## Synthesis system + unified command center (0.8)
+
+Expanded music view (EXPAND SYNTHESIS SYSTEM, or NODE> `synth`):
+the full engine exposed — 29 live knobs (pad detune/brightness/
+drift/wow/grains, motif density/tension, piano decay+harmonics,
+bell partials 2.76x/5.4x + decay, shimmer ghost, arp, hall
+mix/decay, ping-pong echo time/feedback/mix, chorus
+rate/depth/mix, shimmer mix/feedback, sidechain breath, pulse,
+tempo, master), 8 layer toggles (pads/drone/motif/arp/pulse/
+texture/grains/ghosts), spectrum + waveform scopes (cyan, music
+bus), voice count. Track presets load from each track; user
+presets save signed by node identity (`runtime/music-presets.json`,
+unsigned stated plainly without identity), load, export JSON;
+mutate/randomize stay within musical bounds. Knobs are real:
+bus params apply live, note params apply to new voices.
+
+Unified command center: Mya's full game-file portrait
+(`assets/portrait/`, from The Source) is the central presence,
+swapping with real state (standing/explaining/listening/
+concerned); a persistent presence rail (terminal avatar, state,
+voice waveform) stays with her across every panel.
+
+Voice waveform, Mya04 style: phosphor-green CRT canvas in the
+command center, presence rail, and Voice panel. Levels come
+only from a real WebAudio analyser on PocketTTS playback;
+silent is a labelled idle breathing pattern, never faked
+speech. Music scopes stay cyan so voice and music read apart.
 
 ## Music + Mya alive (0.7)
 

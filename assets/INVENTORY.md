@@ -20,6 +20,12 @@ with a custom model via MGPU.
 - CETI sound engine (PlantLab detuned synth, engine v2) vendored
   as `music/engine.js` (see music/tracks.json credits).
 
+- Full Mya portraits `assets/portrait/*.webp` (0.8, ~275 KB:
+  standing/explaining/listening/technician from
+  `char33/mya/`, terminal avatar, portrait_concerned from
+  `mya/`; resized 450x720/416px): command-center central
+  presence + persistent rail, state swaps.
+
 ## Left behind (reasons)
 - Full Ren'Py art tree (~987 MB incl. masters/staging): bloat;
   selected heads/icons only, rest stays in the game repo.
