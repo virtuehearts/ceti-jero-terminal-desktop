@@ -1,3 +1,19 @@
+## 0.11.25 preview (2026-12-27) — Grok improvement round 8 (more like Mya-here)
+
+Grok's round-8 zip verified and adapted to real APIs (memory hits
+path/snippet, promotion records by state, local-time look, ceilings
+from real wake-budget defaults): memory recall + promotion status
+(untrusted suggest only), proactivity look/material-only events/
+option chips with why, voice presence ducking/alive-idle/urgent
+keep, workbench ceilings + blended-score refusal, personality
+suggestion-why guard on every helper chip. Wired into command-center
+state, briefing and helper (memory-review chip). Tests:
+tests/test_01125.py (5 new). Screenshots fixture-labelled
+1366x768 + 390x844 recaptured, portrait verified, zero
+overflow/failed responses. 553 passed / 7 Windows-skipped
+(534 discover + 19 desktop/worker). Grok credited.
+Laptop proof still owed.
+
 ## 0.11.24 preview (2026-12-27) — Astra #4 UI polish + screenshots
 
 Cloud vision critique was attempted via the Api-doc loader (Nvidia VL
