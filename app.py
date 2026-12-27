@@ -724,9 +724,59 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
     raise ValueError("Startup timed out. Check runtime/engine.log.")
 
 
+def cloud_reply(route, model, messages, brief=False):
+    from node.envelope import sha256_hex
+    from node.policy import is_free_route
+    from node.vault import VaultClient
+
+    provider = route.lower()
+    if provider == "openrouter":
+        model = "openrouter/free"
+    if not model or len(model) > 160 or not model.isascii() or not model.isprintable():
+        raise ValueError("Select a valid model ID")
+    path = "/api/v1/chat/completions" if provider == "openrouter" else "/v1/chat/completions"
+    body = dict(model=model, messages=messages, temperature=0.4,
+                max_tokens=320 if brief else 1152)
+    payload = dict(provider=provider, model=model, request_hash=sha256_hex(body))
+    estimate = len(json.dumps(body).encode()) + body["max_tokens"]
+    free = is_free_route(provider, model)
+    consent = False
+    if not free or estimate > 20000:
+        desktop = globals().get("window")
+        if desktop is None or desktop.create_confirmation_dialog(
+                "Approve this cloud request?",
+                f"Send this conversation to {route} / {model}? Charges may apply. "
+                f"Maximum output {body['max_tokens']} tokens.") is not True:
+            raise ValueError("Cloud request requires desktop owner approval")
+        consent = True
+
+    def send(envelope):
+        if sha256_hex(body) != envelope["payload"]["request_hash"]:
+            raise ValueError("Cloud request changed")
+        client = VaultClient(RUN / "vault")
+        try:
+            progress("Thinking · " + route)
+            reply = client.request(provider, path, body)
+            content = reply["body"]["choices"][0]["message"]["content"]
+            if not isinstance(content, str):
+                raise ValueError("Missing provider reply")
+            # SignedDispatch persists scalar fields only. Keep chat out of receipts.
+            return dict(provider=provider, model=model, response={"text": content})
+        except Exception:
+            raise ValueError("Cloud request failed. Check vault status and provider settings.") from None
+        finally:
+            client.close()
+
+    result = dispatch_job("cloud_inference", payload,
+                          dict(estimated_tokens=estimate, free_tier=free),
+                          send, local_owner=consent)
+    return result["response"]["text"]
+
+
 def complete(d, messages):
     route = d["route"]
-    key = d.get("key", "").strip()
+    if d.get("key"):
+        raise ValueError("Configure credentials in the vault terminal")
     model = d.get("model", "").strip()
     if route in ("Local", "Local4"):
         start(d.get("cpu", False), d.get("gpu", "auto"),
@@ -748,28 +798,10 @@ def complete(d, messages):
                 chat_template_kwargs={"enable_thinking": False},
             ),
         )
-    elif route == "OpenRouter":
-        base, model = "https://openrouter.ai/api/v1", "openrouter/free"
-    elif route == "NVIDIA":
-        base = "https://integrate.api.nvidia.com/v1"
-    elif route == "AMD":
-        base = d["url"].strip().rstrip("/")
-        u = parse.urlsplit(base)
-        if (
-            not u.hostname
-            or u.username
-            or u.query
-            or u.fragment
-            or (
-                u.scheme != "https"
-                and not (u.scheme == "http" and u.hostname == "127.0.0.1")
-            )
-        ):
-            raise ValueError("Use HTTPS or a local 127.0.0.1 tunnel.")
+    elif route in ("OpenRouter", "NVIDIA", "AMD"):
+        return cloud_reply(route, model, messages, d.get("brief"))
     else:
         raise ValueError("Unknown route")
-    if not model or not key:
-        raise ValueError("Enter an API key and model in Connections.")
     progress("Thinking · " + route)
     return post(
         base + "/chat/completions",

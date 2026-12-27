@@ -34,6 +34,10 @@ def detect(Which=shutil.which):
 def plan(repo, approved_roots, *, runtime="auto", egress=False,
          image="python:3.12-slim", Which=shutil.which):
     repo = _check_mount(repo, approved_roots)
+    if runtime not in ("auto", "podman", "docker", "qemu"):
+        raise ValueError("Unsupported isolation runtime")
+    if type(egress) is not bool:
+        raise ValueError("Expected explicit network setting")
     chosen = detect(Which) if runtime == "auto" else runtime
     if chosen in ("podman", "docker"):
         argv = [chosen, "run", "--rm", "--read-only",
@@ -67,15 +71,19 @@ def run_check(repo, approved_roots, check="compile", *,
               runtime="auto", egress=False, owner_approved=False,
               audit=None,
               Which=shutil.which, runner=subprocess.run, timeout=600):
+    if type(egress) is not bool or (egress and owner_approved is not True):
+        raise ValueError("Network access requires explicit owner approval")
     if check not in devmode.ALLOWED_CHECKS:
         raise ValueError(f"check not allowlisted: {check}")
     chosen = plan(repo, approved_roots, runtime=runtime,
                   egress=egress, Which=Which)
-    if not chosen["isolated"] and not owner_approved:
+    if not chosen["isolated"] and owner_approved is not True:
         if audit is not None:
             audit("isolation_host_fallback_refused",
                   {"check": check, "repo": str(repo)})
         raise ValueError(chosen["label"])
+    if not chosen["isolated"] and not egress:
+        raise ValueError("Host fallback cannot enforce offline checks")
     if not chosen["isolated"] and audit is not None:
         audit("isolation_host_fallback_owner_approved",
               {"check": check, "repo": str(repo)})
@@ -91,7 +99,7 @@ def run_check(repo, approved_roots, check="compile", *,
                 "check": check, "exit": proc.returncode,
                 "tail": (proc.stdout + proc.stderr)[-2000:]}
     if chosen["mode"] == "qemu":
-        return {"mode": "qemu", "isolated": True, "check": check,
+        return {"mode": "qemu", "isolated": False, "check": check,
                 "exit": None,
                 "note": "guest image proof owed on laptop; plan only, "
                         "nothing executed here"}

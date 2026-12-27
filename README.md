@@ -98,7 +98,7 @@ signed result + hash-chained ledger  (crash -> review, no retry)
   (Windows DPAPI), injected at the gateway; the agent never holds
   raw keys; redirects never followed; idempotency keys on retries.
 - Dev isolation: container/QEMU first, egress denied, credential
-  mounts refused; host fallback labelled and owner-approved.
+  mounts checked. Host fallback requires explicit online owner approval.
 - Router: signed announce carries no IP, mutual challenge against
   the allowlist, sealed payloads the router cannot read, direct
   mode only after auth + per-node approval. Outbox entries are
@@ -492,7 +492,7 @@ Job type `qemu_worker`: task, vCPUs (1-2 in Mya tier), RAM cap,
 time budget minutes or unlimited, explicit model (local
 Heretic/Gemma or cloud amd/openrouter/nvidia, no silent switch),
 browsing flag, domains. Guest profile is separate from the test
-bench: outbound-only user networking (no inbound/hostfwd), no host
+bench. The worker defaults to no NIC, no host
 shares, no host credentials in guest, fresh disposable disk, caps
 via `-smp`/`-m`, host watchdog for the budget. Unlimited = Jero-only
 with a 24h safety ceiling forcing re-approval (Jero-changeable).

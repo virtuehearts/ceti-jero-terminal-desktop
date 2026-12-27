@@ -49,23 +49,35 @@ class Desktop(unittest.TestCase):
             self.assertIn("Moon", c.call_args.args[1][-1]["content"])
 
     def test_routing(self):
-        with patch.object(app, "post", return_value="ok") as c:
-            for route, base in [
-                ("OpenRouter", "https://openrouter.ai/api/v1"),
-                ("NVIDIA", "https://integrate.api.nvidia.com/v1"),
-                ("AMD", "https://example.org/v1"),
-                ("Node", "http://127.0.0.1:8080/v1"),
+        from node.dispatch import SignedDispatch
+        from node.identity import Identity
+        from node.transport import RepoTransport
+        from node.vault import DEFAULT_PROVIDERS
+
+        bus = RepoTransport(self.path)
+        dispatch = SignedDispatch(Identity(171), bus)
+        with patch.object(app, "post", return_value="ok") as direct, \
+                patch.object(app, "signed_dispatch", return_value=dispatch), \
+                patch.object(app, "window", create=True) as desktop, \
+                patch("node.vault.VaultClient") as client:
+            desktop.create_confirmation_dialog.return_value = True
+            request = client.return_value.request
+            request.return_value = {"body": {"choices": [{"message": {"content": "ok"}}]}}
+            for route, provider, path in [
+                ("OpenRouter", "openrouter", "/api/v1/chat/completions"),
+                ("NVIDIA", "nvidia", "/v1/chat/completions"),
+                ("AMD", "amd", "/v1/chat/completions"),
             ]:
-                app.complete(
-                    dict(
-                        route=route,
-                        key="test",
-                        url="https://example.org/v1",
-                        model="test",
-                    ),
-                    [],
-                )
-                self.assertEqual(c.call_args.args[0], base + "/chat/completions")
+                result = app.complete(dict(route=route, model="fixture"), [])
+                self.assertEqual(result, "ok")
+                self.assertEqual(request.call_args.args[:2], (provider, path))
+                client.return_value.close.assert_called()
+            self.assertEqual(DEFAULT_PROVIDERS["openrouter"]["host"], "openrouter.ai")
+            self.assertEqual(DEFAULT_PROVIDERS["nvidia"]["host"], "integrate.api.nvidia.com")
+            self.assertNotIn("amd", DEFAULT_PROVIDERS)
+            direct.assert_not_called()
+            app.complete(dict(route="Node"), [])
+            self.assertEqual(direct.call_args.args[0], "http://127.0.0.1:8080/v1/chat/completions")
             with self.assertRaises(ValueError):
                 app.complete(dict(route="AMD", url="http://example.org"), [])
             with self.assertRaises(ValueError):

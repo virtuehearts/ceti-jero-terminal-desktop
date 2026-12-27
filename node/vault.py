@@ -139,7 +139,7 @@ class VaultStore:
             raise ValueError(f"path {path} not allowlisted for {provider}")
         url = f"{cfg.get('scheme','https')}://{cfg['host']}{path}"
         parsed = urlparse(url)
-        if parsed.hostname != cfg["host"]:
+        if parsed.scheme != "https" or parsed.hostname != cfg["host"]:
             raise ValueError("host mismatch")
         secret = self._secret(provider)
         # Deterministic idempotency key (Grok kill matrix): a retry
@@ -174,6 +174,10 @@ class VaultStore:
         self.audit(provider, "request", f"http-{status}", cfg["host"])
         try: parsed_body = json.loads(payload)
         except ValueError: parsed_body = {"text": payload[:4000]}
+        # Providers can reflect headers in otherwise successful replies.
+        if secret in payload or secret in json.dumps(parsed_body, ensure_ascii=False):
+            self.audit(provider, "request", "refused-reflection", cfg["host"])
+            raise ValueError("Vault refused a reflected credential")
         return {"status": status, "body": parsed_body,
                 "provider": provider, "host": cfg["host"]}
 
@@ -209,7 +213,7 @@ class VaultClient:
                    if not any(s in k.upper() for s in
                               ("API_KEY", "TOKEN", "SECRET", "PASSWORD"))}
             # Dev/test file-vault flag is configuration, not a secret.
-            if os.environ.get("CETI_VAULT_ALLOW_FILE"):
+            if os.environ.get("CETI_VAULT_ALLOW_FILE") == "1":
                 env["CETI_VAULT_ALLOW_FILE"] = "1"
             self._proc = subprocess.Popen(
                 [self.python, "-m", "node.vault", "serve",
@@ -240,6 +244,11 @@ class VaultClient:
             for stream in (self._proc.stdin, self._proc.stdout):
                 try: stream.close()
                 except Exception: pass
+            try:
+                self._proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait()
         self._proc = None
 
 def main(argv=None):

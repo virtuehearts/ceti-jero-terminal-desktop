@@ -1705,25 +1705,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         </div>
         <div class="block">
           <b>Optional cloud routes</b>
-          <h2>Keys stay in this session</h2>
-          <p>
-            Each provider gets its own chat. Studio tools and project memory
-            stay local. Select the route above to use it.
-          </p>
-          <label
-            >OpenRouter · openrouter/free<input type="password" id="OpenRouter"
-          /></label>
-          <label>NVIDIA · API key<input type="password" id="NVIDIA" /></label
-          ><input
-            id="NVIDIAmodel"
-            aria-label="NVIDIA model"
-            value="meta/llama-3.3-70b-instruct"
-          />
-          <label>AMD · deployment key<input type="password" id="AMD" /></label
-          ><input id="url" aria-label="AMD deployment URL" placeholder="https://your-amd-deployment/v1" /><input
-            id="AMDmodel" aria-label="AMD model"
-            placeholder="Your vLLM model ID"
-          />
+          <h2>Cloud credentials</h2>
+          <p>In a private terminal in the app folder run
+            <code>python -m node.vault set openrouter</code>. For other
+            providers replace openrouter with nvidia or amd. Enter the key
+            only at the terminal prompt.</p>
+          <p>OpenRouter uses the free route. NVIDIA and AMD require desktop
+            approval. Configure the AMD host in the vault first.</p>
+          <label>NVIDIA model<input id="NVIDIAmodel" value="meta/llama-3.3-70b-instruct" /></label>
+          <label>AMD model<input id="AMDmodel" placeholder="Your vLLM model ID" /></label>
         </div>
         <div class="block">
           <b>WhatsApp · linked device</b>
@@ -2923,9 +2913,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             route: r,
             agent: queued || ($("agent").checked && local()),
             cpu: $("cpu").checked,
-            key: local() ? "" : val(r),
             model: val(r + "model"),
-            url: val("url"),
             node: val("node"),
             memory: val("memory"),
             gpu: val("gpu") || "auto",
