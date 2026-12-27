@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.11.18 preview (2026-12-27) — Neon trust-core audit fixes
+
+Neon (Gemini) audited wa_control/policy/envelope/executor in full.
+Every high verified in code and fixed, credited to Neon:
+
+- Policy caps: NaN/Infinity/negative/non-numeric cost values
+  escalate to Jero instead of comparing False against every cap;
+  payload-vs-cost quantities classify by maximum so neither field
+  masks the other; schedule repeat is Mya-tier (approved_ref is
+  self-declared, unverifiable in classify); skill_write omission
+  is a new skill (refinement needs existing-skill hash pinned);
+  story ratings normalised, all route keys checked; unknown job
+  types default Jero; trusted_approvers must be lists — a string
+  no longer substring-matches approvers; load_policy validates.
+- Envelope: canonical JSON refuses NaN/Infinity; verify_envelope
+  re-runs make_envelope's checks (cloud route, secret shapes in
+  payload+cost with normalised key matching, shape allowlist,
+  lowercase-hex hashes/keys, colon-free nonce, TTL cap, integer
+  timestamps); verify_decision recomputes decision_hash, checks
+  role and decided_at inside the envelope lifetime; make_decision
+  refuses invalid envelopes; approval_card carries depends_on +
+  proposer key.
+- Executor claim fence: claim first, then terminal/veto/expiry/
+  dependency re-check inside the fence; handler failure, live
+  dry-detail, and cloud route omission/switch leave signed failed
+  results; SeenNonces is locked, reloads, writes atomically, and
+  fails closed on corruption; max_spend_usd validated; poll_once
+  isolates malformed proposals. SignedDispatch re-checks veto/
+  terminal/expiry inside its claim fence too.
+- WhatsApp: hash prefix minimum 8, no competing decision over
+  decided/finished work, actual trusted role stamped, policy=None
+  fails closed, strict JID normalisation, ordered oldest-first
+  dedup eviction, verified-only pending list, checkpoint expiry
+  never extends and resume re-verifies, proposal rate limit and
+  task caps, raw exceptions stay off WhatsApp.
+- Tests: tests/test_01118.py (24 new). 509 passed / 7
+  Windows-skipped (490 discover + 19 desktop/worker). Laptop
+  proofs still owed: Windows/WebView2, RTX 3060, live
+  WhatsApp/relay, competitor runs.
 ## 0.11.17 preview (2026-12-27) — Grok build round 4
 
 Grok's five build notes verified against 0.11.15/0.11.16 and

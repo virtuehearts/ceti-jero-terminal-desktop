@@ -54,8 +54,9 @@ class Skills(unittest.TestCase):
             env = skills.propose_skill_job(me, "new-skill", "d", "body")
             tier, _ = policy.classify(env)
             self.assertEqual(tier, "jero")
-            env2 = skills.propose_skill_job(me, "render-batch", "d", "b",
-                                            is_new=False)
+            env2 = skills.propose_skill_job(
+                me, "render-batch", "d", "b", is_new=False,
+                existing_skill_sha256=loaded[0]["sha256"])
             self.assertEqual(policy.classify(env2)[0], "mya")
             skills.write_skill(tmp, "demo", "d", "one")
             skills.refine_skill(tmp, "demo", "two")

@@ -17,6 +17,7 @@ Trust model, unchanged from node/whatsapp.py and enforced here:
 
 import re
 import time
+from collections import OrderedDict
 
 from . import envelope as envelope_mod
 from . import policy as policy_mod
@@ -24,13 +25,24 @@ from . import whatsapp
 
 REPLY_MARKER = "Mya // "
 CONFIRM_WINDOW_SECONDS = 600
-_DIGITS = re.compile(r"\D+")
+_JID = re.compile(
+    r"^\+?(\d{5,15})(?::\d+)?@(?:s\.whatsapp\.net|c\.us|lid)$")
+_PHONE = re.compile(r"^\+?[\d\s().-]+$")
 
 
 def normalize_number(value):
     """JID or phone string -> digits only ('1416...@s.whatsapp.net'
-    and '+1 (416) ...' both become '1416...')."""
-    return _DIGITS.sub("", str(value or "").split("@")[0].split(":")[0])
+    and '+1 (416) ...' both become '1416...'). Anything else — junk
+    wrapped around digits, unknown domains — returns "" so it can
+    never match the paired number (Neon trust-core)."""
+    text = str(value or "").strip()
+    if "@" in text:
+        match = _JID.match(text)
+        return match.group(1) if match else ""
+    if not _PHONE.match(text):
+        return ""
+    digits = re.sub(r"\D", "", text)
+    return digits if 5 <= len(digits) <= 15 else ""
 
 
 def mask_number(value):
@@ -91,10 +103,13 @@ class WhatsAppControl:
         self.refuse_strangers = refuse_strangers
         self.clock = clock
         self.context = context
-        self.sent_ids = set()
-        self.seen_ids = set()
-        self.pending_confirms = {}  # hash -> {sender, verdict, expires}
+        # Ordered bounded dedup: evict OLDEST ids, never arbitrary
+        # recent ones (a set slice replayed fresh commands).
+        self.sent_ids = OrderedDict()
+        self.seen_ids = OrderedDict()
         self.checkpoints = {}  # hash -> staged protected checkpoint
+        self._proposal_limiter = RateLimiter(min_gap=0, per_minute=20,
+                                             clock=clock)
 
     # -- authorization -------------------------------------------------
     def authorized(self, sender):
@@ -109,14 +124,15 @@ class WhatsAppControl:
     def handle(self, event):
         """Bridge message event -> reply dict {to, text, image?} or
         None for silence. Never raises on bad input."""
+        if not isinstance(event, dict):
+            return None
         msg_id = event.get("id") or ""
         if msg_id:
             if msg_id in self.seen_ids or msg_id in self.sent_ids:
                 return None
-            self.seen_ids.add(msg_id)
-            if len(self.seen_ids) > 2000:
-                self.seen_ids = set(list(self.seen_ids)[-1000:])
-        text = (event.get("text") or "").strip()
+            self._remember(self.seen_ids, msg_id)
+        raw_text = event.get("text")
+        text = raw_text.strip() if isinstance(raw_text, str) else ""
         if text.startswith(REPLY_MARKER):
             return None  # our own reply echoed in self-chat
         sender = event.get("from") or event.get("remoteJid") or ""
@@ -134,8 +150,10 @@ class WhatsAppControl:
         try:
             reply = self._dispatch(sender, text,
                                    bool(event.get("hasImage")))
-        except Exception as exc:  # plain failure, never a crash loop
-            reply = f"That failed: {exc}"
+        except Exception:  # plain failure, never a crash loop; the
+            # raw exception (paths, internals) stays off WhatsApp
+            reply = ("That failed on the laptop. Nothing was signed; "
+                     "check the app log.")
         if reply is None:
             return None
         if isinstance(reply, dict):
@@ -149,9 +167,15 @@ class WhatsAppControl:
         return {"to": event.get("remoteJid") or event.get("from") or "",
                 "text": REPLY_MARKER + text}
 
+    @staticmethod
+    def _remember(store, msg_id, cap=2000):
+        store[msg_id] = True
+        while len(store) > cap:
+            store.popitem(last=False)
+
     def note_sent(self, msg_id):
         if msg_id:
-            self.sent_ids.add(msg_id)
+            self._remember(self.sent_ids, msg_id)
 
     # -- dispatch ------------------------------------------------------
     def _dispatch(self, sender, text, has_image):
@@ -238,8 +262,23 @@ class WhatsAppControl:
         if not self.identity or not self.transport:
             return ("Queueing needs the laptop node identity; it is "
                     "not loaded here. Nothing was signed.")
+        if self.policy is None:
+            return ("Queueing needs the laptop policy; it is not "
+                    "loaded here. Nothing was signed.")
+        if not isinstance(task, str) or not task.strip():
+            return "Queue needs a task description. Nothing was signed."
+        if len(task) > 4000 or any(
+                ord(c) < 32 and c not in "\n\t" for c in task):
+            return ("Task too long or contains control characters. "
+                    "Nothing was signed.")
+        if not self._proposal_limiter.allow():
+            return ("Too many queued proposals this minute; wait and "
+                    "retry. Nothing was signed.")
         job_type = whatsapp.QUEUE_KINDS.get(kind) or (
             "schedule" if kind == "schedule" else None)
+        if job_type is None:
+            return (f"Unknown queue kind {kind!r}. Try render, "
+                    "kaggle, cloud, worker, research, schedule.")
         if job_type == "render_batch":
             payload = {"prompt": task, "project": "jero-terminal",
                        "jtpixel": True, "images": 4,
@@ -261,7 +300,7 @@ class WhatsAppControl:
             when, _, goal = task.partition(" ")
             payload = {"when": when, "goal": goal, "queued_via": "whatsapp"}
             cost = {}
-        else:  # research
+        else:  # research (kind validated above)
             payload = {"topic": task, "queued_via": "whatsapp"}
             cost = {"minutes": 30}
         envelope = envelope_mod.make_envelope(
@@ -349,10 +388,25 @@ class WhatsAppControl:
     def _pending(self):
         if not self.transport:
             return "No job transport loaded here."
-        decided = {d.get("envelope_hash")
-                   for d in self.transport.decisions()}
-        pending = [p for p in self.transport.pending()
-                   if p.get("envelope_hash") not in decided]
+        # Only VERIFIED trusted decisions hide a proposal: an
+        # untrusted/invalid decision must not bury pending work.
+        proposals = {p.get("envelope_hash"): p
+                     for p in self.transport.pending()
+                     if isinstance(p, dict)}
+        decided = set()
+        for d in self.transport.decisions():
+            env = proposals.get(d.get("envelope_hash")) \
+                if isinstance(d, dict) else None
+            if env is None:
+                continue
+            ok, _ = envelope_mod.verify_decision(
+                d, env, now=int(self.clock()))
+            if ok and (policy_mod.decision_satisfies(
+                    d, policy_mod.classify(env, self.policy)[0],
+                    self.policy)
+                    or policy_mod.denial_satisfies(d, self.policy)):
+                decided.add(d["envelope_hash"])
+        pending = [p for h, p in proposals.items() if h not in decided]
         if not pending:
             return "No approvals waiting."
         lines = [f"{len(pending)} waiting:"]
@@ -364,33 +418,50 @@ class WhatsAppControl:
         return "\n".join(lines)
 
     def _find(self, prefix):
-        matches = [p for p in self.transport.proposals()
-                   if p["envelope_hash"].startswith(prefix)]
-        return matches
+        prefix = str(prefix or "").strip().lower()
+        if len(prefix) < 8 or not re.fullmatch(r"[0-9a-f]+", prefix):
+            return []
+        return [p for p in self.transport.proposals()
+                if isinstance(p, dict)
+                and str(p.get("envelope_hash", "")).startswith(prefix)]
 
     def _decide(self, sender, prefix, verdict, reason, confirm):
         if not self.identity or not self.transport:
             return ("Signing needs the laptop approver identity; not "
                     "loaded here. Nothing was signed.")
+        if len(str(prefix or "").strip()) < 8:
+            return ("Hash prefix too short: use at least 8 hex "
+                    "characters from pending.")
         matches = self._find(prefix)
         if len(matches) != 1:
             return f"Hash prefix matches {len(matches)} proposals."
         envelope = matches[0]
-        ok, problems = envelope_mod.verify_envelope(envelope)
+        ok, problems = envelope_mod.verify_envelope(
+            envelope, now=int(self.clock()))
         if not ok:
             return "Envelope invalid: " + "; ".join(problems)
+        prior = self._prior_state(envelope)
+        if prior:
+            return prior
         tier, _ = policy_mod.classify(envelope, self.policy)
         if verdict == "approve" and policy_mod.is_protected(envelope, tier):
             # Owner-only: WhatsApp stages a pause-and-resume
             # checkpoint, never signs (Astra #2, Gemini #8). The
             # exact envelope stays pending; desktop owner review
             # resumes it, checkpoint expiry voids the staging.
-            expires = int(self.clock()) + CONFIRM_WINDOW_SECONDS
-            self.checkpoints[envelope["envelope_hash"]] = {
-                "envelope_hash": envelope["envelope_hash"],
-                "job_type": envelope["job_type"], "tier": tier,
-                "staged_by": mask_number(sender),
-                "expires_at": expires, "state": "waiting-desktop"}
+            self._prune_checkpoints()
+            existing = self.checkpoints.get(envelope["envelope_hash"])
+            if existing is None:
+                if len(self.checkpoints) >= 100:
+                    return ("Too many staged checkpoints; review on "
+                            "the laptop first. Nothing was signed.")
+                expires = int(self.clock()) + CONFIRM_WINDOW_SECONDS
+                self.checkpoints[envelope["envelope_hash"]] = {
+                    "envelope_hash": envelope["envelope_hash"],
+                    "job_type": envelope["job_type"], "tier": tier,
+                    "staged_by": mask_number(sender),
+                    "expires_at": expires, "state": "waiting-desktop"}
+            # Repeated approve never extends the staging expiry.
             return (f"Protected {envelope['job_type']} "
                     f"{envelope['envelope_hash'][:16]}… tier={tier} "
                     "checkpoint staged, not signed — stays pending "
@@ -399,6 +470,46 @@ class WhatsAppControl:
                     f"expires in {CONFIRM_WINDOW_SECONDS // 60} min). "
                     "WhatsApp cannot approve it; nothing was signed.")
         return self._sign(envelope, verdict, reason, tier)
+
+    def _prior_state(self, envelope):
+        """Plain refusal when the proposal already has a terminal
+        result or a verified trusted decision — no competing
+        decisions over decided work."""
+        ref = envelope["envelope_hash"]
+        results = getattr(self.transport, "results", None)
+        if results:
+            for r in results():
+                if isinstance(r, dict) \
+                        and r.get("envelope_hash") == ref \
+                        and r.get("status") in ("done", "failed",
+                                                "rejected") \
+                        and not (isinstance(r.get("detail"), dict)
+                                 and r["detail"].get("dry_run")):
+                    return (f"Already {r['status']}: "
+                            f"{ref[:16]}… is finished; no new "
+                            "decision signed.")
+        decisions = getattr(self.transport, "decisions", None)
+        if decisions:
+            tier, _ = policy_mod.classify(envelope, self.policy)
+            for d in decisions():
+                if not isinstance(d, dict) \
+                        or d.get("envelope_hash") != ref:
+                    continue
+                ok, _ = envelope_mod.verify_decision(
+                    d, envelope, now=int(self.clock()))
+                if ok and (policy_mod.denial_satisfies(d, self.policy)
+                           or policy_mod.decision_satisfies(
+                               d, tier, self.policy)):
+                    return (f"Already decided ({d.get('verdict')} by "
+                            f"{d.get('approver')}): {ref[:16]}…; no "
+                            "competing decision signed.")
+        return None
+
+    def _prune_checkpoints(self):
+        now = int(self.clock())
+        for ref in [r for r, cp in self.checkpoints.items()
+                    if now > cp.get("expires_at", 0)]:
+            del self.checkpoints[ref]
 
     def resume_checkpoint(self, envelope_hash, *, owner_local=False,
                           now=None):
@@ -415,6 +526,22 @@ class WhatsAppControl:
         if now > cp["expires_at"]:
             del self.checkpoints[envelope_hash]
             return {"resumed": False, "reason": "checkpoint expired"}
+        if self.transport is not None:
+            matches = [p for p in self.transport.proposals()
+                       if isinstance(p, dict)
+                       and p.get("envelope_hash") == envelope_hash]
+            if len(matches) != 1:
+                return {"resumed": False,
+                        "reason": "staged proposal no longer present"}
+            ok, problems = envelope_mod.verify_envelope(
+                matches[0], now=now)
+            if not ok:
+                return {"resumed": False,
+                        "reason": "envelope invalid: "
+                                  + "; ".join(problems)}
+            prior = self._prior_state(matches[0])
+            if prior:
+                return {"resumed": False, "reason": prior}
         cp["state"] = "resumed-for-owner-review"
         return {"resumed": True, **cp}
 
@@ -426,19 +553,34 @@ class WhatsAppControl:
                 "on the laptop; other work: approve <hash>.")
 
     def _sign(self, envelope, verdict, reason, tier):
-        role = "jero" if tier == "jero" else "mya"
+        if self.policy is None:
+            return ("Not signed: laptop policy is not loaded here; "
+                    "fail closed rather than classify against "
+                    "defaults.")
+        # Stamp the role this identity is ACTUALLY trusted for,
+        # never the tier's role by assumption.
+        role = None
+        for candidate in ("jero", "mya"):
+            if self.identity.node_id in policy_mod.trusted_approvers(
+                    self.policy, candidate):
+                role = candidate
+                break
+        if role is None:
+            return (f"Not signed: this laptop identity "
+                    f"({self.identity.node_id}) is not registered in "
+                    "trusted_approvers. Register it on the laptop "
+                    "(node.cli approver) — fail closed until then.")
         decision = envelope_mod.make_decision(
-            self.identity, envelope, verdict, role, reason=reason)
+            self.identity, envelope, verdict, role, reason=reason,
+            now=int(self.clock()))
         satisfied = (policy_mod.denial_satisfies(decision, self.policy)
                      if verdict == "reject" else
                      policy_mod.decision_satisfies(decision, tier,
                                                    self.policy))
         if not satisfied:
             return (f"Not signed: this laptop identity "
-                    f"({self.identity.node_id}) is not registered in "
-                    f"trusted_approvers.{role}. Register it on the "
-                    "laptop (node.cli approver) — fail closed until "
-                    "then.")
+                    f"({self.identity.node_id}) is trusted as {role}, "
+                    f"which does not cover {tier} tier. Fail closed.")
         self.transport.put_decision(decision)
         return (f"{verdict}d {envelope['job_type']} "
                 f"{envelope['envelope_hash'][:16]}… as {role}, signed "

@@ -512,13 +512,20 @@ def sign_skill(identity, skill):
             "signature": identity.sign(bytes.fromhex(digest))}
 
 
-def propose_skill_job(identity, name, description, body, is_new=True):
+def propose_skill_job(identity, name, description, body, is_new=True,
+                      existing_skill_sha256=None):
     render_skill(name, description, body)  # validate before signing
-    return env.make_envelope(identity, "skill_write", {
+    payload = {
         "skill": name, "description": description,
         "body_sha256": hashlib.sha256(body.encode()).hexdigest(),
         "new_skill": bool(is_new),
-        "approval": "jero first approval" if is_new else "mya refinement"})
+        "approval": "jero first approval" if is_new else "mya refinement"}
+    if not is_new and existing_skill_sha256:
+        # Refinement tier requires the existing skill's hash pinned
+        # in the signed payload; without it policy treats the job
+        # as a new skill (Jero first approval).
+        payload["existing_skill_sha256"] = existing_skill_sha256
+    return env.make_envelope(identity, "skill_write", payload)
 
 # --- Skills hub (0.11): local index + import review queue ----------
 # No remote hub fetch: the index is built from local skills plus

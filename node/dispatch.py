@@ -71,7 +71,7 @@ class SignedDispatch:
         decisions = [d for d in self.transport.decisions()
                      if d.get("envelope_hash") == envelope["envelope_hash"]]
         for decision in decisions:
-            ok, _ = envelope_mod.verify_decision(decision, envelope)
+            ok, _ = envelope_mod.verify_decision(decision, envelope, now=now)
             if ok and policy_mod.denial_satisfies(decision, self.policy):
                 result = envelope_mod.make_result(
                     self.identity, envelope, "rejected",
@@ -85,7 +85,7 @@ class SignedDispatch:
                     "rejected by trusted approver "
                     f"{decision.get('approver')}")
         approved = tier == "auto" or any(
-            envelope_mod.verify_decision(d, envelope)[0]
+            envelope_mod.verify_decision(d, envelope, now=now)[0]
             and policy_mod.decision_satisfies(d, tier, self.policy)
             for d in decisions)
         if (queue_decision and envelope["job_type"] == job_type
@@ -93,7 +93,7 @@ class SignedDispatch:
                 and queue_decision.get("approver_public_key") == self.identity.public_key.hex()
                 and queue_decision.get("role") in ("jero", "mya")
                 and queue_decision.get("verdict") == "approve"
-                and envelope_mod.verify_decision(queue_decision, envelope)[0]
+                and envelope_mod.verify_decision(queue_decision, envelope, now=now)[0]
                 and policy_mod.TIER_RANK.get(queue_decision.get("role"), -1)
                 >= policy_mod.TIER_RANK[tier]):
             # Saved local-owner queue approval (VM action or pending
@@ -118,6 +118,43 @@ class SignedDispatch:
             claim(self.transport.root, envelope)
         except ReviewRequired as exc:
             raise DispatchRefused(str(exc)) from exc
+        # Inside the claim fence, re-check what could have landed
+        # between the approval scan and the claim (Neon trust-core):
+        # a trusted veto or terminal result now wins, recorded.
+        existing = self.transport.result_for(envelope["envelope_hash"])
+        if existing and existing.get("status") in ("done", "failed",
+                                                   "rejected"):
+            raise DispatchRefused(
+                f"already {existing['status']}; refusing duplicate "
+                "execution")
+        for decision in self.transport.decisions():
+            if decision.get("envelope_hash") != envelope["envelope_hash"]:
+                continue
+            ok, _ = envelope_mod.verify_decision(decision, envelope,
+                                                 now=now)
+            if ok and policy_mod.denial_satisfies(decision, self.policy):
+                result = envelope_mod.make_result(
+                    self.identity, envelope, "rejected",
+                    f"{job_type} rejected by trusted approver",
+                    {"tier": tier, "policy_reasons": reasons}, now=now)
+                self.transport.put_result(result)
+                self._ledger("result", result["result_hash"],
+                             {"envelope": envelope["envelope_hash"],
+                              "status": "rejected"})
+                raise DispatchRefused(
+                    "rejected by trusted approver "
+                    f"{decision.get('approver')}")
+        ok, problems = envelope_mod.verify_envelope(envelope, now=now)
+        if not ok:
+            result = envelope_mod.make_result(
+                self.identity, envelope, "failed",
+                f"{job_type} refused inside claim fence",
+                {"tier": tier, "policy_reasons": reasons,
+                 "error": "; ".join(problems)[:300]}, now=now)
+            self.transport.put_result(result)
+            raise DispatchRefused(
+                "envelope invalid inside claim fence: "
+                + "; ".join(problems))
         try:
             detail = handler(envelope) or {}
         except Exception as exc:

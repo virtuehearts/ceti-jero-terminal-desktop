@@ -196,7 +196,9 @@ class PolicyTests(unittest.TestCase):
         repeat = self.make("schedule",
                            {"action": "repeat", "approved_ref": "abc"}, {})
         create = self.make("schedule", {"action": "create"}, {})
-        self.assertEqual(self.tier(repeat), "auto")
+        # approved_ref is self-declared and unverifiable in
+        # classify: repeats need Mya approval (Neon trust-core).
+        self.assertEqual(self.tier(repeat), "mya")
         self.assertEqual(self.tier(create), "mya")
 
 
