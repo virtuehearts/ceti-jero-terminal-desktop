@@ -1591,7 +1591,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       let ccState = null;
       function renderHome(cc) {
         if (!cc) return;
-        ccState = cc;
+        // The media element is authoritative even between dashboard polls.
+        ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
         $("ccBrief").replaceChildren(
           ...(cc.briefing || []).map((line) => el("p", line)),
         );
@@ -1876,25 +1877,60 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          playback elements; silent = labelled idle breathing pattern,
          never faked speech levels. Music scopes stay cyan/distinct. */
       const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,
-        hook(el){
-          if(!el||el.dataset.waveHooked)return;el.dataset.waveHooked="1";
-          const ensure=()=>{
+        active:null, serial:0, acknowledgements:Promise.resolve(),
+        report(session,event){
+          const {filename,clipId}=session;
+          if(!api || !filename?.startsWith("voice-local-"))return;
+          this.acknowledgements=this.acknowledgements.then(async()=>{
+            const reply=await api.execute({action:"voiceAck",filename,clipId,event});
+            if(!reply?.ok)throw Error();
+          }).catch(()=>notice("Voice acknowledgement failed"));
+        },
+        finish(session,event){
+          if(!session || this.active!==session)return;
+          this.active=null;
+          this.speaking=false;
+          this.level=0;
+          this.analyser=null;
+          if(session.started)this.report(session,event);
+        },
+        hook(el,filename){
+          if(!el || el.dataset.waveHooked)return;
+          el.dataset.waveHooked="1";
+          let analyser=null,session=null;
+          el.addEventListener("play",()=>{
+            if(el.paused)return;
+            const old=this.active;
+            if(old){
+              this.finish(old,"interrupt");
+              if(old.audio!==el)old.audio.pause();
+            }
+            session={audio:el,filename,clipId:"play-"+(++this.serial),started:false};
+            this.active=session;
             try{
               if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
               if(this.ctx.state==="suspended")this.ctx.resume();
-              if(!el._waveSrc){
-                el._waveSrc=this.ctx.createMediaElementSource(el);
-                this.analyser=this.ctx.createAnalyser();
-                this.analyser.fftSize=512;
-                el._waveSrc.connect(this.analyser);
-                this.analyser.connect(this.ctx.destination);
+              if(!analyser){
+                const next=this.ctx.createAnalyser();
+                next.fftSize=512;
+                next.connect(this.ctx.destination);
+                this.ctx.createMediaElementSource(el).connect(next);
+                analyser=next;
               }
-            }catch(e){/* waveform stays idle-labelled if audio graph unavailable */}
-          };
-          el.addEventListener("play",ensure);
-          el.addEventListener("playing",()=>{this.speaking=true;});
-          ["pause","ended"].forEach(ev=>el.addEventListener(ev,()=>{
-            this.speaking=false;this.level=0;}));
+            }catch(e){/* Playback still reports its state without a trace. */}
+          });
+          el.addEventListener("playing",()=>{
+            if(!session || this.active!==session || el.paused)return;
+            this.analyser=analyser;
+            this.speaking=true;
+            if(!session.started)this.report(session,"playing");
+            session.started=true;
+          });
+          el.addEventListener("pause",()=>{
+            if(el.paused)this.finish(session,el.ended?"ended":"pause");
+          });
+          el.addEventListener("ended",()=>{if(el.ended)this.finish(session,"ended");});
+          el.addEventListener("error",()=>this.finish(session,"error"));
         },
         sample(){
           if(!this.analyser||!this.speaking)return null;
@@ -2098,7 +2134,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           audio.className="voice-clip-audio";audio.hidden=true;
           audio.preload="metadata";
           if(clip.src)audio.src=clip.src;
-          VoiceWave.hook(audio);
           watchPlayback(audio,clip.filename);
           const row=el("div","","vo-row");
           const play=button("PLAY",async()=>{
@@ -2191,15 +2226,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       let voiceEpoch=0, notificationAudio=null, speechChain=Promise.resolve();
       function watchPlayback(audio,filename){
-        if(!filename||!filename.startsWith("voice-local-"))return;
-        for(const event of ["playing","pause","ended","error"])
-          audio.addEventListener(event,()=>api.execute({action:"voiceAck",filename,event})
-            .catch(()=>notice("Voice acknowledgement failed")));
+        VoiceWave.hook(audio,filename);
       }
       $("cutVoice").onclick=async()=>{
+        const active=VoiceWave.active;
+        VoiceWave.finish(active,"interrupt");
+        active?.audio.pause();
         voiceEpoch++;
         document.querySelectorAll("audio.voice-clip-audio").forEach(a=>a.pause());
         notificationAudio?.pause();
+        await VoiceWave.acknowledgements;
         await api.execute({action:"voiceControl",interrupt:true});
       };
       function autoVoice(msgs,message){

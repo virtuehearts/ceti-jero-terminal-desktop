@@ -17,7 +17,7 @@ class Resident:
         self.proc = self.thread = self.active = None
         self.epoch = 0
         self.closed = False
-        self.playing = None
+        self.playing = self.play_id = None
         self.last_event = None
         self._env_key = None
 
@@ -49,7 +49,7 @@ class Resident:
         with self.lock:
             self.closed |= close
             self.epoch += 1
-            self.playing = None
+            self.playing = self.play_id = None
             while not self.jobs.empty():
                 self.jobs.get_nowait()[-1].cancel()
             if self.active:
@@ -59,15 +59,17 @@ class Resident:
             if close:
                 self.jobs.put(None)
 
-    def ack(self, name, event):
-        if event not in ('playing', 'ended', 'pause', 'error'):
+    def ack(self, name, event, clip_id=None):
+        if event not in ('playing', 'ended', 'pause', 'error', 'interrupt'):
             raise ValueError("Invalid audio event")
         with self.lock:
             if event == 'playing':
-                self.playing = name
-            elif self.playing == name:
-                self.playing = None
-            self.last_event = (name, event)
+                self.playing, self.play_id = name, clip_id
+            elif self.playing == name and self.play_id == clip_id:
+                self.playing = self.play_id = None
+            else:
+                return
+            self.last_event = (name, event, clip_id)
 
     @staticmethod
     def _read(stream, replies):
