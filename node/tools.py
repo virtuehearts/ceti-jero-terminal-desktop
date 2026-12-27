@@ -1,0 +1,78 @@
+"""Safe tool registry (0.11): allowlisted, scoped, tiered.
+
+Every tool names its approval tier and scope in code. Read tools are
+auto within approved roots; writes/dev/test/router sends are mya;
+publish/spend/destructive tools do not exist here at all — those stay
+signed job types under owner-only policy, never direct tool calls.
+"""
+import json, re
+from pathlib import Path
+from . import devmode, isolation
+
+TOOLS = {
+    "files_read": {"tier": "auto", "scope": "approved roots, text only"},
+    "files_write": {"tier": "mya", "scope": "approved roots, no .git/creds"},
+    "git_branch": {"tier": "mya", "scope": "mya/* branches, never push"},
+    "test_runner": {"tier": "mya", "scope": "allowlisted checks, isolated first"},
+    "gallery_list": {"tier": "auto", "scope": "gallery sidecars read-only"},
+    "music_track": {"tier": "auto", "scope": "local synth preset/track list"},
+    "schedule_list": {"tier": "auto", "scope": "read schedules"},
+    "schedule_create": {"tier": "mya", "scope": "signed schedule proposal"},
+    "router_send": {"tier": "mya", "scope": "sealed relay envelope, allowlisted peer"},
+    "memory_search": {"tier": "auto", "scope": "FTS5 daily/curated/sessions"},
+    "vault_request": {"tier": "mya", "scope": "provider allowlist; key stays in vault"},
+    "render": {"tier": "auto<=32, mya<=128", "scope": "signed render job"},
+    "research": {"tier": "auto<=60min", "scope": "signed research job"},
+    "cloud_inference": {"tier": "free auto<=20k, mya<=200k", "scope": "explicit provider+model via vault"},
+    "kaggle": {"tier": "mya<=4 GPU-h", "scope": "signed Kaggle job"},
+}
+FORBIDDEN = {"publish", "spend", "destructive", "shell", "eval"}
+
+def tool_tier(name):
+    if name in FORBIDDEN:
+        raise ValueError(f"tool {name} does not exist by design")
+    if name not in TOOLS: raise ValueError(f"unknown tool {name}")
+    return TOOLS[name]["tier"]
+
+def _scoped(path, approved_roots):
+    target = Path(path).resolve()
+    roots = [Path(r).resolve() for r in approved_roots]
+    if not any(target == r or r in target.parents for r in roots):
+        raise ValueError("path outside approved roots")
+    if ".git" in target.parts or target.name in ("identity.dat", ".env"):
+        raise ValueError("protected path refused")
+    return target
+
+def files_read(path, approved_roots, max_chars=20000):
+    target = _scoped(path, approved_roots)
+    return {"path": str(target),
+            "text": target.read_text("utf8", "replace")[:max_chars]}
+
+def files_write(path, content, approved_roots):
+    target = _scoped(path, approved_roots)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, "utf8")
+    return {"path": str(target), "bytes": len(content.encode())}
+
+def git_branch(repo, branch):
+    if branch in devmode.PROTECTED_BRANCHES or \
+            not re.fullmatch(r"mya/[A-Za-z0-9._-]+", branch or ""):
+        raise ValueError("branches are mya/* only; merge/push is Jero")
+    return {"repo": str(repo), "branch": branch, "pushed": False,
+            "note": "branch prepared by dev commit flow; no push tool"}
+
+def test_runner(repo, approved_roots, check="compile", **kw):
+    return isolation.run_check(repo, approved_roots, check, **kw)
+
+def gallery_list(root):
+    root = Path(root); out = []
+    if root.exists():
+        for sidecar in sorted(root.rglob("*.json"))[:200]:
+            try: meta = json.loads(sidecar.read_text("utf8"))
+            except (ValueError, OSError): continue
+            if isinstance(meta, dict) and ("prompt" in meta or
+                                           "envelope_hash" in meta):
+                out.append({"sidecar": str(sidecar.relative_to(root)),
+                            "prompt": str(meta.get("prompt", ""))[:120],
+                            "envelope_hash": meta.get("envelope_hash", "")})
+    return {"items": out, "count": len(out)}

@@ -214,3 +214,22 @@ def replan_failed(specs, failed_step, *, max_replans=2, replans_done=0):
                          [d + suffix for d in s["depends_on"]
                           if d in affected]))
     return out, f"replan {replans_done + 1}/{max_replans} for {failed_step}"
+
+
+# Planner -> tool registry mapping (0.11): every planned job type
+# names the allowlisted tool that would carry it, with its tier.
+TOOL_FOR_JOB = {
+    "render_batch": "render", "research": "research",
+    "cloud_inference": "cloud_inference", "kaggle_launch": "kaggle",
+    "dev_task": "test_runner", "schedule": "schedule_create",
+    "image_edit": "render", "story_edit": "files_write",
+    "qemu_worker": "test_runner", "custom": "router_send",
+}
+
+def tool_for_step(spec):
+    from . import tools as tools_mod
+    name = TOOL_FOR_JOB.get(spec.get("job_type"))
+    if name is None:
+        raise ValueError(f"no allowlisted tool for {spec.get('job_type')}")
+    return {"tool": name, "tier": tools_mod.tool_tier(name),
+            "scope": tools_mod.TOOLS[name]["scope"]}

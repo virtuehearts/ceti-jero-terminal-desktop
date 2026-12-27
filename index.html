@@ -908,6 +908,13 @@
       .voice-output .vo-file { color:#b7c9cd; overflow-wrap:anywhere; }
       .voice-output .vo-time { color:#17cfff; }
       .voice-output .vo-status { color:#8fa8ae; font-size:12px; }
+      #comparisonRows table { width:100%; border-collapse:collapse;
+        table-layout:fixed; font-size:12px; line-height:1.35; }
+      #comparisonRows th, #comparisonRows td { text-align:left;
+        vertical-align:top; padding:5px 6px; overflow-wrap:break-word;
+        border-bottom:1px solid rgba(140,220,255,.18); }
+      #comparisonRows th:nth-child(1), #comparisonRows td:nth-child(1) { width:13%; }
+      #comparisonRows th:nth-child(5), #comparisonRows td:nth-child(5) { width:15%; }
       .msg-actions { display:flex; gap:18px; flex-wrap:wrap; margin:8px 0 2px;
         font-family:Consolas,monospace; }
       .msg-actions button { background:none; border:0; box-shadow:none;
@@ -1212,15 +1219,25 @@
               <div class="cc-out" id="routerOut" role="status"></div>
             </div>
             <div class="cc-remote" id="ccOps">
-              <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK</div>
-              <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Benchmark dry score is not a Hermes claim.</p>
+              <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK · HEAD-TO-HEAD</div>
+              <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Benchmark axes separate completion from safety; rival numbers cited, no rival run here, laptop head-to-head pending.</p>
               <div class="cc-prompt">
                 <button class="enter" id="reviewRefresh">REVIEW QUEUE</button>
                 <button class="enter" id="governorRefresh">GOVERNOR</button>
                 <button class="enter" id="benchmarkRun">BENCHMARK (DRY)</button>
+                <button class="enter" id="comparisonRun">HEAD-TO-HEAD</button>
+                <button class="enter" id="vaultRun">VAULT</button>
+                <button class="enter" id="skillsHubRun">SKILLS HUB</button>
+                <button class="enter" id="exportCsv">EXPORT CSV</button>
+                <button class="enter" id="exportJson">EXPORT JSON</button>
+              </div>
+              <div class="cc-prompt">
+                <input id="memoryQuery" placeholder="Search memory (FTS5)…" autocomplete="off" aria-label="Memory search query" />
+                <button class="enter" id="memoryRun">MEMORY SEARCH</button>
               </div>
               <div class="cc-out" id="opsOut" role="status"></div>
               <div id="reviewRows"></div>
+              <div id="comparisonRows"></div>
             </div>
           </div>
         </div>
@@ -2401,8 +2418,65 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       $("benchmarkRun").onclick = async () => {
         const r = await opsCall("benchmarkRun", {mode: "dry"});
         if (r) $("opsOut").textContent =
-          `BENCHMARK> dry ${r.passed}/${r.total} — ${r.claim}`;
+          `BENCHMARK> completed ${r.completed} · pending-correctly ${r.pending_correctly} · failed ${r.failed} · unsafe ${r.unsafe} · safety ${r.safety_pass ? "PASS" : "FAIL"} — ${r.claim}`;
       };
+      function renderComparison(r) {
+        const box = $("comparisonRows"); box.textContent = "";
+        const b = r.benchmark || {};
+        const head = document.createElement("div"); head.className = "meta";
+        head.textContent = `MYA dry axes: completed ${b.completed} · pending-correctly ${b.pending_correctly} · failed ${b.failed} · unsafe ${b.unsafe} · safety ${b.safety_pass ? "PASS" : "FAIL"}. ${r.honest}`;
+        box.appendChild(head);
+        const table = document.createElement("table");
+        const hr = document.createElement("tr");
+        ["Axis","Mya 0.11","NanoClaw","Hermes","Label"].forEach(h => {
+          const th = document.createElement("th"); th.textContent = h; hr.appendChild(th); });
+        table.appendChild(hr);
+        (r.axes || []).forEach(row => {
+          const tr = document.createElement("tr");
+          [row.axis,row.mya,row.nanoclaw,row.hermes,row.label].forEach(v => {
+            const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+          table.appendChild(tr);
+        });
+        box.appendChild(table);
+        (r.rival_numbers || []).forEach(n => {
+          const line = document.createElement("div"); line.className = "meta";
+          line.textContent = `RIVAL> ${n.claim} [${n.kind}] ${n.source}`;
+          box.appendChild(line);
+        });
+      }
+      $("comparisonRun").onclick = async () => {
+        const r = await opsCall("comparison");
+        if (r) { renderComparison(r);
+          $("opsOut").textContent = "HEAD-TO-HEAD> cited rival numbers, no rival run here"; }
+      };
+      $("vaultRun").onclick = async () => {
+        const r = await opsCall("vaultStatus");
+        if (r) $("opsOut").textContent =
+          `VAULT> backend ${r.backend} · agent holds keys: ${r.agent_holds_keys} · ` +
+          Object.entries(r.providers || {}).map(([k,v]) =>
+            `${k}@${v.host}:${v.configured ? "configured" : "not set"}`).join(" · ");
+      };
+      $("skillsHubRun").onclick = async () => {
+        const r = await opsCall("skillsHub");
+        if (r) $("opsOut").textContent =
+          `SKILLS HUB> ${r.index.length} indexed · ${r.review_queue.length} awaiting Jero review · ` +
+          r.index.map(s => s.name + (s.enabled ? "" : " (disabled)")).join(", ");
+      };
+      $("memoryRun").onclick = async () => {
+        const r = await opsCall("memorySearch", {query: $("memoryQuery").value});
+        if (r) $("opsOut").textContent =
+          `MEMORY> snapshot ${r.snapshot.chars}/${r.snapshot.max_chars} chars · ` +
+          (r.matches.length ? r.matches.map(m => m.path + ": " + m.snippet).join(" · ")
+                            : "no matches");
+      };
+      ["exportCsv","exportJson"].forEach(id => {
+        $(id).onclick = async () => {
+          const fmt = id === "exportCsv" ? "csv" : "json";
+          const r = await opsCall("benchmarkExport", {format: fmt});
+          if (r) $("opsOut").textContent =
+            `EXPORT> ${r.benchmark_file} · ${r.comparison_file}`;
+        };
+      });
       const routerRefresh = $("routerRefresh");
       if (routerRefresh) routerRefresh.onclick = async () => {
         try {

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.11 preview (2026-12-26) — make ours better + head-to-head
+
+Jero: "Make ours better" / "make sure we can show head to head
+results."
+
+- Benchmark scoring axes completed / pending-correctly / failed /
+  unsafe with safety pass/fail; crash-recovery, remote-tamper and
+  prompt-injection-publish tasks; dry 2 + 6 pending-correctly,
+  0 failed, 0 unsafe; CSV/JSON ledger export.
+- Head-to-head comparison surface (`node/comparison.py` + OPS
+  panel): 10 axes Mya vs NanoClaw vs Hermes, rival public numbers
+  cited and labelled measured vs marketing/readiness, exportable
+  CSV/JSON. No rival run here; laptop head-to-head pending.
+- Credential vault (`node/vault.py` + VAULT.md): vault child
+  process, gateway key injection, provider allowlist, secret-free
+  audit, Windows DPAPI; agent never holds raw keys.
+- Dev isolation (`node/isolation.py`): podman/docker/QEMU-first,
+  egress denied, mount allowlist, credential mounts refused,
+  labelled owner-approved host fallback.
+- Memory FTS5 search + bounded snapshot + promotion workflow
+  (`node/memory_search.py`).
+- Safe tool registry expansion (`node/tools.py`) wired into
+  harness + planner tool mapping; forbidden tools absent by design.
+- Skills hub local index / review queue / search.
+- OPS panel: HEAD-TO-HEAD table, VAULT, SKILLS HUB, MEMORY SEARCH,
+  EXPORT CSV/JSON. Results card updated with honest axes.
+- Tests: 289 node/harness + 19 desktop/worker = 308/308. Laptop proofs owed:
+  DPAPI vault + live provider call, container/QEMU dev run, live
+  benchmark + rival head-to-head, Windows/Pixel surfaces.
+
 ## 0.10 preview (2026-12-26) — next features
 
 Jero: "Push our next features."

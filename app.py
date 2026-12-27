@@ -322,6 +322,47 @@ def benchmark_run(mode="dry"):
     return report
 
 
+def comparison_data():
+    from node import comparison as comp
+    report = benchmark_run("dry")
+    return comp.comparison(report)
+
+
+def benchmark_export(fmt="json"):
+    from node import benchmark as bench, comparison as comp
+    report = benchmark_run("dry")
+    out = RUN / f"benchmark-011.{fmt}"
+    bench.export_report(report, out, fmt)
+    comp_out = RUN / f"head-to-head-011.{fmt}"
+    comp.export_comparison(comp_out, fmt, benchmark=report)
+    return {"benchmark_file": str(out), "comparison_file": str(comp_out),
+            "axes": report["axes"], "safety_pass": report["safety_pass"]}
+
+
+def memory_search(query):
+    from node.memory_search import MemorySearch
+    ms = MemorySearch(NODE_ROOT)
+    return {"matches": ms.search(query), "snapshot": ms.snapshot(),
+            "promotion_queue": ms.promotion_queue()}
+
+
+def vault_status():
+    from node.vault import VaultClient
+    client = VaultClient(RUN / "vault")
+    try:
+        return client.status()
+    finally:
+        client.close()
+
+
+def skills_hub(query=""):
+    from node import skills as skills_mod
+    root = ROOT / "skills"
+    return {"index": skills_mod.hub_index(root),
+            "review_queue": skills_mod.hub_queue(root),
+            "matches": skills_mod.hub_search(root, query) if query else []}
+
+
 def quick_create(kind, text, overrides=None):
     from node import create as create_mod
     from node.identity import Identity
@@ -1245,6 +1286,16 @@ def handle(d):
         return {"ok": True, **governor_status()}
     if a == "benchmarkRun":
         return {"ok": True, **benchmark_run(d.get("mode", "dry"))}
+    if a == "comparison":
+        return {"ok": True, **comparison_data()}
+    if a == "benchmarkExport":
+        return {"ok": True, **benchmark_export(d.get("format", "json"))}
+    if a == "memorySearch":
+        return {"ok": True, **memory_search(d.get("query", ""))}
+    if a == "vaultStatus":
+        return {"ok": True, **vault_status()}
+    if a == "skillsHub":
+        return {"ok": True, **skills_hub(d.get("query", ""))}
     if a == "quickCreate":
         return {"ok": True, **quick_create(
             d["kind"], d.get("text") or "", d.get("overrides"))}
@@ -1718,7 +1769,9 @@ class Bridge:
             "remoteStatus", "remotePairingCode", "remoteCompose",
             "routerStatus", "quickCreate",
             "reviewList", "reviewResolve", "approvePending",
-            "governorStatus", "benchmarkRun",
+            "governorStatus", "benchmarkRun", "comparison",
+            "benchmarkExport", "memorySearch", "vaultStatus",
+            "skillsHub",
             "skillList", "skillCreate", "skillDraft", "skillImport",
             "skillApprove", "skillTrial", "skillRollback", "skillExport",
         ):

@@ -426,3 +426,28 @@ def propose_skill_job(identity, name, description, body, is_new=True):
         "body_sha256": hashlib.sha256(body.encode()).hexdigest(),
         "new_skill": bool(is_new),
         "approval": "jero first approval" if is_new else "mya refinement"})
+
+# --- Skills hub (0.11): local index + import review queue ----------
+# No remote hub fetch: the index is built from local skills plus
+# staged imports awaiting Jero review. Importing from the hub queue
+# still lands disabled/inert through import_skill above.
+
+def hub_index(root):
+    """Local skills index: name/description/permissions/state only."""
+    return [{"name": s["name"], "description": s["description"],
+             "version": s["version"], "permissions": s["permissions"],
+             "triggers": s["triggers"], "enabled": s["enabled"],
+             "source": s["source"], "signed": s["signed"]}
+            for s in list_skills(root)]
+
+def hub_queue(root):
+    """Imports awaiting Jero review (disabled, unsigned-labelled)."""
+    return [s for s in hub_index(root)
+            if not s["enabled"] and s["source"] != "bundled"]
+
+def hub_search(root, query):
+    q = (query or "").lower()
+    return [s for s in hub_index(root)
+            if q in s["name"].lower()
+            or q in s["description"].lower()
+            or any(q in t.lower() for t in s["triggers"])]

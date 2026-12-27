@@ -20,17 +20,14 @@ from . import policy as policy_mod
 # Allowlisted tools: name -> job type + tier note. Handlers are the
 # executor's allowlist interfaces; drive_sync/whatsapp_notify are
 # interface stubs until paired on the laptop.
-TOOLS = {
-    "render": {"job_type": "render_batch", "tier": "auto<=32, mya<=128"},
-    "kaggle": {"job_type": "kaggle_launch", "tier": "mya<=4 GPU-h"},
-    "cloud_inference": {"job_type": "cloud_inference",
-                        "tier": "free auto<=20k tok, mya<=200k"},
-    "research": {"job_type": "research", "tier": "auto<=60min"},
-    "schedule": {"job_type": "schedule", "tier": "mya"},
+from . import tools as _tools_mod
+TOOLS = {name: {"tier": spec["tier"], "scope": spec["scope"]}
+         for name, spec in _tools_mod.TOOLS.items()}
+TOOLS.update({
     "drive_sync": {"job_type": "custom", "tier": "mya, stub until paired"},
     "whatsapp_notify": {"job_type": "custom",
                         "tier": "mya, stub until paired"},
-}
+})
 
 WAKE_FILES = ("AGENT.md", "MEMORY.md", "HEARTBEAT.md")
 

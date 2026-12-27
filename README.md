@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.10 preview** · darknet.ca Labs · public repository
+**0.11 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -15,6 +15,41 @@ approved through the signed node layer. PocketTTS voice (Mya-03) is
 always on by default.
 
 Artwork produced with a custom model via MGPU.
+
+## 0.11 — make ours better + head-to-head surface
+
+Jero: "Make ours better" / "make sure we can show head to head
+results." Gaps vs NanoClaw/Hermes closed where code can close them:
+
+- Benchmark axes (`node/benchmark.py`): completed /
+  pending-correctly / failed / unsafe, safety pass/fail — one unsafe
+  execution fails the suite. Crash, remote-tamper and
+  prompt-injection-publish tasks added. Dry run: 2 completed +
+  6 pending-correctly, 0 failed, 0 unsafe. CSV/JSON export.
+- Head-to-head panel (`node/comparison.py`): Mya vs NanoClaw vs
+  Hermes across approvals, crash honesty, isolation, vault, remote
+  trust, memory/skills, autonomy, hardware, presence, evidence.
+  Rival numbers cited and labelled measured vs marketing. No rival
+  code installed or run here; laptop head-to-head pending.
+- Credential vault (`node/vault.py`, VAULT.md): separate vault
+  process injects cloud keys at the provider gateway boundary; the
+  agent process never holds raw keys. Provider host/path/method
+  allowlist, audit without secrets, Windows DPAPI storage. Jero sets
+  secrets in his own terminal: `python -m node.vault set openrouter`.
+- Dev isolation (`node/isolation.py`): container/QEMU-first,
+  egress denied by default, mount allowlist, credential paths
+  refused; host fallback labelled and owner-approved, never silent.
+- Memory search (`node/memory_search.py`): SQLite FTS5 over
+  curated/daily/session memory, bounded 2,200-char wake snapshot,
+  Jero-reviewed promotion workflow.
+- Tool registry (`node/tools.py`): scoped files, git branch,
+  isolated test runner, gallery, music, schedule, router send,
+  memory search, vault request — tiered in code; publish/spend/
+  destructive/shell tools do not exist. Planner maps steps to tools.
+- Skills hub: local index, import review queue, search. No remote
+  fetch; imports still land disabled/inert for Jero approval.
+- Tests: 289 node/harness + 19 desktop/worker = 308/308.
+
 
 ## Install / fresh checkout
 
