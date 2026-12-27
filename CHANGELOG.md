@@ -1,4 +1,4 @@
-## 0.11.28 preview (2026-12-27) — Capabilities + WYSIWYG editor
+## 0.11.30 preview (2026-12-27) — Capabilities + WYSIWYG editor
 
 Capability audit + missing signed tools (CAPABILITIES.md): background
 tasks, image generation/edit already existed; research was
@@ -14,11 +14,40 @@ toolbar, line numbers, README.md markdown preview, sanitized
 preview (no scripts/handlers), signed save with backup/hashes —
 native lightweight editor instead of vendoring Monaco/CodeMirror
 offline. Studio filelist partial-reply map guard. Tests:
-tests/test_01128.py (11 new); 574 passed / 7 Windows-skipped
-(555 discover + 19 desktop/worker). Screenshots fixture-labelled
+tests/test_01130.py (11 new); 590 passed / 7 Windows-skipped
+(571 discover + 19 desktop/worker). Screenshots fixture-labelled
 1366x768 + 390x844 incl. Studio editor, zero overflow/errors.
 Laptop proofs owed: guest browsing, ffmpeg/yt-dlp binaries,
 Windows/RTX/WhatsApp/competitor gates.
+
+## 0.11.29 preview (2026-12-27) — Grok release round
+
+Grok release checklist/results/laptop/credits/limits verified
+against 0.11.27: packaging exclusions and leak surface closed
+for named secrets, README numbers honest with axes separate,
+credits complete for Astra/Grok/Neon. Implemented: known-limits
+and credits sections in RELEASE-CANDIDATE.md, LAPTOP-FIRST-RUN.md
+sheet (allowlisted for packaging), tests/test_release_round.py
+(5 checks, counts not pinned); 579 passed / 7 Windows-skipped
+(560 discover + 19 desktop/worker). Grok credited. Laptop proof owed.
+
+## 0.11.28 preview (2026-12-27) — Neon final verification fixes
+
+Neon's HOLD verdict on 0.11.25 answered gate by gate, merged over
+Astra PR #27 (0.11.27): desktop status strip one row (390px 2x2),
+theme-variable pills (SUN+DEC), unloaded/unknown never green, stray
+model-label paren removed, pre-hydration pills wired at boot;
+body data-tab/data-screen home from first paint (one portrait);
+suggestion why visible at 390px; first-run check #1 from real model
+state, Hide wired at boot, localStorage guarded (lsGet/lsSet);
+Missions queues named distinctly (research vs mission pause, state
+text); world scene/gallery partial-reply src guards; pluralization
+(no (s) strings), pairing TTL 300s pinned by test; MGPU credit on
+Home. Capture harness now also shoots world/images/DEC/first-run
+(11 shots, zero overflow/errors, fixture-labelled, visually
+checked). Tests: tests/test_01128.py (11 new); 574 passed / 7
+Windows-skipped (555 discover + 19 desktop/worker). Neon credited.
+Laptop proof still owed.
 
 ## 0.11.27 preview (2026-12-27) — Astra PR #27 morning UI polish
 

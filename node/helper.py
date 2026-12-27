@@ -13,6 +13,11 @@ SCREENS = ("home", "chat", "tasks", "studio", "sandbox", "world",
            "canvas", "reference", "lab", "voice", "settings")
 
 
+
+def _plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def _n(state, key):
     value = state.get(key)
     return value if isinstance(value, int) and not isinstance(
@@ -55,7 +60,7 @@ def _pool(state):
     if _n(state, "promotions_pending"):
         out.append((3, SCREENS, _chip(
             "memory-review", "Review memory suggestions",
-            f"{_n(state, 'promotions_pending')} suggestion(s) waiting — "
+            f"{_plural(_n(state, 'promotions_pending'), 'suggestion')} waiting — "
             "nothing promotes itself.", "reference")))
     if state.get("heartbeat_stale"):
         out.append((3, SCREENS, _chip(
@@ -64,11 +69,11 @@ def _pool(state):
             "tasks")))
     if running:
         out.append((4, ("home", "tasks", "canvas"), _chip(
-            "running", f"Watch {running} running job(s)",
+            "running", f"Watch {_plural(running, 'running job')}",
             "Something is on the GPU/CPU right now.", "tasks")))
     if queued:
         out.append((5, ("home", "tasks"), _chip(
-            "queued", f"See {queued} queued job(s)",
+            "queued", f"See {_plural(queued, 'queued job')}",
             "They run in order; preempt is yours to call.", "tasks")))
     if state.get("next_schedule"):
         out.append((6, ("home", "tasks"), _chip(
@@ -79,7 +84,8 @@ def _pool(state):
     if gallery and sidecars < gallery:
         out.append((7, ("home", "canvas", "studio"), _chip(
             "sidecars", "Gallery images missing prompts",
-            f"{gallery - sidecars} image(s) have no JSON sidecar.",
+            f"{_plural(gallery - sidecars, 'image')} "
+            f"{'has' if gallery - sidecars == 1 else 'have'} no JSON sidecar.",
             "canvas")))
     if links.get("whatsapp", "not paired") == "not paired":
         out.append((8, ("home", "settings"), _chip(
@@ -120,7 +126,7 @@ def _pool(state):
         "Isolated guests, no NIC by default.", "sandbox")))
     out.append((15, ("studio", "canvas"), _chip(
         "gallery", "Open the gallery",
-        f"{gallery} image(s) on disk with sidecars where recorded.",
+        f"{_plural(gallery, 'image')} on disk with sidecars where recorded.",
         "canvas")))
     out.append((16, ("settings", "home"), _chip(
         "connections", "Connections and pairing",

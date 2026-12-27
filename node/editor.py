@@ -1,4 +1,4 @@
-"""WYSIWYG + code editor backend (0.11.28).
+"""WYSIWYG + code editor backend (0.11.30).
 
 FrontPage/Dreamweaver-style visual editing without a heavy vendored
 editor: Monaco/CodeMirror would add megabytes and a build chain to

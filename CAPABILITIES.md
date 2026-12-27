@@ -1,4 +1,4 @@
-# Capabilities — what desktop Mya can actually do (0.11.28)
+# Capabilities — what desktop Mya can actually do (0.11.30)
 
 Plain answer to "can she run background tasks, search the web in a
 VM, research YouTube automatically, use ffmpeg / image models, and

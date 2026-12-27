@@ -1,4 +1,4 @@
-"""Workbench capabilities (0.11.28): web/YouTube research, ffmpeg
+"""Workbench capabilities (0.11.30): web/YouTube research, ffmpeg
 media, HTML edit+preview — as signed, tiered jobs, never shell.
 
 Audit truth this module encodes:
@@ -153,7 +153,7 @@ def web_research_plan(payload):
 def _fetch(url, opener=None, max_bytes=512_000, timeout=30):
     _public_https(url)
     req = urllib.request.Request(
-        url, headers={"User-Agent": "CETI-Mya-research/0.11.28"})
+        url, headers={"User-Agent": "CETI-Mya-research/0.11.30"})
     open_fn = opener or urllib.request.urlopen
     with open_fn(req, timeout=timeout) as resp:
         final = getattr(resp, "geturl", lambda: url)()

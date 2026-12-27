@@ -858,12 +858,16 @@
       .cc-brief p { margin: 8px 0; line-height: 1.55; font-size: 16px; }
       #plainStatus { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
       #plainStatus { margin:8px 12px 0; }
-      #plainStatus .status-pill { border:1px solid #6f929b; padding:5px 9px;
-        font-size:13px; line-height:1.35; min-height:44px; background:#22343d;
-        color:#b7f2f1; cursor:pointer; text-align:left; }
-      #plainStatus .status-pill[data-level="ok"] { border-color:#39ff9c; }
-      #plainStatus .status-pill[data-level="warn"] { border-color:#ffca75; color:#ffca75; }
-      #plainStatus .status-pill[data-level="muted"] { opacity:.75; }
+      #plainStatus .status-pill { border:1px solid var(--jt-screen-line,#6f929b);
+        padding:5px 9px; font-size:13px; line-height:1.35; min-height:44px;
+        background:var(--jt-screen,#22343d); color:var(--jt-screen-text,#b7f2f1);
+        cursor:pointer; text-align:left; }
+      #plainStatus .status-pill[data-level="ok"] {
+        border-color:var(--jt-key-lit,#39ff9c); }
+      #plainStatus .status-pill[data-level="warn"] {
+        border-color:var(--jt-focus,#ffca75); color:var(--jt-focus,#ffca75); }
+      #plainStatus .status-pill[data-level="muted"] {
+        color:var(--jt-screen-muted,#c1d1d8); }
       details.ops-drawer { margin-top:14px; }
       details.ops-drawer > summary { cursor:pointer; min-height:44px;
         letter-spacing:2px; padding:10px 0; }
@@ -1120,7 +1124,7 @@
         .helper-card { grid-column:1/-1; margin:2px; padding:6px }
         .helper-chips { flex-direction:row; flex-wrap:wrap }
         .helper-chips > div { flex:1 1 100px }
-        .helper-card .why { display:none }
+        .helper-card .why { display:block; font-size:11px; overflow-wrap:anywhere }
         .helper-tools button { min-height:44px }
       }
       @media(prefers-reduced-motion:reduce) {
@@ -1182,15 +1186,15 @@
       /* Neon morning screen: calm first viewport, diagnostics below */
       @media (min-width:761px) {
         #home { padding:10px 14px; }
-        .cc-hero { grid-template-columns:300px 1fr; align-items:stretch;
-          min-height:calc(100vh - 150px); }
+        .cc-hero { grid-template-columns:300px 1fr; align-items:stretch; }
         .cc-mya-wrap { min-height:100%; }
         .cc-mya-wrap .cc-scene { display:none; }
         .cc-mya-wrap .cc-portrait {
           width:100%; height:100%; min-height:420px; object-fit:contain; }
         .cc-brief { display:flex; flex-direction:column; justify-content:flex-start; }
-        #plainStatus { flex-wrap:nowrap; overflow-x:auto; }
-        #plainStatus .status-pill { white-space:nowrap; font-size:12px; }
+        #plainStatus { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:6px; }
+        #plainStatus .status-pill { min-height:36px; white-space:nowrap;
+          font-size:12px; }
         #ccBrief p { font-size:18px; }
         /* single portrait: rail head hidden on desktop home */
         body[data-tab="home"] #presenceRail .cc-mya-head,
@@ -1314,7 +1318,7 @@
       #wysiwygSource { flex:1; min-height:260px; font:12px/1.45 monospace; tab-size:2; }
     </style>
   </head>
-  <body data-theme="sun" data-screen="home">
+  <body data-theme="sun" data-tab="home" data-screen="home">
     <a class="skip-link" href="#main">Skip to command center</a>
     <aside>
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
@@ -1366,10 +1370,10 @@
       </header>
       <div hidden id="notice" role="status"></div>
       <div id="plainStatus" role="group" aria-label="Plain status">
-        <button class="status-pill" data-level="muted" type="button">Model: connecting…</button>
-        <button class="status-pill" data-level="muted" type="button">Cloud keys: connecting…</button>
-        <button class="status-pill" data-level="muted" type="button">WhatsApp: connecting…</button>
-        <button class="status-pill" data-level="muted" type="button">Waiting on you: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button" data-target="settings">Model: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button" data-target="settings">Cloud keys: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button" data-target="settings">WhatsApp: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button" data-target="tasks">Waiting on you: connecting…</button>
       </div>
 
       <section id="home">
@@ -1390,6 +1394,7 @@
             <img class="cc-portrait" id="ccPortrait" src="assets/portrait/mya-standing.webp" alt="Mya, living in this system" />
 
             <span class="cc-presence" id="ccPresence">● connecting</span>
+            <p class="meta art-credit">Artwork produced with a custom model via MGPU</p>
           </div>
           <div class="cc-brief">
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
@@ -1710,7 +1715,7 @@
             ><button id="book" class="primary">Schedule research</button>
           </div>
           <div class="row">
-            <button id="toggleWorker">Pause after current</button
+            <button id="toggleWorker">Pause research queue after current</button
             ><button id="wipe">Clear finished jobs</button>
           </div>
           <div id="ledger" style="max-height: 350px; overflow: auto"></div>
@@ -1746,7 +1751,7 @@
           </p>
           <div class="row">
             <button class="primary" id="resume">Run queue</button
-            ><button id="pause">Pause after task</button>
+            ><button id="pause">Pause mission queue after task</button>
           </div>
           <label
             ><input type="checkbox" id="autoRun" />Resume pending local tasks
@@ -2145,6 +2150,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          signed quick-create proposal; tiers decide, protected work
          never auto-executes. Dismiss/snooze is local only. */
       let helperScreen = "home", helperData = {}, helperSnoozedUntil = 0;
+      const lsGet = (k) => { try { return localStorage.getItem(k); }
+        catch (e) { return null; } };
+      const lsSet = (k, v) => { try { localStorage.setItem(k, v); }
+        catch (e) { /* storage unavailable: state stays in memory */ } };
+      // Boot wiring (Neon): static pills + first-run hide work before
+      // the first dashboard poll / on backend error.
+      document.querySelectorAll("#plainStatus .status-pill[data-target]")
+        .forEach(b => { b.onclick = () => go(b.dataset.target); });
+      (() => { const fr = $("firstRun"), d = $("firstRunDismiss");
+        if (!fr || !d) return;
+        if (lsGet("firstRunDismissed") === "1") fr.hidden = true;
+        if (!d.dataset.wired) { d.dataset.wired = "1";
+          d.onclick = () => { lsSet("firstRunDismissed", "1");
+            fr.hidden = true; }; } })();
       let helperDismissed = new Set(), helperKey = "", helperTimer;
       const helperInFlight = new Set();
       try {
@@ -2430,9 +2449,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         previous.slice((cc.panels || []).length).forEach(card => card.remove());
         const fr = $("firstRun");
         if (fr) {
-          const dismissed = localStorage.getItem("firstRunDismissed") === "1";
-          const ready = cc.identity_status === "present" && cc.node_id && cc.voice_on;
+          const dismissed = lsGet("firstRunDismissed") === "1";
+          const ready = cc.identity_status === "present" && cc.node_id && cc.voice_on && cc.model_label;
           fr.hidden = dismissed || !!ready;
+          $("frModel").textContent = cc.model_label
+            ? cc.model_label + ((cc.models_loaded &&
+                Object.values(cc.models_loaded).some(Boolean))
+                ? " (loaded)" : " (loads on first chat)")
+            : "Model runs on this laptop. Your first local message may download it once.";
           $("frVoice").textContent = cc.voice_on
             ? (cc.voice_muted ? "Voice output muted. Unmute anytime in Voice."
                : "Voice is ready. Mute anytime in Voice.")
@@ -2442,7 +2466,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               "Node identity ready (" + cc.node_id + "). Back up identity.dat privately; never share it.";
           const dismiss = $("firstRunDismiss");
           if (dismiss && !dismiss.dataset.wired) { dismiss.dataset.wired = "1";
-            dismiss.onclick = () => { localStorage.setItem("firstRunDismissed", "1"); fr.hidden = true; }; }
+            dismiss.onclick = () => { lsSet("firstRunDismissed", "1"); fr.hidden = true; }; }
         }
         renderSkills(cc.skills || []);
         $("myaPresence").textContent =
@@ -3672,6 +3696,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("route").value = "Local";
         $("route").onchange();
         auto = true;
+        $("pause").textContent = "Pause mission queue after task";
         while (auto && state.queue.length) {
           if (!(await ask(state.queue[0], true))) break;
           state.queue.shift();
@@ -3680,7 +3705,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         auto = false;
       };
-      $("pause").onclick = () => (auto = false);
+      $("pause").onclick = () => { auto = false;
+        $("pause").textContent =
+          "Mission queue paused — Run queue to resume"; };
       $("remember").onclick = async () => {
         await persist();
         $("remember").textContent = "Saved ✓";
@@ -3907,8 +3934,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $("nodeid").textContent =
             b.identity.node_id + "\n" + b.identity.public_key;
           $("toggleWorker").textContent = b.paused
-            ? "Resume worker"
-            : "Pause after current";
+            ? "Resume research queue"
+            : "Pause research queue after current";
           $("toggleWorker").onclick = () =>
             manage("pause", { value: !b.paused });
           $("notes").replaceChildren();
@@ -4012,7 +4039,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             const fig = document.createElement("figure");
             fig.className = "gal-card";
             const img = document.createElement("img");
-            img.src = e.src; img.alt = e.name;
+            if (e.src) img.src = e.src; img.alt = e.name || "render";
             const cap = document.createElement("figcaption");
             const name = document.createElement("strong");
             name.textContent = e.name;
@@ -4125,7 +4152,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         pageNo = (pageNo + change + 10) % 10;
         const r = await api.execute({ action: "scene", i: pageNo });
         if (r.error) return notice(r.error);
-        if (turn === serial) {
+        if (turn === serial && r.src) {
           $("scenePic").src = r.src;
           $("frame").textContent = "Archive  /  " + (pageNo + 1) + " of 10";
         }

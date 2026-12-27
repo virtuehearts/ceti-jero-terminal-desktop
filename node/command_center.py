@@ -53,6 +53,11 @@ PANEL_TARGETS = {
 }
 
 
+
+def _plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def greeting(hour=None, now=None):
     if hour is None:
         hour = time.localtime(now).tm_hour if now else time.localtime().tm_hour
@@ -98,7 +103,7 @@ def briefing_lines(state, now=None):
         lines.append(f"Heartbeat {state['heartbeat_label']}{stale}.")
     if _count(state, "promotions_pending"):
         lines.append(
-            f"{_count(state, 'promotions_pending')} memory suggestion(s) "
+            f"{_plural(_count(state, 'promotions_pending'), 'memory suggestion')} "
             "waiting for your review — nothing promotes itself.")
     for event in (state.get("material_events") or [])[:3]:
         if "waiting for you" not in event:
@@ -165,6 +170,10 @@ def plain_status_pills(state):
     model = state.get("model_label") or "Model: This laptop · not loaded yet"
     if model.startswith("Running locally"):
         model = "Model: This laptop · " + model[len("Running locally"):].strip(" ()")
+        # stray unmatched ")" (e.g. before a [fixture] suffix)
+        if model.count(")") > model.count("("):
+            i = model.rfind(")")
+            model = (model[:i] + model[i + 1:]).replace("  ", " ")
     vault = state.get("vault_label") or "Cloud keys: unknown"
     vault = vault.replace("Vault: active (keys hidden from model)",
                           "Cloud keys: laptop only")
@@ -172,7 +181,10 @@ def plain_status_pills(state):
                           "Cloud keys: none set (local only)")
     vault = vault.replace("Vault:", "Cloud keys:")
     return [
-        {"label": model, "level": "warn" if "Cloud" in model else "ok",
+        {"label": model,
+         "level": ("warn" if "Cloud" in model else
+                   "muted" if ("not loaded" in model or "unknown" in model)
+                   else "ok"),
          "target": "settings"},
         {"label": vault,
          "level": "muted" if ("none" in vault or "unknown" in vault) else "ok",
@@ -184,7 +196,9 @@ def plain_status_pills(state):
         {"label": ("Waiting on you: Nothing pending" if pending == 0 else
                    f"Waiting on you: {pending} approval" + ("s" if pending != 1 else "") if pending
                    else "Waiting on you: unknown"),
-         "level": "warn" if pending else "ok", "target": "tasks"},
+         "level": ("warn" if pending else
+                   "ok" if pending == 0 else "muted"),
+         "target": "tasks"},
     ]
 
 
@@ -266,7 +280,7 @@ def panels(state):
                    "provider explicit in every signed job"]},
         {"id": "renders", "title": "RENDERS // GALLERY",
          "target": PANEL_TARGETS["renders"],
-         "lines": [f"{state.get('gallery_images', 0)} image(s), "
+         "lines": [f"{_plural(state.get('gallery_images', 0), 'image')}, "
                    f"{state.get('gallery_sidecars', 0)} with JSON prompts",
                    "MOSS renders queue from the Images screen"]},
         {"id": "scheduler", "title": "SCHEDULER // HEARTBEAT",
@@ -302,7 +316,7 @@ def panels(state):
                    "merge + push: Jero tap"]},
         {"id": "skills", "title": "SKILLS // MY PLAYBOOKS",
          "target": PANEL_TARGETS["skills"],
-         "lines": [f"{state.get('skills_count', 0)} skill(s) loaded",
+         "lines": [f"{_plural(state.get('skills_count', 0), 'skill')} loaded",
                    "new skill: Jero first approval · signed + versioned"]},
         {"id": "edit", "title": "EDIT // IMAGE WORKSHOP",
          "target": PANEL_TARGETS["edit"],
