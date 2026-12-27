@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.4 preview (2026-12-26) — Astra UI audit merged + voice presence fix
+
+- PR #17 (Astra) merged: UI/aliveness audit of the command
+  center (index.html only, 112 paired before/after captures).
+  Presence rail was nearly invisible off Home (20 px of 235 at
+  1366x768); it now keeps the transparent expression head,
+  state, and playback trace visible across all 11 sections,
+  navigation scrolling independently, full portrait on Home.
+  Narrow windows no longer overflow or bury the NODE> prompt
+  (390 px: prompt bottom 1774 -> 757). Fake-activity cues
+  removed (idle sine, timed gaze swaps, permanent lamps,
+  minimum bar heights); presence priority approval > playback
+  > running > idle from real state. Keyboard focus survives
+  dashboard refresh; 29 synth sliders and audio controls named;
+  clip seek by arrow/Home/End; reduced motion respected in
+  both scopes; NODE CONSOLE contrast ~1.4 -> ~7-8.
+- Voice fix on merge (her open finding): startup briefing /
+  notification audio now hooks into VoiceWave, so it drives
+  speaking state and the green waveform. Per-element analysers
+  (`el._waveAnalyser`), active element tracked on `playing`,
+  speaking cleared on pause/ended only for the active element —
+  A -> B -> A replay stays truthful. Regression tests in
+  `tests/test_094.py`.
+- Still open from the audit: Dev/Skills destination context
+  (selected project / installed skill summary + return link).
+  Windows WebView2/DPI/Narrator/live speech remain laptop
+  proofs. Credit: Astra for the audit, fixes, and captures.
+
 ## 0.9.3 preview (2026-12-26) — Astra installer + resident speech merged
 
 - PR #14 (Astra) merged: Windows component installer — desktop

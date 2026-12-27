@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.3 preview** · darknet.ca Labs · public repository
+**0.9.4 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -57,6 +57,34 @@ HTML; interactive actions need the desktop window (Bridge js_api).
 Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
 disables worker HTTP.
 
+## UI audit + voice presence (0.9.4)
+
+PR #17 (Astra) merged: her UI/aliveness audit found Mya nearly
+vanished off Home (20 px of presence rail at 1366x768), narrow
+windows hid controls, and idle decoration could imply activity
+during silence. The presence rail (transparent expression head,
+state, playback trace) now stays visible across all sections
+with navigation scrolling independently; the full portrait stays
+on Home. Narrow layouts put the rail above a horizontal nav
+strip with the NODE> prompt in the first screen; keyboard focus
+survives dashboard refresh; the 29 synth sliders and audio
+controls have explicit names; contrast improved. Fake-activity
+cues (idle sine, timed gaze swaps, permanent lamps) are gone —
+presence follows approval, playback, running, idle, in that
+order, from real state only.
+
+Voice fix on merge: the startup briefing / notification audio
+now drives the speaking waveform like reply clips do. Each audio
+element owns its analyser; the active element is tracked so
+replaying clip A after B points the waveform back at A, and a
+stale pause from a non-active clip cannot clear the speaking
+state. Covered by `tests/test_094.py` (A -> B -> A sequence).
+
+Still open from the audit: Dev and Skills cards land on shared
+destinations (Missions / Reference) without a selected-project
+or installed-skill summary and return link. Windows WebView2,
+DPI scaling, and Narrator remain laptop proofs.
+
 ## Outputted-audio waveform (0.8.1)
 
 Per-message voice clips render the Hub-style cyan bar waveform,
@@ -98,7 +126,7 @@ voice waveform) stays with her across every panel.
 Voice waveform, Mya04 style: phosphor-green CRT canvas in the
 command center, presence rail, and Voice panel. Levels come
 only from a real WebAudio analyser on PocketTTS playback;
-silent is a labelled idle breathing pattern, never faked
+silence is a flat labelled reference line, never faked
 speech. Music scopes stay cyan so voice and music read apart.
 
 ## Music + Mya alive (0.7)

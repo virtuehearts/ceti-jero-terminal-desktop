@@ -1977,7 +1977,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          Levels come only from a real WebAudio analyser on the TTS
          playback elements; silence uses a flat reference line,
          never faked speech levels. Music scopes stay cyan/distinct. */
-      const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,
+      const VoiceWave={ctx:null,analyser:null,active:null,speaking:false,level:0,
         hook(el){
           if(!el||el.dataset.waveHooked)return;el.dataset.waveHooked="1";
           const ensure=()=>{
@@ -1986,17 +1986,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               if(this.ctx.state==="suspended")this.ctx.resume();
               if(!el._waveSrc){
                 el._waveSrc=this.ctx.createMediaElementSource(el);
-                this.analyser=this.ctx.createAnalyser();
-                this.analyser.fftSize=512;
-                el._waveSrc.connect(this.analyser);
-                this.analyser.connect(this.ctx.destination);
+                el._waveAnalyser=this.ctx.createAnalyser();
+                el._waveAnalyser.fftSize=512;
+                el._waveSrc.connect(el._waveAnalyser);
+                el._waveAnalyser.connect(this.ctx.destination);
               }
             }catch(e){/* waveform stays idle-labelled if audio graph unavailable */}
           };
           el.addEventListener("play",ensure);
-          el.addEventListener("playing",()=>{this.speaking=true;});
+          el.addEventListener("playing",()=>{
+            this.active=el;this.analyser=el._waveAnalyser||null;
+            this.speaking=true;});
           ["pause","ended"].forEach(ev=>el.addEventListener(ev,()=>{
-            this.speaking=false;this.level=0;}));
+            if(this.active!==el)return;
+            this.active=null;this.speaking=false;this.level=0;}));
         },
         sample(){
           if(!this.analyser||!this.speaking)return null;
@@ -2348,6 +2351,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             audio=document.querySelector('.voice-output[data-filename="'+r.clip.filename+'"] audio');
           }else{
             audio=notificationAudio=new Audio(r.clip.src);
+            VoiceWave.hook(notificationAudio);
             watchPlayback(audio,r.clip.filename);
           }
           if(!audio)return;
