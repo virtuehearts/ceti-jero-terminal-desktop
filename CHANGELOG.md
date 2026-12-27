@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.3 preview (2026-12-26) — Astra installer + resident speech merged
+
+- PR #14 (Astra) merged: Windows component installer — desktop
+  and worker install independently of optional Voice / WhatsApp /
+  Kaggle (`Install Voice.cmd`, `Install WhatsApp.cmd`,
+  `Install Kaggle.cmd`); runtime health check on every startup,
+  broken environments preserved as `.old-<guid>` before rebuild;
+  voice dependencies pinned (torch/numpy). First voice/Kaggle use
+  now requires its Install launcher — copy updated everywhere.
+  Native Windows install/repair still unverified (Linux-tested).
+- PR #15 (Astra) merged as prototype: resident Mya-03 PocketTTS
+  speech service — bounded serial queue, reply clips bound by
+  sequence/message ID, interrupt epoch, playback acknowledgements,
+  token-rotation respawn. Laptop proof (real model load, audible
+  interrupt, time-to-clip) still owed.
+
 ## 0.9.2.1 (2026-12-26) — Astra regression gates merged
 
 - PR #16 (Astra) merged: 8 execution-contract acceptance tests

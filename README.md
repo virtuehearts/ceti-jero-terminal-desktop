@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.2 preview** · darknet.ca Labs · public repository
+**0.9.3 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
