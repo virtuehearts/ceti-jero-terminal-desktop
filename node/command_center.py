@@ -78,13 +78,15 @@ def briefing_lines(state, now=None):
     pending = _count(state, "pending")
     queued = _count(state, "queued")
     running = _count(state, "running")
+    def jobs(n):
+        return f"{n} job" + ("" if n == 1 else "s")
     if pending:
         lines.append(
-            f"{pending} job(s) waiting on a decision — approvals first.")
+            f"{jobs(pending)} waiting on a decision — approvals first.")
     if running:
-        lines.append(f"{running} job(s) running now.")
+        lines.append(f"{jobs(running)} running now.")
     if queued:
-        lines.append(f"{queued} job(s) queued behind them.")
+        lines.append(f"{jobs(queued)} queued behind them.")
     if not pending and not queued and not running:
         if pending is None and queued is None and running is None:
             lines.append("Job state not loaded yet — give me a second.")
@@ -141,8 +143,10 @@ def plain_status(state):
         or "Model: not loaded yet (local RTX 3060 · 6 GB when loaded)",
         state.get("vault_label") or "Vault: unknown",
         f"WhatsApp: {wa} · cannot approve protected actions",
-        ("Waiting for your approval: "
-         + (str(pending) if pending is not None else "unknown")),
+        ("Approvals waiting for you: unknown" if pending is None
+         else "No approvals waiting for you" if pending == 0
+         else f"{pending} approval{'' if pending == 1 else 's'} "
+              "waiting for you"),
     ]
 
 
@@ -171,7 +175,7 @@ def plain_status_pills(state):
          "level": "muted" if wa == "not paired" else "ok",
          "target": "settings"},
         {"label": ("Waiting on you: Nothing pending" if pending == 0 else
-                   f"Waiting on you: {pending} approval(s)" if pending
+                   f"Waiting on you: {pending} approval" + ("s" if pending != 1 else "") if pending
                    else "Waiting on you: unknown"),
          "level": "warn" if pending else "ok", "target": "tasks"},
     ]

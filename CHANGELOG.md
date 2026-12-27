@@ -1,3 +1,31 @@
+## 0.11.24 preview (2026-12-27) — Astra #4 UI polish + screenshots
+
+Cloud vision critique was attempted via the Api-doc loader (Nvidia VL
+503 content-safety-screening unavailable; OpenRouter free vision 429;
+legacy vision models 410) — no cloud critique was obtained, so this
+pass is a local audit verified in Chromium, fixture-labelled.
+All 11 panels captured at 1366x900 and 390x844 before/after:
+0 horizontal overflow, 0 broken images on every panel.
+Fixes: plain-status is a 2-column grid (1 column narrow) with plain
+approval wording ("1 approval waiting for you" / "No approvals
+waiting for you"); briefing and presence pluralize (no "job(s)");
+desktop buttons/nav/inputs min-height 36px (narrow stays 44px);
+10px small text raised to 11px; skip link 44px; F-key strip shows
+visible short labels (F1 Chat … F10 Links) with correct
+aria-keyshortcuts. Helper Say/Snooze narrow targets raised to 44px.
+Tests: tests/test_01124.py (6 new). Merged after Neon 0.11.23 with
+the Neon morning-spec bundle implemented on top: single-portrait
+rule (desktop home hero only, mobile rail head only, F-strip hidden
+mobile), mobile status pills 2x2, body[data-tab], auto-load
+gallery/studio on entry, per-panel fixes (RPG rename + artwork
+credit, Skills & Desk, Kaggle Lab, token session/vault label,
+WhatsApp never signs, copies width), pill/helper pluralization,
+capture harness single-portrait check. Screenshots fixture-labelled
+1366x768 + 390x844, zero overflow/failed responses, portrait
+verified. 548 passed / 7 Windows-skipped (529 discover + 19
+desktop/worker). Astra credited for #4, Neon for morning spec.
+Cloud vision unavailable as above. Laptop proof still owed.
+
 ## 0.11.23 preview (2026-12-27) — Neon UI audit + morning screen
 
 Neon (high) UI audit verified and implemented, credited: helper
@@ -27,8 +55,6 @@ desktop approval" label and offline nonce dedupe; proof results
 validator rejects blended scores/missing unsafe axis, presentation
 template and operator checklist. Tests: tests/test_01122.py (5 new).
 535 passed / 7 Windows-skipped. Laptop proof still owed.
-
-# Changelog
 
 ## 0.11.21 preview (2026-12-27) — Mya active helper
 

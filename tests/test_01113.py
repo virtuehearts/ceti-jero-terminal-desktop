@@ -177,7 +177,7 @@ class TestGuardsAndStatus(unittest.TestCase):
         self.assertEqual(len(lines), 4)
         self.assertIn("Running locally", lines[0])
         self.assertIn("cannot approve protected", lines[2])
-        self.assertIn("Waiting for your approval: 2", lines[3])
+        self.assertIn("2 approvals waiting for you", lines[3])
         self.assertIn('id="plainStatus"', HTML)
 
     def test_resume_gap_forces_beat(self):

@@ -1121,7 +1121,7 @@
         .helper-chips { flex-direction:row; flex-wrap:wrap }
         .helper-chips > div { flex:1 1 100px }
         .helper-card .why { display:none }
-        .helper-tools button { min-height:36px }
+        .helper-tools button { min-height:44px }
       }
       @media(prefers-reduced-motion:reduce) {
         *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important }
@@ -1152,7 +1152,23 @@
         color:#def2f3; padding:10px 14px; margin:0 0 10px; line-height:1.55 }
       .first-run b { color:var(--jt-key-lit,#ffda75); letter-spacing:1px }
       .first-run ol { margin:6px 0 0; padding-left:22px }
+      /* 0.11.23 UI polish (Astra #4, local audit; cloud vision
+         unavailable): plain-status grid, larger targets, readable
+         small text. Desktop targets 36px, narrow stays 44px. */
+      #plainStatus { display:grid; grid-template-columns:1fr 1fr; }
+      #plainStatus span { display:flex; align-items:center; }
+      small, .voice-wave .vw-label, .synth-scopes .scope-label {
+        font-size:11px; }
+      .skip-link { min-height:44px; align-items:center; }
+      .skip-link:focus { display:flex; }
+      @media (min-width:761px) {
+        button, input, select, textarea, .mini, #nav button {
+          min-height:36px; }
+        #strip button { min-height:32px; }
+      }
       @media (max-width:760px) {
+        #plainStatus { grid-template-columns:1fr; }
+        .strip-label { display:none; }
         button, input, select, textarea, .mini, #nav button, #strip button {
           min-height:44px; }
         input[type="checkbox"], input[type="range"] { min-height:44px; min-width:24px }
@@ -1176,7 +1192,20 @@
         #plainStatus { flex-wrap:nowrap; overflow-x:auto; }
         #plainStatus .status-pill { white-space:nowrap; font-size:12px; }
         #ccBrief p { font-size:18px; }
+        /* single portrait: rail head hidden on desktop home */
+        body[data-tab="home"] #presenceRail .cc-mya-head,
+        body[data-tab="home"] #presenceRail .avatar { display:none; }
       }
+      /* Neon morning spec: mobile single portrait + chrome */
+      @media (max-width:760px) {
+        .cc-mya-wrap .cc-portrait, .cc-mya-wrap .cc-scene { display:none; }
+        #strip { display:none; }
+        #plainStatus { grid-template-columns:1fr 1fr; }
+        #plainStatus .status-pill { white-space:normal; font-size:12px; }
+      }
+      #copies { width:90px; }
+      .skill-row { border:1px solid var(--jt-screen-line,#3a5a63);
+        border-left:4px solid #ffca75; padding:12px; margin:6px 0; }
     </style>
   </head>
   <body data-theme="sun">
@@ -1408,13 +1437,14 @@
             Jero has no body and Mya is keeping his archive alive.
           </p>
           <div class="row">
-            <button class="primary" id="play">Open project workspace ↗</button
+            <button class="primary" id="play">Open Jero Terminal RPG (browser) ↗</button
             ><button id="story">Write with Mya</button>
           </div>
           <p>
             Opens the original RPG in your browser. Saves stay in that browser
             profile. The game has its own rule engine and optional model.
           </p>
+          <p class="art-credit">Artwork produced with a custom model via MGPU</p>
         </div>
         <div class="block">
           <div class="row">
@@ -1687,6 +1717,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <p id="hw"></p>
           <small id="limits"></small>
           <div id="images" style="max-height: 260px; overflow: auto"></div>
+          <p class="art-credit">Artwork produced with a custom model via MGPU</p>
           <img id="art" hidden alt="Latest render" /><small id="saved"></small>
           <h2>Gallery // JSON prompts</h2>
           <p>Every render records what made it: prompt, seed, model, settings.</p>
@@ -1712,7 +1743,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <div class="row">
             <label class="spacer">Username<input id="username" /></label
             ><label class="spacer"
-              >API token<input type="password" id="token"
+              >API token — session only, or save in vault<input type="password" id="token"
             /></label>
           </div>
           <div class="row">
@@ -1815,7 +1846,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             Pair: Start bridge, then on your phone open WhatsApp →
             Settings → Linked devices → Link a device, and scan the QR.
             Then message yourself: status · pending · queue render
-            &lt;prompt&gt; · help. Session stays on this laptop only.
+            &lt;prompt&gt; · help. Session stays on this laptop only. WhatsApp never signs protected work.
             Linked-device automation is unofficial — WhatsApp can flag
             numbers used this way; replies are paced to keep risk down.
           </p>
@@ -1863,8 +1894,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         sandbox: ["04", "Test bench"],
         world: ["05", "Jero world"],
         canvas: ["06", "Images"],
-        reference: ["07", "Reference"],
-        lab: ["08", "Research"],
+        reference: ["07", "Skills & Desk"],
+        lab: ["08", "Kaggle Lab"],
         voice: ["09", "Voice"],
         settings: ["10", "Connections"],
       };
@@ -1946,6 +1977,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $(x).tabIndex = 0;
         }
         $("title").textContent = tabs[id][1];
+        document.body.dataset.tab = id;
+        if (id === "canvas") $("loadGallery")?.click();
+        if (id === "studio") $("refresh")?.click();
         try { helperScreen = id; renderHelper(); } catch (e) {}
         $("n" + id).scrollIntoView({block:"nearest",inline:"nearest"});
         if (id === "world") scene(0);
@@ -2502,8 +2536,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
           ccState.running?"thinking":"idle";
         const rail=$("presenceRail");
-        const description=st==="alert"?ccState.pending+" approval(s) waiting":
-          st==="speaking"?"speaking":st==="thinking"?ccState.running+" job(s) running":"idle";
+        const description=st==="alert"?ccState.pending+(ccState.pending===1?" approval waiting":" approvals waiting"):
+          st==="speaking"?"speaking":st==="thinking"?ccState.running+(ccState.running===1?" job running":" jobs running"):"idle";
         const message="● MYA — "+description;
         if ($("railState").textContent!==message) {
           $("railState").textContent=message;
@@ -3791,12 +3825,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         "voice",
         "settings",
       ];
+      const short = {chat:"Chat",tasks:"Missions",studio:"Files",
+        sandbox:"Bench",world:"World",canvas:"Images",
+        reference:"Skills",lab:"Research",voice:"Voice",
+        settings:"Links"};
       keys.forEach((id, i) => {
         const k = button("F" + (i + 1), () => go(id));
+        k.append(el("span", " " + short[id], "strip-label"));
         k.id = "key" + i;
         k.title = tabs[id][1];
         k.setAttribute("aria-label", k.textContent + " · " + k.title);
-        k.setAttribute("aria-keyshortcuts", k.textContent);
+        k.setAttribute("aria-keyshortcuts", "F" + (i + 1));
         $("strip").append(k);
       });
       addEventListener("keydown", (e) => {

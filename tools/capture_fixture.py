@@ -147,8 +147,16 @@ BROKEN_JS = """() => [...document.images]
   .filter(i => i.offsetParent && i.complete && i.naturalWidth === 0)
   .map(i => i.id || i.src.slice(-60))"""
 
-PORTRAIT_JS = """() => { const p = document.getElementById('ccPortrait');
-  return p ? {visible: !!p.offsetParent, naturalWidth: p.naturalWidth,
+# Single-portrait rule (Neon morning spec): desktop home shows the
+# hero portrait, mobile shows only the presence-rail head. Either
+# visible loaded portrait passes; none visible fails loud.
+PORTRAIT_JS = """() => { for (const id of ['ccPortrait','ccMyaHead','railAvatar']) {
+    const p = document.getElementById(id);
+    if (p && p.offsetParent && p.naturalWidth)
+      return {visible: true, naturalWidth: p.naturalWidth,
+              complete: p.complete, id}; }
+  const p = document.getElementById('ccPortrait');
+  return p ? {visible: false, naturalWidth: p.naturalWidth,
               complete: p.complete} : null; }"""
 
 

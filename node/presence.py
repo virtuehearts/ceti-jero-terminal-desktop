@@ -23,13 +23,13 @@ def presence_state(state, reduced_motion=False):
     running = state.get("running") or 0
     speaking = bool(state.get("voice_speaking"))
     if pending:
-        name, label = "alert", f"{pending} approval(s) waiting"
+        name, label = "alert", f"{pending} approval{'' if pending == 1 else 's'} waiting"
     elif speaking:
         name, label = "speaking", "speaking"  # music never overrides voice
     elif state.get("music_playing"):
         name, label = "music", "music playing"
     elif running:
-        name, label = "thinking", f"{running} job(s) running"
+        name, label = "thinking", f"{running} job{'' if running == 1 else 's'} running"
     else:
         name, label = "idle", "here, listening"
     return {

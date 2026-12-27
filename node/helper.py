@@ -39,7 +39,7 @@ def _pool(state):
     links = state.get("links") or {}
     if pending:
         out.append((0, SCREENS, _chip(
-            "approvals", f"Review {pending} pending approval(s)",
+            "approvals", f"Review {pending} pending approval" + ("s" if pending != 1 else ""),
             "Work is waiting on a decision only you can make.",
             "tasks")))
     if state.get("ledger_ok") is False:
