@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.11.15 preview (2026-12-27) — Neon app.py audit fixes
+
+Neon (Gemini) audited app.py lines 311-2103 from the full file.
+Every finding verified in code; confirmed ones fixed, credited
+to Neon:
+
+- High: render cancel no longer reloads chat (orphaned
+  llama-server); start() failure mid-boot unloads the spawn.
+  Worker HTTP rejects negative/oversized Content-Length and
+  non-object JSON, query strings route correctly, pairing
+  errors split 401 vs 500. Command center reads NODE_ROOT
+  (jobs/ledger/heartbeat), last decision by mtime, moss state
+  honest. run() scrubs tokens in finally (cancel/timeout too),
+  stdin BrokenPipe guarded, timeout kills the process tree.
+  Agent tool JSON type-validated; context trimming keeps the
+  original user prompt.
+- Medium/low: Bridge.stop/persist races locked, corrupt
+  desktop.json falls back, persist defaults typed; ASSETS/html
+  missing-file fallbacks; quick_create/music/skills identity
+  errors surfaced; safe() blocks COM1-9/LPT1-9 and padded
+  stems; dead remote actions removed, skillExport name
+  validated; non-UTF-8 reads replace; complete/render validate
+  before GPU unload; gallery JPEG MIME + 60-image inline cap +
+  metadata-only WhatsApp latest; voiceControl interrupts only
+  on request/mute transition; manual voice bypasses GATE;
+  kaggle launch requires code; review_list shape consistent;
+  benchmark fmt allowlist; hardware first read; WhatsApp
+  reconnect thread guarded; shutdown stops server/bridge and
+  unloads the engine (atexit too).
+- Verified already-safe boundaries: skillImport path handling
+  in node/skills.py (inert, disabled, provenance).
+- Tests: tests/test_01115.py (20 new). 455 passed / 7
+  Windows-skipped (436 discover + 19 desktop/worker).
+  Fixture screenshots recaptured: portrait visible, zero
+  overflow. Laptop proofs still owed: Windows/WebView2, RTX
+  3060, live WhatsApp/relay, competitor runs.
+
 ## 0.11.14 preview (2026-12-27) — fixture capture portrait fix
 
 - The 0.11.13 fixture screenshots shipped with a blank hero portrait:

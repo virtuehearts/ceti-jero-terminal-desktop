@@ -40,6 +40,7 @@ if MOSS is None or ENC is None:
 IMAGE = [MOSS, ENC, "tokenizer/tokenizer.json", "vae/flux2-vae.safetensors"]
 HIDE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GATE = threading.Lock()
+PROC_LOCK = threading.RLock()  # proc start/unload/stop (Neon)
 status = "Ready"
 proc = None
 port = None
@@ -79,6 +80,7 @@ def _voice_command():
 
 SPEECH = Resident(_voice_command)
 atexit.register(SPEECH.interrupt, close=True)
+atexit.register(lambda: unload())  # no orphan llama-server
 
 
 def _synthesize_voice(text, env=None):
@@ -127,7 +129,7 @@ def whatsapp_bridge():
         return command_center_state()["briefing"]
 
     def gallery_latest():
-        entries = gallery()["entries"]
+        entries = gallery_metadata()
         if not entries:
             return "No renders yet. queue render <prompt>", None
         latest = entries[-1]
@@ -333,7 +335,7 @@ def review_list():
     """Review/pending queue rows for owner resolution (0.10)."""
     from node import review as review_mod
     if station is None:
-        return {"rows": []}
+        return {"rows": [], "total": 0, "shown": 0}
     with station.db() as db:
         total = db.execute(
             "SELECT COUNT(*) FROM jobs "
@@ -382,6 +384,8 @@ def comparison_data():
 
 
 def benchmark_export(fmt="json"):
+    if fmt not in ("json", "csv"):
+        raise ValueError("format must be json or csv")
     with _bench_lock:
         return _export_last(fmt)
 
@@ -423,10 +427,7 @@ def skills_hub(query=""):
 
 def quick_create(kind, text, overrides=None):
     from node import create as create_mod
-    from node.identity import Identity
-    if station is None:
-        raise ValueError("node identity unavailable")
-    identity = Identity.load(station.home / "identity.dat")
+    identity = load_identity()
     return create_mod.quick_create_local(
         identity, signed_dispatch(), kind, text,
         overrides=overrides)
@@ -492,6 +493,10 @@ def inline(p, mime):
 
 
 def fetch(k):
+    if k not in ASSETS:
+        raise ValueError(
+            f"asset pin {k!r} missing from assets.json; restore "
+            "assets.json and relaunch. " + "; ".join(STARTUP_ERRORS))
     url, digest, size = ASSETS[k]
     target = RUN / (k + ".zip" if k in ("chat", "image") else k)
     target.parent.mkdir(exist_ok=True, parents=True)
@@ -548,16 +553,17 @@ def binary(k):
 
 def unload():
     global proc, loaded_model, swap_state
-    loaded_model = None
-    swap_state = "idle-unloaded"
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-    proc = None
+    with PROC_LOCK:
+        loaded_model = None
+        swap_state = "idle-unloaded"
+        current, proc = proc, None
+        if current and current.poll() is None:
+            current.terminate()
+            try:
+                current.wait(5)
+            except subprocess.TimeoutExpired:
+                current.kill()
+                current.wait()
 
 
 class NoRedirect(request.HTTPRedirectHandler):
@@ -586,7 +592,7 @@ def free_ram():
     return ctypes.c_uint64.from_buffer(block, 16).value / 2**30
 
 
-_last_read = 0
+_last_read = None
 _meter = ""
 
 
@@ -594,7 +600,7 @@ def hardware():
     global _last_read, _meter
     if os.name != "nt":
         return "GPU telemetry requires Windows and the NVIDIA driver."
-    if time.monotonic() - _last_read < 6:
+    if _last_read is not None and time.monotonic() - _last_read < 6:
         return _meter
     _last_read = time.monotonic()
     ram = f"{free_ram():.1f} GiB RAM available"
@@ -713,6 +719,16 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
         return
     unload()
     swap_state = "reloading"
+    try:
+        return _start_inner(cpu, gpu, model_key, residency)
+    except BaseException:
+        unload()
+        swap_state = "failed"
+        raise
+
+
+def _start_inner(cpu, gpu, model_key, residency):
+    global proc, port, auth, mode, loaded_model, swap_state, last_load
     exe = binary("chat")
     path = fetch(LOCAL_MODELS[model_key])
     with socket.socket() as s:
@@ -726,6 +742,11 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
     extra = launch_args(model_key, residency, cpu=cpu,
                         device=None if cpu else f"Vulkan{adapter(exe, gpu)}")
     progress(f"Loading {model_key} · " + ("CPU" if cpu else "Vulkan"))
+    _spawn_and_wait(exe, path, extra, model_key, cpu)
+
+
+def _spawn_and_wait(exe, path, extra, model_key, cpu):
+    global proc, loaded_model, swap_state
     with (RUN / "engine.log").open("w") as f:
         proc = subprocess.Popen(
             [
@@ -761,7 +782,6 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
                 return
         except OSError:
             time.sleep(0.5)
-    unload()
     raise ValueError("Startup timed out. Check runtime/engine.log.")
 
 
@@ -818,7 +838,7 @@ def complete(d, messages):
     route = d["route"]
     if d.get("key"):
         raise ValueError("Configure credentials in the vault terminal")
-    model = d.get("model", "").strip()
+    model = (d.get("model") or "").strip()
     if route in ("Local", "Local4"):
         start(d.get("cpu", False), d.get("gpu", "auto"),
               model_key="heretic-9b" if route == "Local" else "heretic",
@@ -826,10 +846,16 @@ def complete(d, messages):
         base = f"http://127.0.0.1:{port}/v1"
         key, model = auth, "mya"
     elif route == "Node":
+        try:
+            node_port = int(d.get("node") or 8080)
+        except (TypeError, ValueError):
+            raise ValueError("Node port must be a number 1-65535")
+        if not 1 <= node_port <= 65535:
+            raise ValueError("Node port must be 1-65535")
         unload()
         return post(
             "http://127.0.0.1:"
-            + str(int(d.get("node") or 8080))
+            + str(node_port)
             + "/v1/chat/completions",
             "",
             dict(
@@ -872,7 +898,10 @@ def safe(name):
     if (
         p.is_symlink()
         or p.resolve().parent != WORK.resolve()
-        or name.split(".")[0].upper() in ("CON", "PRN", "AUX", "NUL")
+        or name.split(".")[0].strip().upper() in (
+            "CON", "PRN", "AUX", "NUL",
+            *(f"COM{i}" for i in range(1, 10)),
+            *(f"LPT{i}" for i in range(1, 10)))
     ):
         raise ValueError("Unsafe path")
     return p
@@ -888,15 +917,19 @@ def files():
 
 
 def tool(t):
-    cmd = t["tool"]
+    cmd = t.get("tool") if isinstance(t, dict) else None
     if cmd == "list":
         return "\n".join(p.name for p in files())
     if cmd == "read":
+        if not isinstance(t.get("name"), str):
+            raise ValueError("read needs a filename string")
         p = safe(t["name"])
         if p.stat().st_size > 500000:
             raise ValueError("File too large")
         return p.read_text("utf8", errors="replace")[:2500]
     if cmd == "search":
+        if not isinstance(t.get("query"), str):
+            raise ValueError("search needs a query string")
         q = t["query"].casefold()
         return "\n".join(
             f"{p.name}:{i} {line[:160]}"
@@ -962,16 +995,31 @@ def agent(d):
         "Local": "Qwen3.5-9B heretic (local)", "Local4": "Heretic · 4B (local)", "Node": "CETI Node (local)",
         "OpenRouter": "openrouter/free"}.get(d["route"], d["route"])
     turns = d["turns"][-12:]
+    _first = next((m for m in d["turns"] if m["role"] == "user"), None)
+    if _first is not None and all(m is not _first for m in turns):
+        turns = [_first] + turns
     for i in range(5):
         check()
-        tail = []
+        # Keep the original user prompt + newest turns (Neon: plain
+        # reversed trimming evicted the request mid-loop).
         budget = 6000
+        head = []
+        first_user = next((m for m in turns if m["role"] == "user"),
+                          None)
+        if first_user is not None:
+            keep = first_user["content"][:2000]
+            head = [dict(role="user", content=keep)]
+            budget -= len(keep)
+        tail = []
         for m in reversed(turns):
             if budget <= 0:
                 break
+            if m is first_user:
+                continue
             content = m["content"][:budget]
             tail.insert(0, dict(role=m["role"], content=content))
             budget -= len(content)
+        tail = head + tail
         result = complete(d, [dict(role="system", content=system)] + tail)
         result = (result or "").rsplit("</think>", 1)[-1].strip()
         check()
@@ -997,9 +1045,12 @@ def agent(d):
                         model=model_label, memories_used=len(recalled))
         trace.append(str(cmd) + " " + str(t.get("name", t.get("query", "")))[:90])
         if cmd in ("save", "notebook", "python", "shell"):
+            if not isinstance(t.get("content"), str) or not t["content"]:
+                raise ValueError(
+                    f"{cmd} draft had no content; try again.")
             return dict(
                 text="Draft ready for review.",
-                draft=str(t["content"]),
+                draft=t["content"],
                 name=t.get("name", "draft.md"),
                 kind=cmd,
                 trace=trace,
@@ -1008,7 +1059,8 @@ def agent(d):
             )
         try:
             value = tool(t)
-        except (ValueError, KeyError, OSError) as exc:
+        except (ValueError, KeyError, OSError, TypeError,
+                AttributeError) as exc:
             value = str(exc)
         turns.extend(
             [
@@ -1024,34 +1076,69 @@ def agent(d):
     raise ValueError("Five tool turns reached. Try a narrower task.")
 
 
+def _kill_tree(p):
+    """Kill process + children (Windows taskkill /T; POSIX group)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                           capture_output=True, creationflags=HIDE,
+                           timeout=10)
+        else:
+            p.kill()
+    except Exception:
+        try:
+            p.kill()
+        except Exception:
+            pass
+    try:
+        p.wait(timeout=10)
+    except Exception:
+        pass
+
+
+def _scrub_job_log(env):
+    if not env:
+        return
+    logpath = RUN / "job.log"
+    try:
+        logtext = logpath.read_text("utf8", errors="replace")
+    except OSError:
+        return
+    for k in ["KAGGLE_API_TOKEN", "HF_TOKEN"]:
+        if env.get(k):
+            logtext = logtext.replace(env[k], "[private]")
+    logpath.write_text(logtext, "utf8")
+
+
 def run(args, label, timeout=3600, env=None, data=None):
     progress(label)
-    with (RUN / "job.log").open("wb") as log:
-        p = subprocess.Popen(
-            args,
-            stdout=log,
-            stderr=log,
-            stdin=subprocess.PIPE if data else subprocess.DEVNULL,
-            env=env,
-            creationflags=HIDE,
-        )
-        if data:
-            p.stdin.write(data.encode())
-            p.stdin.close()
-        start_time = time.time()
-        while p.poll() is None:
-            if cancel.is_set() or time.time() - start_time > timeout:
-                p.kill()
-                p.wait()
-                raise ValueError("Stopped or timed out. Remote jobs may still run.")
-            time.sleep(0.25)
-    if env:
-        logpath = RUN / "job.log"
-        logtext = logpath.read_text("utf8", errors="replace")
-        for k in ["KAGGLE_API_TOKEN", "HF_TOKEN"]:
-            if env.get(k):
-                logtext = logtext.replace(env[k], "[private]")
-        logpath.write_text(logtext, "utf8")
+    try:
+        with (RUN / "job.log").open("wb") as log:
+            p = subprocess.Popen(
+                args,
+                stdout=log,
+                stderr=log,
+                stdin=subprocess.PIPE if data else subprocess.DEVNULL,
+                env=env,
+                creationflags=HIDE,
+            )
+            if data:
+                try:
+                    p.stdin.write(data.encode())
+                    p.stdin.close()
+                except (BrokenPipeError, OSError) as exc:
+                    _kill_tree(p)
+                    raise ValueError(
+                        f"{label} closed its input early: {exc}")
+            start_time = time.time()
+            while p.poll() is None:
+                if cancel.is_set() or time.time() - start_time > timeout:
+                    _kill_tree(p)
+                    raise ValueError(
+                        "Stopped or timed out. Remote jobs may still run.")
+                time.sleep(0.25)
+    finally:
+        _scrub_job_log(env)  # also on cancel/timeout (Neon)
     if p.returncode:
         raise ValueError(label + " failed. See runtime/job.log.")
     return (RUN / "job.log").read_text("utf8", errors="replace")[-1400:]
@@ -1081,6 +1168,12 @@ def render(d):
     via _pending_reload."""
     global lastplan, swap_state, _pending_reload
     check()  # cancelled before start: GPU state untouched
+    if not isinstance(d.get("prompt"), str) or not d["prompt"].strip():
+        raise ValueError("Enter an image prompt first.")
+    if MOSS is None or ENC is None or MOSS not in ASSETS:
+        raise ValueError(
+            "MOSS image model pin missing from assets.json; restore "
+            "assets.json and relaunch. " + "; ".join(STARTUP_ERRORS))
     was_loaded = loaded_model
     restore = dict(last_load) if (was_loaded and last_load) else (
         dict(_pending_reload) if _pending_reload else None)
@@ -1164,10 +1257,15 @@ def render(d):
             json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
         result = dict(src=inline(out, "image/png"), name=out.name,
                       sidecar=sidecar)
-    except BaseException:
-        # Recovery on cancel/failure too — never stuck "rendering".
+    except BaseException as exc:
+        # Recovery on failure — never stuck "rendering". On cancel /
+        # interrupt, do NOT reload chat (that orphaned llama, Neon).
         _pending_reload = None
-        if restore:
+        if cancel.is_set() or isinstance(
+                exc, (KeyboardInterrupt, SystemExit)):
+            unload()
+            swap_state = "idle-unloaded"
+        elif restore:
             swap_state = "reloading"
             try:
                 start(restore["cpu"], restore["gpu"],
@@ -1198,12 +1296,16 @@ def render(d):
         swap_state = "idle-unloaded"
     return result
 
-def gallery():
-    """Studio images with their JSON sidecars; legacy = unknown."""
+_GALLERY_MIME = {".png": "image/png", ".jpg": "image/jpeg",
+                 ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
+def gallery_metadata():
+    """Names + sidecars only, no base64 (WhatsApp latest, Neon)."""
     entries = []
     if WORK.exists():
         for path in sorted(WORK.iterdir()):
-            if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            if path.suffix.lower() not in _GALLERY_MIME:
                 continue
             sidecar = None
             raw = path.with_suffix(".json")
@@ -1214,10 +1316,21 @@ def gallery():
                         sidecar = data
                 except (ValueError, OSError):
                     sidecar = None
-            mime = "image/png" if path.suffix.lower() == ".png" else "image/webp"
-            entries.append(dict(name=path.name, src=inline(path, mime),
-                                sidecar=sidecar, legacy=sidecar is None))
-    return dict(entries=entries)
+            entries.append(dict(name=path.name, sidecar=sidecar,
+                                legacy=sidecar is None))
+    return entries
+
+
+def gallery(limit=60):
+    """Studio images with sidecars; newest `limit` inlined."""
+    entries = gallery_metadata()
+    total = len(entries)
+    shown = entries[-limit:] if limit else entries
+    for entry in shown:
+        path = WORK / entry["name"]
+        entry["src"] = inline(
+            path, _GALLERY_MIME[path.suffix.lower()])
+    return dict(entries=shown, total=total, shown=len(shown))
 
 
 def kaggle(d):
@@ -1226,6 +1339,10 @@ def kaggle(d):
     env = dict(os.environ, KAGGLE_API_TOKEN=d["token"])
     cli = addon("research")
     if d["action"] == "launch":
+        if not isinstance(d.get("code"), str) or not d["code"].strip():
+            raise ValueError("Enter notebook code first.")
+        if not isinstance(d.get("user"), str):
+            raise ValueError("Enter your Kaggle username")
         if not re.fullmatch("[a-zA-Z0-9_-]+", d["user"]):
             raise ValueError("Enter your Kaggle username")
         slug = "ceti-" + stamp()
@@ -1300,7 +1417,7 @@ def revise(d):
     if d["action"] == "diff":
         diff = "".join(
             difflib.unified_diff(
-                before.decode("utf8").splitlines(True),
+                before.decode("utf8", errors="replace").splitlines(True),
                 proposed.splitlines(True),
                 fromfile=path.name,
                 tofile="proposed/" + path.name,
@@ -1348,7 +1465,7 @@ def handle(d):
             raise ValueError("Invalid path")
         if name.endswith(".png"):
             return {"src": inline(path, "image/png")}
-        return {"text": path.read_text("utf8")[:18000]}
+        return {"text": path.read_text("utf8", errors="replace")[:18000]}
     if a in ("diff", "revise"):
         return revise(d)
     if a == "remoteStatus":
@@ -1394,29 +1511,27 @@ def handle(d):
         presets_file = RUN / "music-presets.json"
         if a == "musicPresetList":
             return {"presets": music_mod.load_presets(presets_file)}
-        identity = None
+        identity, identity_error = None, ""
         if station is not None:
             try:
-                from node.identity import Identity
-                identity = Identity.load(station.home / "identity.dat")
-            except Exception:
-                identity = None
+                identity = load_identity()
+            except Exception as exc:
+                identity_error = str(exc)
         saved = music_mod.save_preset(
             presets_file, d.get("preset") or {}, identity=identity)
         return {"preset": saved,
-                "signed": bool(saved.get("signature"))}
-    if a in ("remoteStatus", "remotePairingCode", "remoteCompose",
-            "skillList", "skillCreate", "skillDraft", "skillImport",
+                "signed": bool(saved.get("signature")),
+                "identity_error": identity_error}
+    if a in ("skillList", "skillCreate", "skillDraft", "skillImport",
              "skillApprove", "skillTrial", "skillRollback", "skillExport"):
         from node import skills as skills_mod
         root = ROOT / "skills"
-        identity = None
+        identity, identity_error = None, ""
         if station is not None:
             try:
-                from node.identity import Identity
-                identity = Identity.load(station.home / "identity.dat")
-            except Exception:
-                identity = None
+                identity = load_identity()
+            except Exception as exc:
+                identity_error = str(exc)
         if a == "skillList":
             return {"skills": [{k: s[k] for k in (
                 "name", "version", "description", "triggers",
@@ -1450,8 +1565,15 @@ def handle(d):
         if a == "skillRollback":
             made = skills_mod.rollback_skill(root, d["name"])
             return {"skill": made["name"], "version": made["version"]}
-        out = RUN / "exports" / (d["name"] + "-skill.zip")
-        return skills_mod.export_skill(root, d["name"], out)
+        if a == "skillExport":
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",
+                                str(d.get("name", ""))):
+                raise ValueError("Invalid skill name")
+            out = RUN / "exports" / (d["name"] + "-skill.zip")
+            result = skills_mod.export_skill(root, d["name"], out)
+            result["identity_error"] = identity_error
+            return result
+        raise ValueError("Unknown skill action")
     if a == "identityFolder":
         os.startfile(station.home)
         return {}
@@ -1503,7 +1625,7 @@ def handle(d):
         p = safe(d["name"])
         if p.stat().st_size > 500000:
             raise ValueError("File too large")
-        return {"text": p.read_text("utf8")}
+        return {"text": p.read_text("utf8", errors="replace")}
     if a == "filelist":
         return {"names": sorted(p.name for p in files())}
     if a == "wiki":
@@ -1560,13 +1682,14 @@ def handle(d):
     if a == "voiceStatus":
         return voice_status()
     if a == "voiceControl":
+        was_muted = VOICE.muted
         if "muted" in d:
             VOICE.set_muted(d["muted"])
         if "always_on" in d:
             VOICE.set_always_on(d["always_on"])
         if "volume" in d:
             VOICE.set_volume(d["volume"])
-        if d.get("interrupt") or VOICE.muted:
+        if d.get("interrupt") or (VOICE.muted and not was_muted):
             VOICE.interrupt(keep_urgent=False)
             SPEECH.interrupt()
         return voice_status()
@@ -1667,16 +1790,29 @@ def command_center_state():
     proposals, decisions, results = [], [], []
     for kind, sink in (("proposals", proposals), ("decisions", decisions),
                        ("results", results)):
-        folder = ROOT / "jobs" / kind
+        folder = NODE_ROOT / "jobs" / kind
         if folder.exists():
             for path in sorted(folder.glob("*.json")):
                 try:
                     sink.append(json.loads(path.read_text("utf8")))
                 except (ValueError, OSError):
                     continue
+    # decisions list is filename-sorted; last = newest by mtime.
+    _dec_folder = NODE_ROOT / "jobs" / "decisions"
+    if _dec_folder.exists() and decisions:
+        _files = sorted(_dec_folder.glob("*.json"),
+                        key=lambda f: f.stat().st_mtime)
+        _by_name = {}
+        for _f in _files:
+            try:
+                _by_name[_f.name] = json.loads(_f.read_text("utf8"))
+            except (ValueError, OSError):
+                continue
+        decisions = [_by_name[f.name] for f in _files
+                     if f.name in _by_name] or decisions
     decided = {d.get("envelope_hash") for d in decisions}
     done = {r.get("envelope_hash") for r in results}
-    ledger_path = ROOT / "node-state" / "ledger.jsonl"
+    ledger_path = NODE_ROOT / "node-state" / "ledger.jsonl"
     if ledger_path.exists():
         ledger = Ledger(ledger_path)
         ledger_ok, _ = ledger.verify()
@@ -1684,7 +1820,7 @@ def command_center_state():
     else:
         ledger_ok, ledger_height = None, 0
     record = hb.HeartbeatStore(
-        ROOT / "node-state" / "heartbeat.json").load()
+        NODE_ROOT / "node-state" / "heartbeat.json").load()
     images = [p for p in WORK.iterdir()
               if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")] \
         if WORK.exists() else []
@@ -1723,7 +1859,7 @@ def command_center_state():
             "heretic-9b": loaded_model == "heretic-9b",
             "heretic": loaded_model == "heretic",
             "gemma-vision": None,
-            "moss": False,
+            "moss": swap_state == "rendering",
             "embeddinggemma": None,
         },
         "quota": None,
@@ -1822,40 +1958,43 @@ class Bridge:
 
     def stop(self):
         cancel.set()
-        if proc and proc.poll() is None:
-            proc.terminate()
+        with PROC_LOCK:
+            current = proc
+            if current and current.poll() is None:
+                current.terminate()
 
     def load(self):
-        return json.loads(STATE.read_text("utf8")) if STATE.exists() else {}
+        if not STATE.exists():
+            return {}
+        try:
+            data = json.loads(STATE.read_text("utf8",
+                                              errors="replace"))
+            return data if isinstance(data, dict) else {}
+        except (ValueError, OSError):
+            return {}  # corrupt desktop.json: fresh state, no crash
+
+    _persist_lock = threading.Lock()
+    _persist_defaults = {
+        "messages": [], "memory": "", "queue": [], "runs": [],
+        "code": "", "node": "", "gpu": "auto", "cpuOnly": False,
+        "autoRun": False, "theme": "", "scratch": "",
+        "language": "", "desk": "", "deskName": "", "schedule": [],
+    }
 
     def persist(self, state):
-        tmp = STATE.with_suffix(".tmp")
-        tmp.write_text(
-            json.dumps(
-                {
-                    k: state.get(k, False)
-                    for k in [
-                        "messages",
-                        "memory",
-                        "queue",
-                        "runs",
-                        "code",
-                        "node",
-                        "gpu",
-                        "cpuOnly",
-                        "autoRun",
-                        "theme",
-                        "scratch",
-                        "language",
-                        "desk",
-                        "deskName",
-                        "schedule",
-                    ]
-                }
-            ),
-            "utf8",
-        )
-        tmp.replace(STATE)
+        with Bridge._persist_lock:
+            tmp = STATE.with_name(
+                f".desktop-{secrets.token_hex(4)}.tmp")
+            try:
+                tmp.write_text(
+                    json.dumps({
+                        k: state.get(k, default)
+                        for k, default
+                        in Bridge._persist_defaults.items()}),
+                    "utf8")
+                tmp.replace(STATE)
+            finally:
+                tmp.unlink(missing_ok=True)
 
     def execute(self, d):
         if d.get("action") in (
@@ -1882,6 +2021,7 @@ class Bridge:
             "skillsHub",
             "skillList", "skillCreate", "skillDraft", "skillImport",
             "skillApprove", "skillTrial", "skillRollback", "skillExport",
+            "voice",
         ):
             try:
                 return handle(d)
@@ -1909,7 +2049,15 @@ def html():
     # index.html references real relative asset paths so it also renders
     # standalone (file://, screenshots, preview). The desktop window has
     # no base URL, so inline each referenced asset as a data URI here.
-    page = (ROOT / "index.html").read_text("utf8")
+    try:
+        page = (ROOT / "index.html").read_text("utf8")
+    except OSError as exc:
+        return ("<!doctype html><title>CETI Jero Terminal</title>"
+                "<body style='background:#0c1117;color:#d7e3ee;"
+                "font-family:sans-serif;padding:2rem'>"
+                "<h1>UI files missing</h1><p>index.html unreadable "
+                f"({exc}). Restore the release files and relaunch."
+                "</p></body>")
     for rel in (
         "mya-mirror.webp",
         "World/assets/mya.webp",
@@ -1928,10 +2076,20 @@ def html():
         "assets/portrait/mya-terminal-avatar.webp",
         "assets/portrait/mya-portrait-concerned.webp",
     ):
-        page = page.replace(rel, inline(ROOT / rel, "image/webp"))
-    return page.replace(
-        "/*MUSIC_ENGINE_JS*/", (ROOT / "music/engine.js").read_text("utf8")
-    )
+        try:
+            page = page.replace(rel, inline(ROOT / rel, "image/webp"))
+        except OSError:
+            note = f"UI asset missing: {rel}"
+            if note not in STARTUP_ERRORS:
+                STARTUP_ERRORS.append(note)
+    try:
+        engine = (ROOT / "music/engine.js").read_text("utf8")
+    except OSError:
+        engine = "/* music engine missing; restore release files */"
+        note = "UI asset missing: music/engine.js"
+        if note not in STARTUP_ERRORS:
+            STARTUP_ERRORS.append(note)
+    return page.replace("/*MUSIC_ENGINE_JS*/", engine)
 
 
 def serve_worker_http():
@@ -1990,6 +2148,7 @@ def serve_worker_http():
         def do_GET(self):
             if not self._guard():
                 return
+            path = parse.urlsplit(self.path).path
             # Android lite PWA shell (no secrets in shell; API auth'd).
             android_files = {
                 "/android/": ("index.html", "text/html; charset=utf-8"),
@@ -1999,17 +2158,23 @@ def serve_worker_http():
                 "/android/sw.js": ("sw.js", "text/javascript"),
                 "/android/icon.svg": ("icon.svg", "image/svg+xml"),
             }
-            if self.path == "/health":
+            if path == "/health":
                 self._send(200, {"ok": True, "mode": "worker",
                                  "status": status,
                                  "branch": "Desktop full branch"})
-            elif self.path in ("/", "/index.html"):
-                self._send(200, html(), "text/html; charset=utf-8")
-            elif self.path in android_files:
-                name, ctype = android_files[self.path]
-                self._send(200, (ROOT / "android" / name).read_bytes(),
-                           ctype)
-            elif self.path == "/remote/status":
+            elif path in ("/", "/index.html"):
+                try:
+                    self._send(200, html(), "text/html; charset=utf-8")
+                except Exception as exc:
+                    self._send(500, {"error": str(exc)[:300]})
+            elif path in android_files:
+                name, ctype = android_files[path]
+                try:
+                    self._send(200, (ROOT / "android" / name).read_bytes(),
+                               ctype)
+                except OSError as exc:
+                    self._send(500, {"error": str(exc)[:300]})
+            elif path == "/remote/status":
                 if not self._session():
                     self._send(401, {"error": "pairing required"})
                 else:
@@ -2026,23 +2191,36 @@ def serve_worker_http():
                 self._send(429, {"error": "rate limited"})
                 return
             _hits.append(now)
+            path = parse.urlsplit(self.path).path
             try:
-                length = min(int(self.headers.get("Content-Length", 0)),
-                             65536)
+                length = int(self.headers.get("Content-Length", 0))
+            except (TypeError, ValueError):
+                length = -1
+            if not 0 <= length <= 65536:
+                self._send(400, {"error": "bad content length"})
+                return
+            try:
                 data = json.loads(self.rfile.read(length) or b"{}")
             except (ValueError, OSError):
                 self._send(400, {"error": "bad json"})
                 return
-            if self.path == "/remote/pair":
+            if not isinstance(data, dict):
+                self._send(400, {"error": "json object required"})
+                return
+            if path == "/remote/pair":
+                from node.remote import RemoteRefused
                 try:
                     token = remote_auth().pair(
                         data.get("code", ""),
                         data.get("node_id", "android-lite"))
-                except Exception as exc:
+                except RemoteRefused as exc:
                     self._send(401, {"error": str(exc)})
                     return
+                except Exception as exc:
+                    self._send(500, {"error": str(exc)[:300]})
+                    return
                 self._send(200, {"ok": True, "token": token})
-            elif self.path == "/remote/compose":
+            elif path == "/remote/compose":
                 if not self._session():
                     self._send(401, {"error": "pairing required"})
                     return
@@ -2054,7 +2232,7 @@ def serve_worker_http():
                     self._send(400, {"error": str(exc)[:300]})
                     return
                 self._send(200, {"ok": True, **result})
-            elif self.path == "/remote/submit":
+            elif path == "/remote/submit":
                 # Signed envelope from another node (ceti-node path).
                 if not self._session():
                     self._send(401, {"error": "pairing required"})
@@ -2104,8 +2282,12 @@ if __name__ == "__main__":
     if (RUN / "whatsapp-session").exists():
         # Paired before: reconnect so WhatsApp control is live
         # without opening the app panel first.
-        threading.Thread(target=lambda: whatsapp_bridge().start(),
-                         daemon=True).start()
+        def _wa_reconnect():
+            try:
+                whatsapp_bridge().start()
+            except Exception as exc:
+                progress(f"WhatsApp reconnect failed: {exc}")
+        threading.Thread(target=_wa_reconnect, daemon=True).start()
     if "--worker" in sys.argv:
         server = serve_worker_http()
         print(
@@ -2131,6 +2313,14 @@ if __name__ == "__main__":
         except KeyboardInterrupt:
             pass
         finally:
+            if server is not None:
+                server.shutdown()
+            if _WA is not None:
+                try:
+                    _WA.stop()
+                except Exception:
+                    pass
+            unload()
             station.shutdown()
         sys.exit()
     window = webview.create_window(
@@ -2147,4 +2337,10 @@ if __name__ == "__main__":
     try:
         webview.start(gui="edgechromium", private_mode=True)
     finally:
+        if _WA is not None:
+            try:
+                _WA.stop()
+            except Exception:
+                pass
+        unload()
         station.shutdown()
