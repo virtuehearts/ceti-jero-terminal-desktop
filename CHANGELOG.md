@@ -1,3 +1,15 @@
+## Unreleased — Grok improvement round 8 (more like Mya-here)
+
+Grok's round-8 zip verified and adapted to real APIs (memory hits
+path/snippet, promotion records by state, local-time look, ceilings
+from real wake-budget defaults): memory recall + promotion status
+(untrusted suggest only), proactivity look/material-only events/
+option chips with why, voice presence ducking/alive-idle/urgent
+keep, workbench ceilings + blended-score refusal, personality
+suggestion-why guard on every helper chip. Wired into command-center
+state, briefing and helper (memory-review chip). Tests:
+tests/test_grok8.py (5 new). Laptop proof still owed.
+
 ## 0.11.22 preview (2026-12-27) — Grok improvement round 7
 
 Grok's improvement notes implemented and credited: planner plain

@@ -52,6 +52,11 @@ def _pool(state):
             "identity", "Fix node identity",
             "Nothing can be signed until identity.dat is right.",
             "settings")))
+    if _n(state, "promotions_pending"):
+        out.append((3, SCREENS, _chip(
+            "memory-review", "Review memory suggestions",
+            f"{_n(state, 'promotions_pending')} suggestion(s) waiting — "
+            "nothing promotes itself.", "reference")))
     if state.get("heartbeat_stale"):
         out.append((3, SCREENS, _chip(
             "heartbeat", "Check the worker",
@@ -156,5 +161,10 @@ def suggestions_for(state, screen="home", dismissed=(), limit=3):
 
 
 def all_screens(state):
-    return {screen: suggestions_for(state, screen)
-            for screen in SCREENS}
+    from .personality import suggest
+    screens = {screen: suggestions_for(state, screen)
+               for screen in SCREENS}
+    for chips in screens.values():  # personality guard: why required
+        for chip in chips:
+            suggest(chip["label"], chip["why"])
+    return screens

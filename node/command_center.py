@@ -94,6 +94,13 @@ def briefing_lines(state, now=None):
         stale = " — stale, check the worker." if state.get(
             "heartbeat_stale") else ""
         lines.append(f"Heartbeat {state['heartbeat_label']}{stale}.")
+    if _count(state, "promotions_pending"):
+        lines.append(
+            f"{_count(state, 'promotions_pending')} memory suggestion(s) "
+            "waiting for your review — nothing promotes itself.")
+    for event in (state.get("material_events") or [])[:3]:
+        if "waiting for you" not in event:
+            lines.append(f"Material: {event}.")
     if state.get("next_schedule"):
         lines.append(f"Next scheduled: {state['next_schedule']}.")
     if state.get("loop_label"):
