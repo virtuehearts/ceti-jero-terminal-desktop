@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.13 preview
++ Android lite branch · darknet.ca Labs · 0.11.14 preview
 
 ![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
@@ -17,7 +17,7 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **432 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
+| **435 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
 | tests (388 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.14 preview (2026-12-27) — fixture capture portrait fix
+
+- The 0.11.13 fixture screenshots shipped with a blank hero portrait:
+  the out-of-repo capture harness still did *_URI token replacement
+  (dead since 0.11.8 moved index.html to real relative paths) and
+  served from /tmp, so every relative asset 404'd and the fallback
+  hid the frame. The app itself was never broken — app.html()
+  inlines every asset.
+- Harness now lives in the repo (tools/capture_fixture.py), renders
+  app.html() verbatim from memory, and fails loud (nonzero exit) on
+  any HTTP >=400, broken visible image, or blank hero portrait.
+  Recaptured 1366 + 390 home: portrait, banner and rail head all
+  visible, zero failed responses, zero overflow.
+- 435 passed / 7 Windows-skipped (416 discover + 19 desktop/worker).
+
 ## 0.11.13 preview (2026-12-27) — Gemini neon top-10 gaps
 
 Gemini neon reviewed the architecture (could not fetch the repo);
