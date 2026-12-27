@@ -34,7 +34,9 @@ class MorningSpec(unittest.TestCase):
     def test_single_portrait_and_mobile_chrome(self):
         html = open(os.path.join(ROOT, "index.html")).read()
         self.assertIn('body[data-tab="home"] #presenceRail .cc-mya-head', html)
-        self.assertIn('.cc-mya-wrap .cc-portrait, .cc-mya-wrap .cc-scene,', html)
+        # PR #27 supersedes mobile rail-only: rail hidden on home,
+        # hero portrait is the one visible Mya at every width.
+        self.assertIn('body[data-screen="home"] #presenceRail', html)
         self.assertIn('#strip { display:none; }', html)
         self.assertIn('document.body.dataset.tab = id;', html)
     def test_per_panel_fixes(self):

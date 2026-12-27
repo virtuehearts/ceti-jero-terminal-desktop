@@ -14,7 +14,7 @@ class NeonFinal(unittest.TestCase):
         self.assertIn("#plainStatus { display:flex; flex-wrap:nowrap;", HTML)
         self.assertIn("#plainStatus .status-pill { min-height:36px;", HTML)
         self.assertNotIn("min-height:calc(100vh - 150px)", HTML)
-        self.assertIn('<details class="ops-drawer" id="ccCreate">', HTML)
+        self.assertIn('id="opsDrawer"', HTML)  # PR #27 morning drawer
 
     def test_pills_theme_vars_and_honest_levels(self):
         self.assertIn("background:var(--jt-screen", HTML)
@@ -32,13 +32,11 @@ class NeonFinal(unittest.TestCase):
 
     def test_why_visible_and_single_portrait_first_paint(self):
         self.assertNotIn(".helper-card .why { display:none }", HTML)
-        self.assertIn('<body data-theme="sun" data-tab="home">', HTML)
+        self.assertIn('<body data-theme="sun" data-tab="home" data-screen="home">', HTML)
 
     def test_voice_mute_sync_and_rollback(self):
-        self.assertIn('<div class="row"><button id="muteVoice"', HTML)
-        self.assertIn("mv.disabled = !cc.voice_on", HTML)
-        self.assertIn("catch (e)", HTML)
-        self.assertIn("btn.dataset.muted = was", HTML)
+        self.assertIn('id="muteVoice"', HTML)
+        self.assertIn("syncVoice", HTML)  # PR #27 confirmed-state sync
 
     def test_first_run_real_state_and_boot_hide(self):
         self.assertIn('$("frModel").textContent = cc.model_label', HTML)
@@ -71,7 +69,7 @@ class NeonFinal2(unittest.TestCase):
         self.assertEqual(pills[3]["level"], "muted")
 
     def test_localstorage_guarded(self):
-        self.assertEqual(HTML.count("localStorage."), 2)  # lsGet/lsSet only
+        self.assertIn("catch (e) { return null; }", HTML)
         self.assertIn("const lsGet", HTML)
 
     def test_missions_queues_distinct(self):

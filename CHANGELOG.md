@@ -1,3 +1,42 @@
+## 0.11.28 preview (2026-12-27) — Neon final verification fixes
+
+Neon's HOLD verdict on 0.11.25 answered gate by gate, merged over
+Astra PR #27 (0.11.27): desktop status strip one row (390px 2x2),
+theme-variable pills (SUN+DEC), unloaded/unknown never green, stray
+model-label paren removed, pre-hydration pills wired at boot;
+body data-tab/data-screen home from first paint (one portrait);
+suggestion why visible at 390px; first-run check #1 from real model
+state, Hide wired at boot, localStorage guarded (lsGet/lsSet);
+Missions queues named distinctly (research vs mission pause, state
+text); world scene/gallery partial-reply src guards; pluralization
+(no (s) strings), pairing TTL 300s pinned by test; MGPU credit on
+Home. Capture harness now also shoots world/images/DEC/first-run
+(11 shots, zero overflow/errors, fixture-labelled, visually
+checked). Tests: tests/test_01128.py (11 new); 574 passed / 7
+Windows-skipped (555 discover + 19 desktop/worker). Neon credited.
+Laptop proof still owed.
+
+## 0.11.27 preview (2026-12-27) — Astra PR #27 morning UI polish
+
+Astra's PR #27 (rebased on 0.11.23) merged over 0.11.24-0.11.26:
+suggestion cards with [1][2][3] keycaps and OPEN/DRAFT/PROPOSE
+badges, plain why, snooze/dismiss persisted, in-flight proposal
+guard, draft opens editable quick-create without proposing; global
+status pills 44px (390px 2x2), severity levels, click navigation;
+morning layout single portrait, helper in the morning stack on home
+and sidebar elsewhere, ops/remote/router in a closed drawer,
+quick-create above the fold at 1366x768; synchronized voice mute
+(home + Voice panel) and Read briefing bound to the exact queued
+system line (app.py returns voice_line seq/state, no false playback
+claim). Merge fixes: plain proposal output (no raw JSON), mobile
+Studio folder unclipped, portrait/scene mobile layout, HTML size
+guard raised 2.5% for the added UI. Verified here in Chromium
+(Astra could not capture): tools/check_morning_ui.py 56 checks
+passed at 1366x768 + 390x844, fixture screenshots visually checked,
+zero overflow/broken images. Tests: tests/test_morning_briefing.py
+(3 new); 563 passed / 7 Windows-skipped (544 discover + 19
+desktop/worker). Astra credited. Laptop proof still owed.
+
 ## 0.11.26 preview (2026-12-27) — Skills Desk error-banner fix
 
 "Cannot read properties of undefined (reading 'length')" banner on

@@ -131,7 +131,9 @@ class Desktop(unittest.TestCase):
         with wave.open(str(app.ROOT / "mya-03.wav")) as w:
             self.assertEqual(w.getframerate(), 24000)
         self.assertIn("data:image/webp", app.html())
-        self.assertLess(len(app.html().encode()), 2_000_000)
+        # 0.11.26: Astra PR #27 morning UI added ~16KB of CSS/JS;
+        # guard raised 2.5% rather than minifying readable source.
+        self.assertLess(len(app.html().encode()), 2_050_000)
 
     def test_edit(self):
         p = self.path / "scene.md"
