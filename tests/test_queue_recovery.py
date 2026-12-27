@@ -137,10 +137,12 @@ class QueueCrash(unittest.TestCase):
         self.assertEqual((self.root / "effects").read_text(), "once\n")
 
     def test_missing_approval_never_recreated(self):
+        # 0.10: parks pending owner approval (not review-forever);
+        # approval is still never recreated silently.
         self.launch("proposal")
         with sqlite3.connect(next(self.root.glob("*.sqlite"))) as db:
             db.execute("UPDATE jobs SET attempt=NULL")
-        self.assertEqual(self.launch()["state"], "review")
+        self.assertEqual(self.launch()["state"], "pending")
         self.assertFalse(self.bus.decisions())
         self.assertFalse((self.root / "effects").exists())
 

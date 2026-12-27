@@ -10,6 +10,14 @@ class ReviewRequired(RuntimeError):
     pass
 
 
+class PendingApproval(RuntimeError):
+    """Stricter-policy recovered job: park pending owner review
+    with the signed proposal saved, never park-forever in review."""
+    def __init__(self, job, tier):
+        super().__init__(f"{tier}-tier job pending owner approval")
+        self.job, self.tier = job, tier
+
+
 def claim(root, job):
     """Local, cross-process fence shared by live poll and signed dispatch."""
     path = root / "node-state" / "claims.sqlite"
@@ -48,15 +56,16 @@ def prepare(dispatch, row, *, local_action=False):
     if row["attempt"]:
         return json.loads(row["attempt"])
     kind, payload, cost = describe(row)
-    if kind == "qemu_worker" and not local_action:
-        raise ReviewRequired("No saved VM approval. Review and resubmit locally.")
     job = signed.make_envelope(dispatch.identity, kind, payload, cost=cost)
     tier, _ = policy.classify(job, dispatch.policy)
+    if kind == "qemu_worker" and not local_action:
+        # 0.10: pending owner approval, not park-forever review.
+        raise PendingApproval(job, tier if tier != "auto" else "mya")
     decision = None
     if tier != "auto":
         # Only the existing local desktop's bounded, non-repeating VM action.
         if kind != "qemu_worker" or tier != "mya" or row["repeat"]:
-            raise ReviewRequired("Explicit approval required")
+            raise PendingApproval(job, tier)
         decision = signed.make_decision(dispatch.identity, job, "approve", "jero",
                                         reason="local desktop queued VM")
     return job, decision
@@ -103,13 +112,14 @@ def resume(dispatch, row, attempt, handler):
         raise ReviewRequired("Proposal expired. Review before resubmission.")
     bus.put_proposal(job)
     ledger.record_once("proposal", ref, {"job_type": job["job_type"], "via": "queue"})
-    if job["job_type"] == "qemu_worker" and not decision:
-        raise ReviewRequired("Missing saved VM approval")
     if decision:
-        if (job["job_type"] != "qemu_worker"
-                or decision["approver_public_key"] != dispatch.identity.public_key.hex()
-                or decision["verdict"] != "approve" or decision["role"] != "jero"
-                or not signed.verify_decision(decision, job)[0]):
+        tier, _ = policy.classify(job, dispatch.policy)
+        if (decision["approver_public_key"] != dispatch.identity.public_key.hex()
+                or decision["verdict"] != "approve"
+                or decision["role"] not in ("jero", "mya")
+                or not signed.verify_decision(decision, job)[0]
+                or policy.TIER_RANK.get(decision["role"], -1)
+                < policy.TIER_RANK[tier]):
             raise ReviewRequired("Invalid saved queue approval")
         bus.put_decision(decision)
         ledger.record_once("decision", decision["decision_hash"],

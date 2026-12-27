@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.10 preview (2026-12-26) — next features
+
+Jero: "Push our next features."
+
+- Review-row in-app resolution (`node/review.py` + OPS panel):
+  crash-uncertain rows resolve local-owner only — mark done /
+  mark failed / fresh explicit resubmit (new row, fresh envelope,
+  original superseded) / cancel — ledger-audited. Remote,
+  WhatsApp and model callers refused.
+- Stricter-policy recovered jobs park **pending** owner approval
+  with the signed proposal saved (was review-forever); owner
+  approve in UI signs a jero decision and queues execution once.
+- Thermal/power governor (`node/governor.py`): nvidia-smi temp/
+  power + battery probes, unknown stays unknown; render batches
+  pause >=85C (resume <78C hysteresis), >=115W, or on battery;
+  presets auto day balanced / night render-max / battery
+  chat-max. Station checks before image jobs.
+- Planner v2: local model may draft goal structure, validated
+  hard (known job types, <=8 steps, cost caps, earlier-only deps,
+  secret-shaped payload keys stripped); invalid/absent draft
+  falls back to templates; bounded re-plan of failed step +
+  dependents; planner never approves its own work.
+- Benchmark suite (`node/benchmark.py`): fixed render/dev/
+  research/schedule/skill tasks, dry fixture mode scored through
+  signed dispatch, results ledgered. Dry score is explicitly not
+  a Hermes comparison; baseline run required before any claim.
+  Live mode is the laptop run.
+- Endurance soak harness (`node/soak.py`): accelerated-clock
+  7-day heartbeat/scheduler/queue/memory simulation with growth
+  and notify-dedupe checks. Simulation only — real multi-day
+  laptop soak still owed.
+- Tests: 275 node/harness + 19 desktop/worker = 294/294.
+  Laptop proofs owed: governor probes on Windows/RTX, live
+  benchmark, real soak, review resolution on a real crash row.
+
 ## 0.9.9 preview (2026-12-26) — CETI router + creation-ready
 
 Jero: same CETI router for node-to-node, authenticated before

@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.9 preview** · darknet.ca Labs · public repository
+**0.10 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -56,6 +56,20 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
 HTML; interactive actions need the desktop window (Bridge js_api).
 Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
 disables worker HTTP.
+
+## Next features (0.10)
+
+Review rows resolve in-app, local-owner only (mark done/failed,
+fresh resubmit, cancel; ledger-audited). Stricter-policy recovered
+jobs park pending owner approval instead of review-forever.
+Thermal/power governor pauses render batches on GPU heat, power
+or battery (unknown probes stay unknown) and auto-switches
+presets day/night/battery. Planner v2 accepts a validated local
+model draft with template fallback and bounded re-plan; it never
+approves its own work. Benchmark suite scores fixed tasks in dry
+mode through signed dispatch — explicitly not a Hermes claim
+without a baseline run. Endurance soak harness simulates 7 days
+accelerated; a real laptop soak is still owed.
 
 ## CETI router + creation-ready (0.9.9)
 

@@ -88,12 +88,16 @@ class SignedDispatch:
             envelope_mod.verify_decision(d, envelope)[0]
             and policy_mod.decision_satisfies(d, tier, self.policy)
             for d in decisions)
-        if (queue_decision and tier == "mya" and job_type == "qemu_worker"
-                and envelope["job_type"] == job_type and queue_decision in decisions
+        if (queue_decision and envelope["job_type"] == job_type
+                and queue_decision in decisions
                 and queue_decision.get("approver_public_key") == self.identity.public_key.hex()
-                and queue_decision.get("role") == "jero"
+                and queue_decision.get("role") in ("jero", "mya")
                 and queue_decision.get("verdict") == "approve"
-                and envelope_mod.verify_decision(queue_decision, envelope)[0]):
+                and envelope_mod.verify_decision(queue_decision, envelope)[0]
+                and policy_mod.TIER_RANK.get(queue_decision.get("role"), -1)
+                >= policy_mod.TIER_RANK[tier]):
+            # Saved local-owner queue approval (VM action or pending
+            # owner review, 0.10). Signed + tier-satisfying or no.
             approved = True
         if not approved and local_owner:
             # Explicit action in the local desktop UI by the owner:

@@ -1211,6 +1211,17 @@
               </div>
               <div class="cc-out" id="routerOut" role="status"></div>
             </div>
+            <div class="cc-remote" id="ccOps">
+              <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK</div>
+              <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Benchmark dry score is not a Hermes claim.</p>
+              <div class="cc-prompt">
+                <button class="enter" id="reviewRefresh">REVIEW QUEUE</button>
+                <button class="enter" id="governorRefresh">GOVERNOR</button>
+                <button class="enter" id="benchmarkRun">BENCHMARK (DRY)</button>
+              </div>
+              <div class="cc-out" id="opsOut" role="status"></div>
+              <div id="reviewRows"></div>
+            </div>
           </div>
         </div>
         <div class="cc-music" id="ccMusic">
@@ -2345,6 +2356,52 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const r = await api.execute({action: "quickCreate", kind, text});
           $("createOut").textContent = "CREATE> " + JSON.stringify(r);
         } catch (e) { $("createOut").textContent = "CREATE> " + e; }
+      };
+
+      async function opsCall(action, extra) {
+        const api = window.pywebview && window.pywebview.api;
+        if (!api) { $("opsOut").textContent = "OPS> bridge unavailable in preview — fixture only"; return null; }
+        return api.execute(Object.assign({action}, extra || {}));
+      }
+      function renderReviewRows(rows) {
+        const box = $("reviewRows"); box.textContent = "";
+        (rows || []).forEach(row => {
+          const line = document.createElement("div"); line.className = "meta";
+          line.textContent = `#${row.id} ${row.kind} [${row.state}] ${row.body} — ${row.note}`;
+          box.appendChild(line);
+          const acts = row.state === "pending"
+            ? [["approvePending", "APPROVE (OWNER)"]]
+            : [["mark_done","MARK DONE"],["mark_failed","MARK FAILED"],
+               ["resubmit","RESUBMIT FRESH"],["cancel","CANCEL"]];
+          acts.forEach(([act, label]) => {
+            const b = document.createElement("button");
+            b.className = "enter"; b.textContent = label;
+            b.onclick = async () => {
+              const r = act === "approvePending"
+                ? await opsCall("approvePending", {id: row.id})
+                : await opsCall("reviewResolve",
+                    {id: row.id, review_action: act});
+              if (r) { renderReviewRows(r.rows);
+                $("opsOut").textContent = "OPS> resolved #" + row.id; }
+            };
+            box.appendChild(b);
+          });
+        });
+        if (!rows || !rows.length)
+          box.textContent = "No review or pending rows.";
+      }
+      $("reviewRefresh").onclick = async () => {
+        const r = await opsCall("reviewList");
+        if (r) renderReviewRows(r.rows);
+      };
+      $("governorRefresh").onclick = async () => {
+        const r = await opsCall("governorStatus");
+        if (r) $("opsOut").textContent = "GOVERNOR> " + (r.lines || []).join(" · ");
+      };
+      $("benchmarkRun").onclick = async () => {
+        const r = await opsCall("benchmarkRun", {mode: "dry"});
+        if (r) $("opsOut").textContent =
+          `BENCHMARK> dry ${r.passed}/${r.total} — ${r.claim}`;
       };
       const routerRefresh = $("routerRefresh");
       if (routerRefresh) routerRefresh.onclick = async () => {

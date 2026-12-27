@@ -111,3 +111,106 @@ def _spec(step, job_type, payload, cost, depends_on=None):
         "cost": cost,
         "depends_on": list(depends_on or []),
     }
+
+
+# --- Planner v2 (0.10) -------------------------------------------------
+# A local model may DRAFT goal structure into the template graph.
+# The draft is validated hard: known job types only, bounded steps,
+# costs capped, dependencies acyclic and earlier-only. Invalid or
+# absent model -> deterministic templates. The planner can never
+# approve its own work: specs still sign + classify + tier-approve.
+
+JOB_TYPES = {"render_batch", "research", "cloud_inference",
+             "kaggle_launch", "dev_task", "schedule", "custom",
+             "qemu_worker", "image_edit", "story_edit"}
+MAX_STEPS = 8
+COST_CAPS = {"images": 128, "gpu_hours": 12, "minutes": 240,
+             "estimated_tokens": 200000}
+
+
+def validate_draft(draft):
+    """Return (specs, problems). Draft: list of spec dicts."""
+    problems = []
+    if not isinstance(draft, list) or not draft:
+        return [], ["draft is not a non-empty list"]
+    if len(draft) > MAX_STEPS:
+        problems.append(f"too many steps ({len(draft)} > {MAX_STEPS})")
+    seen, specs = set(), []
+    for i, raw in enumerate(draft[:MAX_STEPS]):
+        if not isinstance(raw, dict):
+            problems.append(f"step {i} not an object")
+            continue
+        step = str(raw.get("step") or f"step{i + 1}")
+        job_type = raw.get("job_type")
+        if job_type not in JOB_TYPES:
+            problems.append(f"{step}: unknown job_type {job_type!r}")
+            continue
+        if step in seen:
+            problems.append(f"duplicate step {step}")
+            continue
+        deps = [d for d in (raw.get("depends_on") or []) if d in seen]
+        if len(deps) != len(raw.get("depends_on") or []):
+            problems.append(f"{step}: dependency not an earlier step")
+        cost = {}
+        for key, value in (raw.get("cost") or {}).items():
+            if key in COST_CAPS:
+                try:
+                    value = min(float(value), COST_CAPS[key])
+                except (TypeError, ValueError):
+                    problems.append(f"{step}: bad cost {key}")
+                    continue
+                cost[key] = int(value) if float(value).is_integer() else value
+            elif key == "free_tier":
+                cost[key] = bool(value)
+        payload = raw.get("payload") if isinstance(
+            raw.get("payload"), dict) else {}
+        # Secret-shaped payload keys never ride a plan.
+        payload = {k: v for k, v in payload.items()
+                   if not any(s in k.lower() for s in
+                              ("token", "secret", "password", "api_key"))}
+        seen.add(step)
+        specs.append(_spec(step, job_type, payload, cost, deps))
+    if problems and not specs:
+        return [], problems
+    return specs, problems
+
+
+def plan_v2(goal, model_draft=None):
+    """Model draft if valid, else template plan. Returns
+    (specs, source, problems); source in model|template."""
+    if model_draft is not None:
+        specs, problems = validate_draft(model_draft)
+        if specs and not problems:
+            return specs, "model", []
+        fallback_problems = problems or ["empty draft"]
+    else:
+        fallback_problems = ["no model draft — templates"]
+    return plan(goal), "template", fallback_problems
+
+
+def replan_failed(specs, failed_step, *, max_replans=2, replans_done=0):
+    """Bounded re-plan: retry spec for the failed step plus its
+    dependents, fresh step names. Never approves anything."""
+    if replans_done >= max_replans:
+        return [], "replan budget exhausted — owner review"
+    by_step = {s["step"]: s for s in specs}
+    if failed_step not in by_step:
+        return [], f"unknown failed step {failed_step}"
+    affected = [failed_step]
+    changed = True
+    while changed:
+        changed = False
+        for s in specs:
+            if s["step"] not in affected and any(
+                    d in affected for d in s["depends_on"]):
+                affected.append(s["step"])
+                changed = True
+    suffix = f"-retry{replans_done + 1}"
+    out = []
+    for name in affected:
+        s = by_step[name]
+        out.append(_spec(name + suffix, s["job_type"], dict(s["payload"]),
+                         dict(s["cost"]),
+                         [d + suffix for d in s["depends_on"]
+                          if d in affected]))
+    return out, f"replan {replans_done + 1}/{max_replans} for {failed_step}"

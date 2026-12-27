@@ -279,6 +279,41 @@ class Station:
                 )
                 if changed.rowcount:
                     self._approve_vm(db, int(d["id"]))
+            elif cmd == "review_resolve":
+                # Local-owner only: Station.control is the desktop UI
+                # path; remote/WhatsApp never reach here.
+                from node import review as review_mod
+                ledger = None
+                try:
+                    ledger = self.a.signed_dispatch().ledger
+                except Exception:
+                    ledger = None
+                result = review_mod.resolve(
+                    db, int(d["id"]), d["action"], owner_local=True,
+                    ledger=ledger, note=str(d.get("note", "")))
+                if result["new_job"]:
+                    row = db.execute("SELECT * FROM jobs WHERE id=?",
+                                     (result["new_job"],)).fetchone()
+                    if row["kind"] == "vm":
+                        self._approve_vm(db, result["new_job"])
+            elif cmd == "approve_pending":
+                # Owner approves a stricter-policy recovered job:
+                # signed jero decision saved with the attempt.
+                from node import envelope as signed_env
+                row = db.execute("SELECT * FROM jobs WHERE id=?",
+                                 (int(d["id"]),)).fetchone()
+                if row is None or row["state"] != "pending":
+                    raise ValueError("Job is not pending approval.")
+                job, _ = json.loads(row["attempt"])
+                dispatch = self.a.signed_dispatch()
+                decision = signed_env.make_decision(
+                    dispatch.identity, job, "approve", "jero",
+                    reason="local owner pending review")
+                db.execute(
+                    "UPDATE jobs SET state='queued',due=?,attempt=?,"
+                    "note='owner approved pending job' WHERE id=?",
+                    (time.time(), json.dumps([job, decision]),
+                     int(d["id"])))
             elif cmd == "clear":
                 db.execute("delete from jobs where state in ('done','cancelled')")
             else:
@@ -329,9 +364,35 @@ class Station:
                 row = by_id[order[0]]
             except Exception:
                 row = rows[0]
+            # 0.10 thermal/power governor: render batches pause on
+            # heat/power/battery; job stays queued, note says why.
+            if row["kind"] == "image":
+                try:
+                    from node import governor
+                    reading = (a.governor_probe()
+                               if hasattr(a, "governor_probe")
+                               else governor.probe())
+                    verdict = governor.decide(reading)
+                    if verdict["pause_renders"]:
+                        db.execute(
+                            "UPDATE jobs SET note=? WHERE id=?",
+                            ("governor pause: "
+                             + "; ".join(verdict["reasons"]))[:350],
+                            row["id"])
+                        return
+                except Exception:
+                    pass  # governor failure never blocks the queue
             try:
                 dispatch = a.signed_dispatch()
                 attempt = recovery.prepare(dispatch, row)
+            except recovery.PendingApproval as exc:
+                db.execute(
+                    "UPDATE jobs SET state='pending',attempt=?,note=? "
+                    "WHERE id=?",
+                    (json.dumps([exc.job, None]),
+                     f"{exc.tier}-tier pending owner approval"[:350],
+                     row["id"]))
+                return
             except Exception as exc:
                 db.execute("UPDATE jobs SET state='review',note=? WHERE id=?",
                            (str(exc)[:350], row["id"]))

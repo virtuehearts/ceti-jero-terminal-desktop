@@ -292,6 +292,36 @@ def router_status():
             "android_templates": create_mod.templates(android=True)}
 
 
+def review_list():
+    """Review/pending queue rows for owner resolution (0.10)."""
+    from node import review as review_mod
+    if station is None:
+        return {"rows": []}
+    with station.db() as db:
+        rows = db.execute(
+            "SELECT * FROM jobs WHERE state IN ('review','pending') "
+            "ORDER BY id").fetchall()
+    return {"rows": [review_mod.inspect_row(dict(r)) for r in rows]}
+
+
+def governor_status():
+    from node import governor
+    reading = governor.probe()
+    verdict = governor.decide(reading)
+    return {"reading": reading, "decision": verdict,
+            "lines": governor.status_lines(reading, verdict)}
+
+
+def benchmark_run(mode="dry"):
+    from node import benchmark as bench
+    if mode != "dry":
+        raise ValueError("live benchmark runs on the laptop with "
+                         "real handlers — dry suite here")
+    report = bench.run_suite(signed_dispatch(), mode="dry")
+    bench.save_report(report, RUN / "benchmarks.jsonl")
+    return report
+
+
 def quick_create(kind, text, overrides=None):
     from node import create as create_mod
     from node.identity import Identity
@@ -1201,6 +1231,20 @@ def handle(d):
             d["job_type"], d.get("payload") or {}, d.get("cost"))}
     if a == "routerStatus":
         return {"ok": True, **router_status()}
+    if a == "reviewList":
+        return {"ok": True, **review_list()}
+    if a == "reviewResolve":
+        station.control({"cmd": "review_resolve", "id": int(d["id"]),
+                         "action": d["review_action"],
+                         "note": d.get("note", "")})
+        return {"ok": True, **review_list()}
+    if a == "approvePending":
+        station.control({"cmd": "approve_pending", "id": int(d["id"])})
+        return {"ok": True, **review_list()}
+    if a == "governorStatus":
+        return {"ok": True, **governor_status()}
+    if a == "benchmarkRun":
+        return {"ok": True, **benchmark_run(d.get("mode", "dry"))}
     if a == "quickCreate":
         return {"ok": True, **quick_create(
             d["kind"], d.get("text") or "", d.get("overrides"))}
@@ -1673,6 +1717,8 @@ class Bridge:
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
             "remoteStatus", "remotePairingCode", "remoteCompose",
             "routerStatus", "quickCreate",
+            "reviewList", "reviewResolve", "approvePending",
+            "governorStatus", "benchmarkRun",
             "skillList", "skillCreate", "skillDraft", "skillImport",
             "skillApprove", "skillTrial", "skillRollback", "skillExport",
         ):
