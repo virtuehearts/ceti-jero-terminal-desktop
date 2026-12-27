@@ -74,7 +74,9 @@ def fixture_state(overrides=None):
     state["briefing"] = ccmod.briefing_lines(state)
     state["suggestions"] = ccmod.suggestions(state)
     state["helper"] = helpermod.all_screens(state)
-    state["model_label"] = "Running locally (heretic-9b · RTX 3060 · 6 GB) [fixture]"
+    if not (overrides and "model_label" in overrides):
+        state["model_label"] = ("Running locally (Qwen3.5-9B (heretic) "
+                                "· RTX 3060 · 6 GB) [fixture]")
     state["vault_label"] = "Vault: active (keys hidden from model) [fixture]"
     state["plain_status"] = ccmod.plain_status(state)
     state["plain_status_pills"] = ccmod.plain_status_pills(state)
@@ -83,21 +85,26 @@ def fixture_state(overrides=None):
 
 
 def init_js(state):
+    voice = {"tts_always_on": bool(state.get("voice_on", True)),
+             "muted": bool(state.get("voice_muted", False)),
+             "speaking": bool(state.get("voice_speaking", False)),
+             "queued": state.get("voice_queued", 0)}
     fixture = {"cc": state, "dashboard": {
         "jobs": [], "plan": "fixture profile", "paused": False,
         "progress": "Ready · fixture profile", "memories": [],
-        "identity": {"status": "present", "node_id": "[fixture profile]",
-                     "fingerprint": "[fixture profile]",
+        "identity": {"status": state.get("identity_status", "present"),
+                     "node_id": state.get("node_id", "[fixture profile]"),
+                     "fingerprint": state.get("fingerprint",
+                                              "[fixture profile]"),
                      "public_key": "[fixture]"},
-        "voice": {"tts_always_on": True, "muted": False,
-                  "speaking": False, "queued": 0},
+        "voice": voice,
         "command_center": state}}
     return """
 window.__fixture = %s;
 window.pywebview = {api: {
   load: async () => ({theme: "sun", messages: {}}),
   briefing: async () => ({lines: window.__fixture.cc.briefing,
-    voice: {tts_always_on: true, muted: false, speaking: false, queued: 0},
+    voice: window.__fixture.dashboard.voice,
     command_center: window.__fixture.cc}),
   dashboard: async () => window.__fixture.dashboard,
   metrics: async () => "fixture profile",
@@ -110,6 +117,8 @@ window.pywebview = {api: {
     if (d.action === "musicPresetList") return {ok: true, presets: []};
     if (d.action === "whatsappStatus") return {ok: true, paired: false, label: "not paired (fixture)"};
     if (d.action === "remoteStatus") return {ok: true, label: window.__fixture.cc.remote_label};
+    if (d.action === "filelist") return {ok: true, names: []};
+    if (d.action === "gallery") return {ok: true, entries: []};
     return {ok: true};
   },
 }};
@@ -220,11 +229,14 @@ def main(argv):
                 for nav, name, text in [
                         ("nchat", "01-chat", "CHAT"),
                         ("ntasks", "02-missions", "MISSIONS / QUEUE"),
-                        ("nvoice", "03-voice", "VOICE"),
-                        ("nsettings", "04-connections", "CONNECTIONS / REMOTE"),
-                        ("nreference", "05-skills-desk", "SKILLS & DESK"),
-                        ("nworld", "06-world", "JERO WORLD"),
-                        ("ncanvas", "07-images", "IMAGES")]:
+                        ("nstudio", "03-studio", "STUDIO FILES"),
+                        ("nsandbox", "04-test-bench", "TEST BENCH"),
+                        ("nworld", "05-world", "JERO WORLD"),
+                        ("ncanvas", "06-images", "IMAGES"),
+                        ("nreference", "07-skills-desk", "SKILLS & DESK"),
+                        ("nlab", "08-kaggle-lab", "KAGGLE LAB"),
+                        ("nvoice", "09-voice", "VOICE"),
+                        ("nsettings", "10-connections", "CONNECTIONS / REMOTE")]:
                     try:
                         page.evaluate(f"document.getElementById('{nav}').click()")
                         page.wait_for_timeout(700)
@@ -240,20 +252,105 @@ def main(argv):
                     except Exception as e:
                         print("nav fail", nav, e)
                         errors.append(f"nav {nav}: {e}")
+            if tag == "390":
+                # Mobile suggestions: scroll helper (with why) into view.
+                page.evaluate("document.getElementById('morningHelper')"
+                              ".scrollIntoView({block:'start'})")
+                page.wait_for_timeout(500)
+                why = page.evaluate(
+                    "(() => { const e = document.querySelector("
+                    "'#morningHelper .helper-option .why');"
+                    " if (!e) return null; const r = e.getBoundingClientRect();"
+                    " return {text: e.textContent, top: r.top,"
+                    " bottom: r.bottom, vh: innerHeight}; })()")
+                print(tag, "suggestions why", why)
+                if not why or not why["text"] or why["bottom"] < 0 \
+                        or why["top"] > why["vh"]:
+                    errors.append(f"390 suggestions why not visible: {why}")
+                shot(page, f"{tag}-01-home-suggestions-why.png",
+                     base + "HOME SCROLLED / SUGGESTIONS WHY")
             if tag == "1366":
-                # DEC theme + first-run states (Neon verification)
+                # Missions scrolled to pause-mission control.
+                page.evaluate("document.getElementById('ntasks').click()")
+                page.wait_for_timeout(500)
+                page.evaluate("document.getElementById('pause')"
+                              ".scrollIntoView({block:'center'})")
+                page.wait_for_timeout(400)
+                pause = page.evaluate(
+                    "(() => { const r = document.getElementById('pause')"
+                    ".getBoundingClientRect();"
+                    " return {top: r.top, bottom: r.bottom, vh: innerHeight}; })()")
+                if pause["bottom"] < 0 or pause["top"] > pause["vh"]:
+                    errors.append(f"missions pause not visible: {pause}")
+                shot(page, f"{tag}-11-missions-pause.png",
+                     base + "MISSIONS SCROLLED / PAUSE MISSION")
+                # World scrolled to MGPU credit.
+                page.evaluate("document.getElementById('nworld').click()")
+                page.wait_for_timeout(500)
+                page.evaluate("document.querySelector('#world .art-credit')"
+                              ".scrollIntoView({block:'center'})")
+                page.wait_for_timeout(400)
+                credit = page.evaluate(
+                    "(() => { const e = document.querySelector("
+                    "'#world .art-credit'); const r = e.getBoundingClientRect();"
+                    " return {text: e.textContent, top: r.top,"
+                    " bottom: r.bottom, vh: innerHeight}; })()")
+                if "MGPU" not in credit["text"] or credit["bottom"] < 0 \
+                        or credit["top"] > credit["vh"]:
+                    errors.append(f"world MGPU credit not visible: {credit}")
+                shot(page, f"{tag}-12-world-mgpu-credit.png",
+                     base + "WORLD SCROLLED / MGPU CREDIT")
+                # DEC theme.
                 page.evaluate("document.getElementById('nhome').click()")
                 page.wait_for_timeout(400)
                 page.evaluate("""() => { const t = document.getElementById('theme');
                   t.value = 'dec'; t.dispatchEvent(new Event('change')); }""")
                 page.wait_for_timeout(400)
-                shot(page, f"{tag}-08-home-dec.png", base + "HOME / DEC THEME")
+                shot(page, f"{tag}-13-home-dec.png", base + "HOME / DEC THEME")
                 page.evaluate("""() => { const t = document.getElementById('theme');
-                  t.value = 'sun'; t.dispatchEvent(new Event('change'));
-                  try { localStorage.removeItem('firstRunDismissed'); } catch(e) {}
-                  document.getElementById('firstRun').hidden = false; }""")
-                page.wait_for_timeout(400)
-                shot(page, f"{tag}-09-first-run.png", base + "FIRST RUN")
+                  t.value = 'sun'; t.dispatchEvent(new Event('change')); }""")
+                # First-run visible for real: identity missing + voice off
+                # fixture overrides and cleared localStorage, fresh page.
+                fr_state = fixture_state({
+                    "identity_status": "missing", "node_id": "",
+                    "fingerprint": "", "voice_on": False})
+                fr = browser.new_page(viewport={"width": w, "height": h})
+                fr.on("pageerror", lambda e: errors.append(str(e)))
+                fr.add_init_script(
+                    "try { localStorage.clear(); } catch (e) {}")
+                fr.add_init_script(init_js(fr_state))
+                fr.goto(f"http://127.0.0.1:{port}/")
+                fr.wait_for_timeout(600)
+                fr.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
+                fr.wait_for_timeout(1200)
+                fr_visible = fr.evaluate(
+                    "(() => { const e = document.getElementById('firstRun');"
+                    " return {hidden: e.hidden, text: e.textContent}; })()")
+                print(tag, "first-run", fr_visible["hidden"])
+                if fr_visible["hidden"] or "START HERE" not in fr_visible["text"]:
+                    errors.append(f"first-run banner not visible: {fr_visible}")
+                shot(fr, f"{tag}-14-first-run.png",
+                     base + "FIRST RUN / IDENTITY MISSING + VOICE OFF")
+                fr.close()
+                # Voice muted state: label must read MUTED, not SILENT.
+                mu_state = fixture_state({"voice_muted": True})
+                mu = browser.new_page(viewport={"width": w, "height": h})
+                mu.on("pageerror", lambda e: errors.append(str(e)))
+                mu.add_init_script(init_js(mu_state))
+                mu.goto(f"http://127.0.0.1:{port}/")
+                mu.wait_for_timeout(600)
+                mu.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
+                try:
+                    mu.wait_for_function(
+                        "document.getElementById('heroWaveLabel')"
+                        ".textContent.includes('MUTED')", timeout=5000)
+                except Exception as e:
+                    errors.append(f"voice muted label never MUTED: {e}")
+                print(tag, "muted label", mu.evaluate(
+                    "document.getElementById('heroWaveLabel').textContent"))
+                shot(mu, f"{tag}-15-voice-muted.png",
+                     base + "HOME / VOICE MUTED")
+                mu.close()
             overflow = page.evaluate(
                 "Math.max(0, document.documentElement.scrollWidth - innerWidth)")
             print(tag, "h-overflow", overflow)

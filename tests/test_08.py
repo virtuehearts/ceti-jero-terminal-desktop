@@ -106,7 +106,7 @@ class PresenceAndWaveform(unittest.TestCase):
         html = (ROOT / "index.html").read_text()
         for token in ("VoiceWave", "createMediaElementSource",
                       "getByteTimeDomainData", "heroWave",
-                      "railWave", "labWave", "IDLE · SILENT",
+                      "railWave", "labWave", "IDLE · READY",
                       "real playback"):
             self.assertIn(token, html, token)
         # voice phosphor green distinct from music cyan scopes

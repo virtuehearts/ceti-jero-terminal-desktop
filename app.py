@@ -1915,8 +1915,10 @@ def command_center_state():
                           + command_center.briefing_lines(state))
     state["suggestions"] = command_center.suggestions(state)
     state["helper"] = helper.all_screens(state)
+    _model_display = {"heretic-9b": "Qwen3.5-9B (heretic)",
+                      "heretic": "Heretic 4B"}.get(loaded_model, loaded_model)
     state["model_label"] = (
-        f"Running locally ({loaded_model} · RTX 3060 · 6 GB)"
+        f"Running locally ({_model_display} · RTX 3060 · 6 GB)"
         if swap_state == "chat-loaded" and loaded_model else
         "Rendering locally (MOSS has the GPU; chat unloaded)"
         if swap_state == "rendering" else

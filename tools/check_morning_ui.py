@@ -77,8 +77,11 @@ def main():
             check(prefix+" one helper, three numbered cards",page.locator("#morningHelper .helper-key").all_text_contents()==["[1]","[2]","[3]"])
             check(prefix+" ops closed",not page.locator("#opsDrawer").evaluate("(e)=>e.open"))
             check(prefix+" helper reasons visible",page.locator(".helper-option .why").first.is_visible())
+            check(prefix+" quick-create drawer closed",not page.locator("#ccCreate").evaluate("(e)=>e.open"))
+            check(prefix+" quick-create summary",page.locator("#ccCreate > summary").inner_text()=="CREATE // QUICK-CREATE WORKBENCH — tap to open")
+            check(prefix+" voice ready label",page.locator("#heroWaveLabel").inner_text()=="MYA-03 VOICE — IDLE · READY" and page.locator("#railWaveLabel").inner_text()=="VOICE · READY")
             if w==1366:
-                check("desktop above fold",page.locator("#createSend").evaluate("(e)=>e.getBoundingClientRect().bottom<=document.querySelector('#home').getBoundingClientRect().bottom"))
+                check("desktop drawers above fold",page.evaluate("['#ccCreate > summary','#opsDrawer > summary'].every(q=>{const r=document.querySelector(q).getBoundingClientRect();return r.top>=0 && r.bottom<=document.querySelector('#home').getBoundingClientRect().bottom})"))
             # Label screenshots in the pixels, without altering the application's layout.
             page.evaluate("""t=>{const d=document.createElement('div');d.id='fixtureLabel';
               d.style.cssText='position:fixed;bottom:0;right:0;z-index:99999;background:#0b2a3a;color:#9fe8ff;font:12px monospace;padding:4px 8px';
@@ -115,12 +118,15 @@ def main():
             page.locator("#ccVox").click()
             page.wait_for_function("document.querySelector('#ccVox').getAttribute('aria-pressed')==='true'")
             check(prefix+" mute disables briefing",page.locator("#readBriefing").is_disabled())
+            page.wait_for_function("document.querySelector('#heroWaveLabel').textContent.includes('MUTED')")
+            check(prefix+" voice muted label",page.locator("#railWaveLabel").inner_text()=="VOICE · MUTED")
             page.locator("#nvoice").click()
             check(prefix+" Voice panel reflects mute",page.locator("#muteVoice").get_attribute("aria-pressed")=="true")
             page.locator("#muteVoice").click()
             page.wait_for_function("document.querySelector('#muteVoice').getAttribute('aria-pressed')==='false'")
             page.locator("#nhome").click()
             check(prefix+" home reflects unmute",not page.locator("#readBriefing").is_disabled())
+            page.wait_for_function("document.querySelector('#heroWaveLabel').textContent==='MYA-03 VOICE — IDLE · READY'")
             page.locator("#readBriefing").click()
             page.wait_for_function("document.querySelector('#voiceFeedback').textContent==='Briefing playback not completed.'")
             check(prefix+" exact system briefing requested",page.evaluate("""()=>{
@@ -144,7 +150,7 @@ def main():
         page.wait_for_selector('[data-chip="research"]')
         check("research draft badge",page.locator('[data-chip="research"] .helper-badge').inner_text()=="DRAFT")
         page.locator('[data-chip="research"]').click()
-        check("draft opens editable form",page.locator("#home").is_visible() and page.locator("#createKind").input_value()=="research" and page.locator("#createText").input_value()=="")
+        check("draft opens editable form",page.locator("#home").is_visible() and page.locator("#ccCreate").evaluate("(e)=>e.open") and page.locator("#createKind").input_value()=="research" and page.locator("#createText").input_value()=="")
         check("draft does not propose",not page.evaluate("window.__fixture.calls.some(c=>c.action==='quickCreate')"))
         check("no page errors",not failures)
         page.close()

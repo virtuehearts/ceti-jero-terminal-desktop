@@ -40,7 +40,7 @@ class TestPresenceCoherence(unittest.TestCase):
         self.assertIn('el.addEventListener("playing"', HTML)
         self.assertIn("this.speaking=true", HTML)
         self.assertIn("if(!this.analyser||!this.speaking)return null", HTML)
-        self.assertIn("IDLE · SILENT", HTML)
+        self.assertIn("IDLE · READY", HTML)
 
     def test_presence_priority_alert_speaking_thinking(self):
         self.assertIn('ccState.pending?"alert":VoiceWave.speaking?"speaking"',

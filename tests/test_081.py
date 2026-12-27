@@ -123,7 +123,7 @@ class AppWiring(unittest.TestCase):
         # green presence waveform coexists, labelled separately
         self.assertIn("VoiceWave", html)
         self.assertIn("#39ff9c", html)
-        self.assertIn("IDLE · SILENT", html)
+        self.assertIn("IDLE · READY", html)
 
 
 if __name__ == "__main__":

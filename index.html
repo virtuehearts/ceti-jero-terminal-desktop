@@ -1305,6 +1305,41 @@
       /* Neon morning spec extras kept from 0.11.24 */
       @media (max-width:760px) { #strip { display:none; } }
       #copies { width:90px; }
+      /* Neon conditional-hold fixes */
+      .copies-field { display:inline-flex; align-items:center; gap:8px; }
+      .copies-field input { margin-left:2px; }
+      .voice-wave .vw-label { position:absolute; left:4px; bottom:0; z-index:1;
+        background:rgba(4,20,10,.88); padding:0 4px; line-height:1.5; }
+      #ccCreate > summary { cursor:pointer; }
+      #ccCreate[open] .meta { display:block; }
+      #sidebarHelper { max-height:44vh; }
+      #sidebarHelper .helper-card { margin:2px; padding:4px 6px; }
+      #sidebarHelper .helper-card h3 { margin:0; }
+      #sidebarHelper .helper-card .why { margin:1px 0 3px; line-height:1.3; }
+      #sidebarHelper .helper-chips { gap:4px; }
+      #sidebarHelper .helper-option { padding:3px; gap:1px 4px; }
+      #sidebarHelper .helper-option .why { display:block; margin:0; }
+      @media (max-width:760px) {
+        .helper-card { padding:4px 6px; }
+        .helper-card .why, .helper-option .why { display:block; }
+      }
+      @media (min-width:761px) {
+        /* Ops drawer summary above the fold at 1366x768. */
+        #home { padding:6px 10px; }
+        #home .cc-brief { padding:6px 10px; }
+        #home .cc-portrait { height:clamp(175px,28vh,240px); }
+        #home .cc-brief .voice-wave { height:20px; }
+        #briefMore summary { min-height:28px; }
+        .helper-card { padding:4px 6px; }
+        .helper-option .why { font-size:11.5px; line-height:1.25; }
+        .morning-drawer { margin:3px 0; }
+        .morning-drawer summary { min-height:40px; padding:6px 10px; }
+        #home .cc-brief .who { margin:0 0 2px; }
+        #ccBrief p { margin:1px 0; }
+        #home .cc-prompt { margin-top:3px; }
+        .helper-card .why { margin:1px 0 2px; }
+        #plainStatus { margin:3px 8px; }
+      }
       .skill-row { border:1px solid var(--jt-screen-line,#3a5a63);
         border-left:4px solid #ffca75; padding:12px; margin:6px 0; }
     </style>
@@ -1321,7 +1356,7 @@
         <div class="rail-state" id="railState" role="status">● MYA — connecting</div>
         <div class="voice-wave" aria-label="Mya-03 voice waveform">
           <canvas id="railWave" width="220" height="44"></canvas>
-          <div class="vw-label" id="railWaveLabel">VOICE — IDLE · SILENT</div>
+          <div class="vw-label" id="railWaveLabel">VOICE · READY</div>
         </div>
       </div>
       <div id="sidebarHelper">
@@ -1350,7 +1385,7 @@
           <option value="dec">Theme: DEC</option></select
         ><small id="scope">Local inference</small>
         <select id="route" aria-label="Inference provider">
-          <option value="Local">Local (this laptop) · Qwen3.5-9B</option>
+          <option value="Local">Local (this laptop) · Qwen3.5-9B (heretic)</option>
           <option value="Local4">Local (this laptop) · Heretic 4B fast</option>
           <option value="GemmaVision">Local (this laptop) · Gemma 3 4B vision</option>
           <option value="Node">Local LAN · CETI Node</option>
@@ -1399,7 +1434,7 @@
 
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
               <canvas id="heroWave" width="640" height="74"></canvas>
-              <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
+              <div class="vw-label" id="heroWaveLabel">MYA-03 VOICE — IDLE · READY</div>
             </div>
             <div class="cc-prompt">
               <label for="ccCmd">NODE&gt;</label>
@@ -1409,8 +1444,7 @@
             <div class="cc-out" id="ccOut" role="status"></div>
 
             <div id="morningHelper"></div>
-            <div class="cc-remote" id="ccCreate">
-              <div class="who">CREATE // QUICK-CREATE WORKBENCH</div>
+            <details class="cc-remote morning-drawer" id="ccCreate"><summary>CREATE // QUICK-CREATE WORKBENCH — tap to open</summary>
               <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
               <div class="cc-prompt">
                 <select id="createKind" aria-label="Quick-create kind">
@@ -1425,7 +1459,7 @@
                 <button class="enter" id="createSend">CREATE</button>
               </div>
               <div class="cc-out" id="createOut" role="status"></div>
-            </div>
+            </details>
 
 
           </div>
@@ -1814,7 +1848,7 @@
           <textarea id="picture" aria-label="Image prompt" rows="5">
 Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late winter snow outside, cinematic indigo shadows and warm amber LEDs.</textarea>
           <div class="row">
-            <label
+            <label class="copies-field"
               >Copies per prompt<input
                 type="number"
                 id="copies"
@@ -1894,7 +1928,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           ><button id="speak" class="primary">Generate WAV</button
           ><div class="voice-wave" aria-label="Mya-03 voice waveform">
             <canvas id="labWave" width="640" height="74"></canvas>
-            <div class="vw-label" id="labWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
+            <div class="vw-label" id="labWaveLabel">MYA-03 VOICE — IDLE · READY</div>
           </div>
           <div id="voiceOutput"></div>
           <audio id="player" hidden controls></audio>
@@ -2155,6 +2189,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       function openOps(target) {
         if ($("home").hidden) go("home");
         if (target === "vaultRun") { $("opsDrawer").open = true; $("ccOps").open = true; }
+        if (target === "createText") $("ccCreate").open = true;
         $(target).focus();
       }
       async function chooseChip(chip, trigger) {
@@ -2274,6 +2309,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (ccState) {
           ccState.voice_on = status.tts_always_on;
           ccState.voice_muted = status.muted;
+        }
+        if (window.VoiceWave) {
+          window.VoiceWave.muted = status.muted;
+          window.VoiceWave.enabled = status.tts_always_on;
         }
       }
       function syncStatusPills(cc) {
@@ -2676,7 +2715,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          Levels come only from a real WebAudio analyser on the TTS
          playback elements; silence uses a flat reference line,
          never faked speech levels. Music scopes stay cyan/distinct. */
-      const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,
+      const VoiceWave={ctx:null,analyser:null,speaking:false,level:0,muted:false,enabled:true,
         active:null, serial:0, acknowledgements:Promise.resolve(),
         report(session,event){
           const {filename,clipId}=session;
@@ -2752,11 +2791,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if(live){
             live.forEach((v,i)=>{const px=i*W/95,py=H/2+v*H*.46;
               i?x.lineTo(px,py):x.moveTo(px,py);});
-            if(label)label.textContent=canvas.id==="railWave"?"VOICE · PLAYING":"MYA-03 VOICE — SPEAKING (real playback)";
+            if(label)label.textContent=canvas.id==="railWave"?"VOICE · SPEAKING":"MYA-03 VOICE — SPEAKING (real playback)";
           }else{
             x.moveTo(0,H/2);x.lineTo(W,H/2);
             if(label)label.textContent=this.speaking
-              ? "PLAYBACK · SIGNAL UNAVAILABLE" : canvas.id==="railWave"?"VOICE · SILENT":"MYA-03 VOICE — IDLE · SILENT";
+              ? "PLAYBACK · SIGNAL UNAVAILABLE"
+              : (this.muted || !this.enabled)
+                ? (canvas.id==="railWave"?"VOICE · MUTED":"MYA-03 VOICE — IDLE · MUTED")
+                : (canvas.id==="railWave"?"VOICE · READY":"MYA-03 VOICE — IDLE · READY");
           }
           x.stroke();x.shadowBlur=0;
         }};
@@ -2765,7 +2807,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       let lastWave = -Infinity, waveIdleDrawn = false;
       (function waveLoop(t){
         if (document.hidden) { requestAnimationFrame(waveLoop); return; }
-        if (!VoiceWave.speaking && waveIdleDrawn && !motionLimited()) {
+        const idleLabel = (VoiceWave.muted || !VoiceWave.enabled)
+          ? "VOICE · MUTED" : "VOICE · READY";
+        if (!VoiceWave.speaking && waveIdleDrawn && !motionLimited()
+            && $("railWaveLabel").textContent === idleLabel) {
           requestAnimationFrame(waveLoop); return;  // idle: flat line drawn once
         }
         if (motionLimited() && t-lastWave < 250) {

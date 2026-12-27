@@ -168,6 +168,9 @@ def plain_status_pills(state):
     links = state.get("links") or {}
     wa = links.get("whatsapp") or "not paired"
     model = state.get("model_label") or "Model: This laptop · not loaded yet"
+    # Bind the pill to the route dropdown wording (Neon hold):
+    # internal key heretic-9b reads as Qwen3.5-9B (heretic) everywhere.
+    model = model.replace("heretic-9b", "Qwen3.5-9B (heretic)")
     if model.startswith("Running locally"):
         model = "Model: This laptop · " + model[len("Running locally"):].strip(" ()")
         # stray unmatched ")" (e.g. before a [fixture] suffix)
