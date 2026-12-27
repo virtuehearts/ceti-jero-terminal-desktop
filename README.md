@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.8 preview** · darknet.ca Labs · public repository
+**0.9.9 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -56,6 +56,26 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
 HTML; interactive actions need the desktop window (Bridge js_api).
 Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
 disables worker HTTP.
+
+## CETI router + creation-ready (0.9.9)
+
+Node-to-node runs over the same CETI router for every peer,
+**authenticated before any IP disclosure**: signed announce
+(node id + public key + capabilities, no IP) → mutual nonce
+challenge against the allowlist → relay-only envelopes (peers
+never learn each other's IP; payload sealed to the recipient
+key, ECDH + AES-256-GCM). Direct mode is optional, only after
+mutual auth plus per-node approval, IP inside the sealed signed
+handshake. Allow/deny/mute per node with per-node service
+permissions (tts/image/chat/jobs); failed auth drops silently,
+rate-limited and audited. Endpoint `CETI_ROUTER_URL`
+(default `https://relay.darknet.ca`), token env-only. See
+[ROUTER.md](ROUTER.md). Live-relay proof still owed.
+
+Creation-ready: workbench CREATE panel and Android lite subset
+compose signed jobs in one tap — render batch (jtpixel +
+MOSS-uncensored stack), story chapter, music track, dev task,
+research — results return signed.
 
 ## Workbench + remote + Android lite (0.9.8)
 

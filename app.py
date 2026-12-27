@@ -268,16 +268,55 @@ def remote_compose(job_type, payload, cost=None):
     return jobs.submit(envelope)
 
 
+def router_status():
+    """CETI router transport state (0.9.9): relay-only default,
+    authenticated before any IP disclosure, live relay proof owed
+    until the laptop announces to the real router."""
+    from node import create as create_mod
+    from node import router as router_mod
+    config = router_mod.router_config()
+    registry = router_mod.PeerRegistry(
+        NODE_ROOT / "node-state" / "router-peers.json")
+    peers = [{"node_id": rec.get("node_id"), "state": rec["state"],
+              "services": rec.get("services", []),
+              "direct_allowed": bool(rec.get("direct_allowed")),
+              "branch": rec.get("branch", "")}
+             for rec in registry.peers.values()]
+    return {"router_url": config["url"], "mode": config["mode"],
+            "peers": peers,
+            "auth": "signed announce (no IP) -> mutual nonce "
+                    "challenge -> relay-only; direct IP only after "
+                    "mutual auth + per-node approval, sealed",
+            "live_proof": "owed: announce to live relay from laptop",
+            "create_templates": create_mod.templates(),
+            "android_templates": create_mod.templates(android=True)}
+
+
+def quick_create(kind, text, overrides=None):
+    from node import create as create_mod
+    from node.identity import Identity
+    if station is None:
+        raise ValueError("node identity unavailable")
+    identity = Identity.load(station.home / "identity.dat")
+    return create_mod.quick_create_local(
+        identity, signed_dispatch(), kind, text,
+        overrides=overrides)
+
+
 def remote_status():
     paired = whatsapp_bridge().label()
+    router = router_status()
     return {"branch": "Desktop full branch (workbench host)",
             "android": "Android lite branch (TTS + local 3B + node jobs)",
-            "transport": "ceti-node signed envelopes (laptop polls, "
-                         "no inbound ports required)",
+            "transport": "CETI router relay-only signed envelopes "
+                         "(authenticated before IP disclosure; "
+                         "laptop polls, no inbound ports required)",
+            "router": router,
             "tunnel": "Cloudflare Tunnel optional, authenticated only, "
                       "off until Jero supplies hostname/token on laptop",
             "whatsapp": paired,
-            "label": "Remote: node-to-node ready · tunnel off"}
+            "label": "Remote: CETI router relay-only · auth before "
+                     "IP · tunnel off"}
 
 
 SYSTEM = (
@@ -1160,6 +1199,11 @@ def handle(d):
     if a == "remoteCompose":
         return {"ok": True, **remote_compose(
             d["job_type"], d.get("payload") or {}, d.get("cost"))}
+    if a == "routerStatus":
+        return {"ok": True, **router_status()}
+    if a == "quickCreate":
+        return {"ok": True, **quick_create(
+            d["kind"], d.get("text") or "", d.get("overrides"))}
     if a in ("musicPresetSave", "musicPresetList"):
         from node import music as music_mod
         presets_file = RUN / "music-presets.json"
@@ -1628,6 +1672,7 @@ class Bridge:
             "voiceClip",
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
             "remoteStatus", "remotePairingCode", "remoteCompose",
+            "routerStatus", "quickCreate",
             "skillList", "skillCreate", "skillDraft", "skillImport",
             "skillApprove", "skillTrial", "skillRollback", "skillExport",
         ):

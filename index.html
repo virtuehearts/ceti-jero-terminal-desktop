@@ -1186,6 +1186,31 @@
               </div>
               <div class="cc-out" id="remoteOut" role="status"></div>
             </div>
+            <div class="cc-remote" id="ccCreate">
+              <div class="who">CREATE // QUICK-CREATE WORKBENCH</div>
+              <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
+              <div class="cc-prompt">
+                <select id="createKind" aria-label="Quick-create kind">
+                  <option value="render_batch">Render batch</option>
+                  <option value="story_chapter">Story chapter</option>
+                  <option value="music_track">Music track</option>
+                  <option value="dev_task">Dev task</option>
+                  <option value="research">Research</option>
+                  <option value="image_edit">Image edit</option>
+                </select>
+                <input id="createText" placeholder="What shall we create, Jero?" autocomplete="off" />
+                <button class="enter" id="createSend">CREATE</button>
+              </div>
+              <div class="cc-out" id="createOut" role="status"></div>
+            </div>
+            <div class="cc-remote" id="ccRouter">
+              <div class="who">CETI ROUTER // NODES</div>
+              <p class="meta" id="routerLabel">Relay-only · signed announce (no IP) · mutual auth before any IP · direct sealed + approved only</p>
+              <div class="cc-prompt">
+                <button class="enter" id="routerRefresh">NODES</button>
+              </div>
+              <div class="cc-out" id="routerOut" role="status"></div>
+            </div>
           </div>
         </div>
         <div class="cc-music" id="ccMusic">
@@ -2310,6 +2335,30 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $("remoteOut").textContent =
             "Pairing code (10 min, enter on phone): " + (r.code || JSON.stringify(r));
         } catch (e) { $("remoteOut").textContent = "REMOTE> " + e; }
+      };
+      const createSend = $("createSend");
+      if (createSend) createSend.onclick = async () => {
+        const kind = $("createKind").value;
+        const text = $("createText").value.trim();
+        if (!text) return;
+        try {
+          const r = await api.execute({action: "quickCreate", kind, text});
+          $("createOut").textContent = "CREATE> " + JSON.stringify(r);
+        } catch (e) { $("createOut").textContent = "CREATE> " + e; }
+      };
+      const routerRefresh = $("routerRefresh");
+      if (routerRefresh) routerRefresh.onclick = async () => {
+        try {
+          const r = await api.execute({action: "routerStatus"});
+          $("routerLabel").textContent =
+            "Router " + r.router_url + " · mode " + r.mode +
+            " · " + r.auth + " · live proof: " + r.live_proof;
+          $("routerOut").textContent = "NODES> " +
+            (r.peers && r.peers.length
+              ? r.peers.map(p => p.node_id + " [" + p.state + "] " +
+                  (p.services || []).join(",")).join(" · ")
+              : "no peers announced yet (fixture/offline)");
+        } catch (e) { $("routerOut").textContent = "NODES> " + e; }
       };
       $("ccCmd").addEventListener("keydown", (e) => {
         if (e.key === "Enter") ccRun();

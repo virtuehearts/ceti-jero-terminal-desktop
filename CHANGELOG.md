@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.9 preview (2026-12-26) — CETI router + creation-ready
+
+Jero: same CETI router for node-to-node, authenticated before
+IP disclosure — "Build it so we can start creating."
+
+- `node/router.py`: signed announce (node id/pubkey/capabilities,
+  no IP — address fields refused), mutual nonce challenge vs
+  allowlist, relay-only envelope send/poll default (peers never
+  learn each other's IP), optional direct mode only after mutual
+  auth + per-node approval with IP inside signed + sealed
+  handshake, failed-auth silent drop + rate limit + ledger
+  audit, allow/deny/mute per node, per-node service permissions
+  (tts/image/chat/jobs), replay/tamper refused, offline outbox
+  with exponential backoff.
+- Payload privacy vs router: ephemeral secp256k1 ECDH +
+  HKDF-SHA256 + AES-256-GCM to recipient key; refuses loudly
+  without cryptography. Endpoint `CETI_ROUTER_URL` (default
+  relay.darknet.ca), token env-only, HTTPS required.
+- `node/create.py` quick-create: render batch (jtpixel +
+  MOSS-uncensored stack), story chapter (R-rated forced
+  local-only adults-only), music track, dev task, research,
+  image edit (Desktop); Android lite subset in composer.
+  Workbench CREATE + CETI ROUTER/NODES panels; results signed.
+- `ROUTER.md` auth sequence + contract. Live-relay proof owed:
+  announce/auth/relay job against the real relay from laptop +
+  phone. InMemoryRouter is the tested contract.
+- Tests: 260 node/harness + 19 desktop/worker = 279/279.
+
 ## 0.9.8 preview (2026-12-26) — workbench, remote, Android lite
 
 Jero: workbench + Android build via Cloudflare Tunnel or node

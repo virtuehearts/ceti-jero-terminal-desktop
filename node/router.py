@@ -1,0 +1,709 @@
+"""CETI router authenticated transport (0.9.9).
+
+Same CETI router / ceti-node system for every peer (phone Android
+lite, laptop Desktop full, this box): one identity.dat substrate,
+one signed-envelope format. Authentication happens BEFORE any IP
+disclosure:
+
+  1. Signed announce through the router: node id + public key +
+     capabilities. No IP, no hostname — ever (rejected if present).
+  2. Mutual nonce challenge: each side signs the other's nonce;
+     verified against the allowlisted identity public key.
+  3. Relay-only by default: envelopes flow through router
+     mailboxes; peers never learn each other's IP.
+  4. Direct mode is optional and only after mutual auth AND an
+     explicit per-node direct approval; the IP travels inside a
+     signed + recipient-encrypted handshake payload, never
+     broadcast, never to unauthenticated nodes.
+  5. Failed auth: silent drop, rate-limited, ledger-audited.
+
+Per-node state is allow / deny / mute (Jero's Gopher-model
+discovery), with per-node service permissions (tts/image/chat/
+jobs) checked before a node may use another node's services.
+
+Payload privacy vs the router: envelope JSON can be encrypted to
+the recipient public key — ephemeral secp256k1 ECDH, HKDF-SHA256,
+AES-256-GCM (cryptography, pinned in requirements). The router
+then sees only sender/recipient node ids, size and timing. If
+cryptography is unavailable, encryption refuses loudly rather
+than sending plaintext under an "encrypted" label.
+
+Live relay proof is still owed: the HTTP client speaks the
+documented router API (ROUTER.md); InMemoryRouter implements the
+same contract for tests and local two-node work.
+"""
+
+import base64
+import hashlib
+import json
+import os
+import secrets
+import time
+import urllib.request
+from pathlib import Path
+
+from . import envelope as envelope_mod
+from . import identity as identity_mod
+
+ANNOUNCE_SCHEMA = "ceti-router-announce/1"
+CHALLENGE_SCHEMA = "ceti-router-challenge/1"
+DIRECT_SCHEMA = "ceti-router-direct/1"
+SERVICES = ("tts", "image", "chat", "jobs")
+PEER_STATES = ("allow", "deny", "mute")
+_IP_KEYS = {"ip", "ip_address", "host", "hostname", "address",
+            "endpoint", "url", "port"}
+DEFAULT_ROUTER_URL = "https://relay.darknet.ca"
+
+
+class RouterRefused(Exception):
+    pass
+
+
+def _canonical(obj):
+    return envelope_mod.canonical(obj)
+
+
+def _unsigned(obj):
+    return {k: v for k, v in obj.items() if k != "signature"}
+
+
+# ------------------------------------------------------------------
+# Announce / challenge primitives
+# ------------------------------------------------------------------
+
+def make_announce(identity, capabilities=(), branch="desktop",
+                  now=None):
+    """Signed announce. Carries NO IP/host fields by construction."""
+    now = int(time.time() if now is None else now)
+    caps = [c for c in capabilities if c in SERVICES]
+    body = {
+        "schema": ANNOUNCE_SCHEMA,
+        "node_id": identity.node_id,
+        "public_key": identity.public_key.hex(),
+        "fingerprint": identity.fingerprint,
+        "branch": branch,
+        "capabilities": caps,
+        "announced_at": now,
+        "nonce": secrets.token_hex(16),
+    }
+    body["signature"] = identity.sign(_canonical(body))
+    return body
+
+
+def verify_announce(announce, now=None, max_age=3600):
+    reasons = []
+    if not isinstance(announce, dict) \
+            or announce.get("schema") != ANNOUNCE_SCHEMA:
+        return False, ["bad announce schema"]
+    leaked = _IP_KEYS & set(announce)
+    if leaked:
+        reasons.append(f"announce carries address fields: {sorted(leaked)}")
+    pub = announce.get("public_key", "")
+    try:
+        if identity_mod.node_id_for_public_key(
+                bytes.fromhex(pub)) != announce.get("node_id"):
+            reasons.append("node id does not match public key")
+    except (ValueError, TypeError):
+        reasons.append("bad public key")
+    if not identity_mod.verify(pub, _canonical(_unsigned(announce)),
+                               announce.get("signature", "")):
+        reasons.append("bad announce signature")
+    now = int(time.time() if now is None else now)
+    if now - int(announce.get("announced_at", 0)) > max_age:
+        reasons.append("announce stale")
+    return not reasons, reasons
+
+
+def make_challenge(from_identity, to_public_key_hex, now=None):
+    now = int(time.time() if now is None else now)
+    return {
+        "schema": CHALLENGE_SCHEMA,
+        "from_node": from_identity.node_id,
+        "from_public_key": from_identity.public_key.hex(),
+        "to_node": identity_mod.node_id_for_public_key(
+            bytes.fromhex(to_public_key_hex)),
+        "nonce": secrets.token_hex(32),
+        "issued_at": now,
+    }
+
+
+def respond_challenge(identity, challenge):
+    """Sign the peer's nonce, bound to both node ids."""
+    msg = (f"ceti-router-auth:{challenge['nonce']}:"
+           f"{challenge['from_node']}:{identity.node_id}").encode()
+    return {
+        "schema": CHALLENGE_SCHEMA,
+        "nonce": challenge["nonce"],
+        "from_node": challenge["from_node"],
+        "node_id": identity.node_id,
+        "public_key": identity.public_key.hex(),
+        "signature": identity.sign(msg),
+    }
+
+
+def verify_response(challenge, response):
+    if not isinstance(response, dict) \
+            or response.get("nonce") != challenge.get("nonce") \
+            or response.get("from_node") != challenge.get("from_node"):
+        return False
+    pub = response.get("public_key", "")
+    try:
+        if identity_mod.node_id_for_public_key(
+                bytes.fromhex(pub)) != response.get("node_id"):
+            return False
+    except (ValueError, TypeError):
+        return False
+    if response.get("node_id") != challenge.get("to_node"):
+        return False
+    msg = (f"ceti-router-auth:{challenge['nonce']}:"
+           f"{challenge['from_node']}:{response['node_id']}").encode()
+    return identity_mod.verify(pub, msg, response.get("signature", ""))
+
+
+# ------------------------------------------------------------------
+# Payload encryption to recipient (ECDH + HKDF + AES-256-GCM)
+# ------------------------------------------------------------------
+
+def _ecdh_shared(private_value, peer_public_key_hex):
+    point = identity_mod.decompress_public_key(
+        bytes.fromhex(peer_public_key_hex))
+    shared = identity_mod._mul(private_value, point)
+    if shared is None:
+        raise RouterRefused("ECDH shared point at infinity")
+    return shared[0].to_bytes(32, "big")
+
+
+def _derive_key(shared, ephemeral_pub_hex, recipient_pub_hex):
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    return HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=None,
+        info=(f"ceti-router-payload:{ephemeral_pub_hex}:"
+              f"{recipient_pub_hex}").encode()).derive(shared)
+
+
+def encrypt_payload(recipient_public_key_hex, plaintext_bytes):
+    """Encrypt bytes to a recipient node public key.
+
+    Returns a JSON-safe dict. Refuses loudly if cryptography is
+    unavailable — never plaintext under an encrypted label.
+    """
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except ImportError as exc:
+        raise RouterRefused(
+            "payload encryption needs cryptography (pinned); "
+            "refusing to send plaintext as encrypted") from exc
+    while True:
+        ephemeral_value = int.from_bytes(os.urandom(32), "big")
+        if 1 <= ephemeral_value < identity_mod._N:
+            break
+    ephemeral_pub = identity_mod.compressed_public_key(
+        ephemeral_value).hex()
+    shared = _ecdh_shared(ephemeral_value, recipient_public_key_hex)
+    key = _derive_key(shared, ephemeral_pub, recipient_public_key_hex)
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext_bytes, None)
+    return {
+        "scheme": "secp256k1-ecdh+hkdf-sha256+aes-256-gcm",
+        "ephemeral_public_key": ephemeral_pub,
+        "nonce": base64.b64encode(nonce).decode(),
+        "ciphertext": base64.b64encode(ciphertext).decode(),
+    }
+
+
+def decrypt_payload(identity, sealed):
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except ImportError as exc:
+        raise RouterRefused("decryption needs cryptography") from exc
+    if sealed.get("scheme") != "secp256k1-ecdh+hkdf-sha256+aes-256-gcm":
+        raise RouterRefused("unknown payload encryption scheme")
+    shared = _ecdh_shared(identity._private_value,
+                          sealed["ephemeral_public_key"])
+    key = _derive_key(shared, sealed["ephemeral_public_key"],
+                      identity.public_key.hex())
+    return AESGCM(key).decrypt(
+        base64.b64decode(sealed["nonce"]),
+        base64.b64decode(sealed["ciphertext"]), None)
+
+
+# ------------------------------------------------------------------
+# Peer registry: allow/deny/mute + per-node service permissions
+# ------------------------------------------------------------------
+
+class PeerRegistry:
+    def __init__(self, path=None):
+        self.path = Path(path) if path else None
+        self.peers = {}  # public_key_hex -> record
+        if self.path and self.path.exists():
+            self.peers = json.loads(self.path.read_text("utf-8"))
+
+    def _save(self):
+        if self.path:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.peers, indent=1), "utf-8")
+            tmp.replace(self.path)
+
+    def record_announce(self, announce):
+        pub = announce["public_key"]
+        rec = self.peers.setdefault(pub, {
+            "node_id": announce["node_id"], "state": "deny",
+            "services": [], "direct_allowed": False,
+            "branch": announce.get("branch", ""),
+            "capabilities": announce.get("capabilities", []),
+        })
+        rec["last_announce"] = announce.get("announced_at")
+        rec["capabilities"] = announce.get("capabilities", [])
+        self._save()
+        return rec
+
+    def set_state(self, public_key_hex, state, services=None,
+                  direct_allowed=None):
+        if state not in PEER_STATES:
+            raise ValueError(f"state must be one of {PEER_STATES}")
+        rec = self.peers.setdefault(public_key_hex, {
+            "node_id": identity_mod.node_id_for_public_key(
+                bytes.fromhex(public_key_hex)),
+            "state": "deny", "services": [],
+            "direct_allowed": False})
+        rec["state"] = state
+        if services is not None:
+            bad = set(services) - set(SERVICES)
+            if bad:
+                raise ValueError(f"unknown services: {sorted(bad)}")
+            rec["services"] = list(services)
+        if direct_allowed is not None:
+            rec["direct_allowed"] = bool(direct_allowed)
+        self._save()
+        return rec
+
+    def get(self, public_key_hex):
+        return self.peers.get(public_key_hex)
+
+    def state_of(self, public_key_hex):
+        rec = self.peers.get(public_key_hex)
+        return rec["state"] if rec else "deny"  # fail closed
+
+    def service_allowed(self, public_key_hex, service):
+        rec = self.peers.get(public_key_hex)
+        return bool(rec and rec["state"] == "allow"
+                    and service in rec.get("services", []))
+
+    def direct_allowed(self, public_key_hex):
+        rec = self.peers.get(public_key_hex)
+        return bool(rec and rec["state"] == "allow"
+                    and rec.get("direct_allowed"))
+
+
+class RateLimiter:
+    """Failed-auth rate limit: silent drop after the cap."""
+
+    def __init__(self, max_failures=5, window=300, clock=time.time):
+        self.max_failures = max_failures
+        self.window = window
+        self.clock = clock
+        self._failures = {}
+
+    def record_failure(self, key):
+        now = self.clock()
+        hits = [t for t in self._failures.get(key, [])
+                if now - t < self.window]
+        hits.append(now)
+        self._failures[key] = hits
+        return len(hits)
+
+    def blocked(self, key):
+        now = self.clock()
+        hits = [t for t in self._failures.get(key, [])
+                if now - t < self.window]
+        return len(hits) >= self.max_failures
+
+
+# ------------------------------------------------------------------
+# Router transports: in-memory contract + HTTP client
+# ------------------------------------------------------------------
+
+class InMemoryRouter:
+    """The router contract, in-process. Mailboxes by node id;
+    directory holds signed announces only — no IPs anywhere."""
+
+    def __init__(self):
+        self.directory = {}   # node_id -> announce
+        self.mailboxes = {}   # node_id -> [message]
+        self.online = True
+
+    def announce(self, announce):
+        ok, reasons = verify_announce(announce)
+        if not ok:
+            raise RouterRefused("announce refused: " + "; ".join(reasons))
+        self.directory[announce["node_id"]] = announce
+        return {"ok": True, "peers": list(self.directory.values())}
+
+    def peers(self):
+        return list(self.directory.values())
+
+    def send(self, to_node, message):
+        if not self.online:
+            raise RouterRefused("router unreachable (offline)")
+        self.mailboxes.setdefault(to_node, []).append(message)
+        return {"ok": True, "queued": len(self.mailboxes[to_node])}
+
+    def poll(self, node_id):
+        if not self.online:
+            raise RouterRefused("router unreachable (offline)")
+        msgs = self.mailboxes.pop(node_id, [])
+        return msgs
+
+
+class HttpRouterTransport:
+    """Router API client. Endpoint Jero-configurable on the laptop
+    (default relay.darknet.ca); token from environment only."""
+
+    def __init__(self, base_url=DEFAULT_ROUTER_URL,
+                 token_env="CETI_ROUTER_TOKEN", timeout=15):
+        if not base_url.startswith(("https://", "http://127.0.0.1",
+                                    "http://localhost")):
+            raise ValueError("router URL must be https (or local http)")
+        self.base_url = base_url.rstrip("/")
+        self.token_env = token_env
+        self.timeout = timeout
+
+    def _call(self, path, payload):
+        headers = {"Content-Type": "application/json"}
+        token = os.environ.get(self.token_env)
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(
+            self.base_url + path,
+            data=json.dumps(payload).encode(), headers=headers,
+            method="POST")
+        try:
+            with urllib.request.urlopen(
+                    req, timeout=self.timeout) as resp:
+                return json.loads(resp.read().decode())
+        except OSError as exc:
+            raise RouterRefused(f"router unreachable: {exc}") from exc
+
+    def announce(self, announce):
+        return self._call("/router/announce", announce)
+
+    def peers(self):
+        return self._call("/router/peers", {}).get("peers", [])
+
+    def send(self, to_node, message):
+        return self._call("/router/send",
+                          {"to_node": to_node, "message": message})
+
+    def poll(self, node_id):
+        return self._call("/router/poll",
+                          {"node_id": node_id}).get("messages", [])
+
+
+def router_config(env=None):
+    """Endpoint config: laptop env wins, never a hardcoded secret."""
+    env = os.environ if env is None else env
+    return {
+        "url": env.get("CETI_ROUTER_URL", DEFAULT_ROUTER_URL),
+        "token_env": "CETI_ROUTER_TOKEN",
+        "mode": env.get("CETI_ROUTER_MODE", "relay"),  # relay|direct
+        "note": "relay-only default; direct only after mutual auth "
+                "+ per-node approval",
+    }
+
+
+# ------------------------------------------------------------------
+# Router client: announce, mutual auth, relay send/poll, direct
+# ------------------------------------------------------------------
+
+class RouterClient:
+    def __init__(self, identity, transport, registry=None,
+                 audit=None, branch="desktop", capabilities=(),
+                 outbox_path=None, clock=time.time):
+        self.identity = identity
+        self.transport = transport
+        self.registry = registry or PeerRegistry()
+        self.audit = audit
+        self.branch = branch
+        self.capabilities = capabilities
+        self.outbox_path = Path(outbox_path) if outbox_path else None
+        self.clock = clock
+        self.sessions = {}  # public_key_hex -> {node_id, since}
+        self.rate = RateLimiter(clock=clock)
+        self._seen = set()
+        self._outbox = []
+        if self.outbox_path and self.outbox_path.exists():
+            self._outbox = [json.loads(line) for line in
+                            self.outbox_path.read_text("utf-8")
+                            .splitlines() if line.strip()]
+
+    def _log(self, kind, detail):
+        if self.audit is not None:
+            self.audit(kind, detail)
+
+    # -- discovery -------------------------------------------------
+    def announce(self):
+        announce = make_announce(self.identity, self.capabilities,
+                                 branch=self.branch,
+                                 now=int(self.clock()))
+        result = self.transport.announce(announce)
+        for peer in result.get("peers", []):
+            ok, _ = verify_announce(peer, now=int(self.clock()))
+            if ok and peer["node_id"] != self.identity.node_id:
+                self.registry.record_announce(peer)
+        self._log("router_announce", {"node_id": self.identity.node_id})
+        return announce
+
+    def discover(self):
+        found = []
+        for peer in self.transport.peers():
+            ok, _ = verify_announce(peer, now=int(self.clock()))
+            if ok and peer["node_id"] != self.identity.node_id:
+                self.registry.record_announce(peer)
+                found.append(peer)
+        return found
+
+    # -- mutual authentication -------------------------------------
+    def handshake(self, peer_public_key_hex):
+        """Mutual nonce challenge over the relay. Both sides prove
+        identity before any session — and before any IP exists in
+        the conversation at all. Returns True on mutual auth."""
+        if self.rate.blocked(peer_public_key_hex):
+            self._log("router_auth_rate_limited",
+                      {"peer": peer_public_key_hex[:12]})
+            return False
+        if self.registry.state_of(peer_public_key_hex) != "allow":
+            self._log("router_auth_refused",
+                      {"peer": peer_public_key_hex[:12],
+                       "state": self.registry.state_of(
+                           peer_public_key_hex)})
+            return False
+        peer_node = identity_mod.node_id_for_public_key(
+            bytes.fromhex(peer_public_key_hex))
+        # I challenge the peer; peer challenges me. In the relay
+        # contract both challenges travel as mailbox messages; the
+        # in-process path exchanges them directly for tests.
+        my_challenge = make_challenge(self.identity,
+                                      peer_public_key_hex,
+                                      now=int(self.clock()))
+        self.transport.send(peer_node, {
+            "kind": "challenge", "challenge": my_challenge})
+        self._pending = getattr(self, "_pending", {})
+        self._pending[my_challenge["nonce"]] = my_challenge
+        return my_challenge  # peer answers via poll()/answer()
+
+    def answer_challenge(self, challenge):
+        """Answer a peer's challenge if the peer is allowlisted."""
+        peer_pub = challenge.get("from_public_key", "")
+        if self.registry.state_of(peer_pub) != "allow":
+            self._log("router_challenge_dropped",
+                      {"peer": peer_pub[:12]})
+            return None  # silent drop
+        response = respond_challenge(self.identity, challenge)
+        self.transport.send(challenge["from_node"], {
+            "kind": "challenge_response", "response": response})
+        # Mutual: challenge them back so I verify them too.
+        back = make_challenge(self.identity, peer_pub,
+                              now=int(self.clock()))
+        self.transport.send(challenge["from_node"], {
+            "kind": "challenge", "challenge": back})
+        self._pending = getattr(self, "_pending", {})
+        self._pending[back["nonce"]] = back
+        return response
+
+    def complete_handshake(self, challenge, response):
+        """Verify the peer's response; establish the session."""
+        peer_pub = response.get("public_key", "") \
+            if isinstance(response, dict) else ""
+        if self.rate.blocked(peer_pub):
+            return False
+        if self.registry.state_of(peer_pub) != "allow" \
+                or not verify_response(challenge, response):
+            self.rate.record_failure(peer_pub)
+            self._log("router_auth_failed", {"peer": peer_pub[:12]})
+            return False
+        self.sessions[peer_pub] = {
+            "node_id": response["node_id"], "since": int(self.clock())}
+        self._log("router_authenticated",
+                  {"peer": response["node_id"]})
+        return True
+
+    def authenticated(self, peer_public_key_hex):
+        return peer_public_key_hex in self.sessions
+
+    # -- relay envelope send/poll ----------------------------------
+    def send_envelope(self, peer_public_key_hex, envelope,
+                      encrypt=True):
+        """Relay-only send. Offline: persisted outbox + backoff."""
+        peer_node = identity_mod.node_id_for_public_key(
+            bytes.fromhex(peer_public_key_hex))
+        if encrypt:
+            sealed = encrypt_payload(
+                peer_public_key_hex,
+                json.dumps(envelope).encode())
+            message = {"kind": "envelope_sealed",
+                       "from_node": self.identity.node_id,
+                       "from_public_key":
+                           self.identity.public_key.hex(),
+                       "sealed": sealed}
+        else:
+            message = {"kind": "envelope",
+                       "from_node": self.identity.node_id,
+                       "from_public_key":
+                           self.identity.public_key.hex(),
+                       "envelope": envelope}
+        try:
+            self.transport.send(peer_node, message)
+            return {"status": "relayed", "to_node": peer_node,
+                    "encrypted": encrypt}
+        except RouterRefused:
+            self._outbox.append({
+                "to_node": peer_node, "message": message,
+                "attempts": 0, "next_try": int(self.clock())})
+            self._save_outbox()
+            return {"status": "offline-queued", "to_node": peer_node,
+                    "encrypted": encrypt}
+
+    def _save_outbox(self):
+        if self.outbox_path:
+            self.outbox_path.parent.mkdir(parents=True, exist_ok=True)
+            self.outbox_path.write_text(
+                "\n".join(json.dumps(e) for e in self._outbox)
+                + ("\n" if self._outbox else ""), "utf-8")
+
+    def flush_outbox(self, now=None):
+        """Retry offline queue with exponential backoff."""
+        now = int(self.clock()) if now is None else now
+        sent, remaining = 0, []
+        for entry in self._outbox:
+            if entry["next_try"] > now:
+                remaining.append(entry)
+                continue
+            try:
+                self.transport.send(entry["to_node"], entry["message"])
+                sent += 1
+            except RouterRefused:
+                entry["attempts"] += 1
+                entry["next_try"] = now + min(3600, 30 * 2 ** entry["attempts"])
+                remaining.append(entry)
+        self._outbox = remaining
+        self._save_outbox()
+        return {"sent": sent, "remaining": len(remaining)}
+
+    def poll(self):
+        """Fetch relay mailbox. Returns verified envelopes from
+        allowed peers with the jobs service; deny/mute/tamper/
+        replay silently dropped + audited. Challenge messages are
+        answered/completed as a side effect."""
+        accepted = []
+        for message in self.transport.poll(self.identity.node_id):
+            kind = message.get("kind")
+            if kind == "challenge":
+                self.answer_challenge(message["challenge"])
+                continue
+            if kind == "challenge_response":
+                pending = getattr(self, "_pending", {})
+                challenge = pending.pop(
+                    message["response"].get("nonce"), None)
+                if challenge:
+                    self.complete_handshake(
+                        challenge, message["response"])
+                continue
+            if kind == "direct":
+                accepted.append({"kind": "direct",
+                                 "direct": self._receive_direct(message)})
+                continue
+            envelope = None
+            if kind == "envelope_sealed":
+                try:
+                    envelope = json.loads(decrypt_payload(
+                        self.identity, message["sealed"]).decode())
+                except Exception:
+                    self._log("router_drop", {"reason": "decrypt failed"})
+                    continue
+            elif kind == "envelope":
+                envelope = message.get("envelope")
+            else:
+                continue
+            proposer_pub = (envelope or {}).get(
+                "proposer_public_key", "")
+            state = self.registry.state_of(proposer_pub)
+            if state != "allow":
+                self._log("router_drop",
+                          {"reason": f"peer state {state}",
+                           "peer": proposer_pub[:12]})
+                continue
+            if not self.registry.service_allowed(proposer_pub, "jobs"):
+                self._log("router_drop",
+                          {"reason": "jobs service not permitted",
+                           "peer": proposer_pub[:12]})
+                continue
+            ok, problems = envelope_mod.verify_envelope(
+                envelope, now=int(self.clock()))
+            if not ok:
+                self.rate.record_failure(proposer_pub)
+                self._log("router_drop",
+                          {"reason": "envelope invalid: "
+                                     + "; ".join(problems)})
+                continue
+            if envelope["envelope_hash"] in self._seen:
+                self._log("router_drop", {"reason": "replay",
+                                          "hash": envelope[
+                                              "envelope_hash"][:12]})
+                continue
+            self._seen.add(envelope["envelope_hash"])
+            accepted.append({"kind": "envelope", "envelope": envelope})
+        return accepted
+
+    # -- optional direct mode --------------------------------------
+    def request_direct(self, peer_public_key_hex, my_ip, my_port):
+        """Share my IP ONLY after mutual auth + per-node direct
+        approval, inside a signed + recipient-encrypted payload."""
+        if not self.authenticated(peer_public_key_hex):
+            raise RouterRefused(
+                "direct refused: mutual authentication first")
+        if not self.registry.direct_allowed(peer_public_key_hex):
+            raise RouterRefused(
+                "direct refused: peer not approved for direct mode")
+        body = {
+            "schema": DIRECT_SCHEMA,
+            "from_node": self.identity.node_id,
+            "to_node": identity_mod.node_id_for_public_key(
+                bytes.fromhex(peer_public_key_hex)),
+            "ip": my_ip, "port": int(my_port),
+            "issued_at": int(self.clock()),
+            "nonce": secrets.token_hex(16),
+        }
+        body["signature"] = self.identity.sign(_canonical(body))
+        sealed = encrypt_payload(peer_public_key_hex,
+                                 json.dumps(body).encode())
+        peer_node = body["to_node"]
+        self.transport.send(peer_node, {
+            "kind": "direct",
+            "from_node": self.identity.node_id,
+            "from_public_key": self.identity.public_key.hex(),
+            "sealed": sealed})
+        self._log("router_direct_offered", {"peer": peer_node})
+        return {"status": "direct-offered", "to_node": peer_node}
+
+    def _receive_direct(self, message):
+        peer_pub = message.get("from_public_key", "")
+        if not self.registry.direct_allowed(peer_pub):
+            self._log("router_direct_dropped",
+                      {"peer": peer_pub[:12]})
+            return None
+        try:
+            body = json.loads(decrypt_payload(
+                self.identity, message["sealed"]).decode())
+        except Exception:
+            return None
+        if body.get("schema") != DIRECT_SCHEMA \
+                or body.get("to_node") != self.identity.node_id \
+                or not identity_mod.verify(
+                    peer_pub, _canonical(_unsigned(body)),
+                    body.get("signature", "")):
+            self._log("router_direct_dropped",
+                      {"reason": "bad direct handshake"})
+            return None
+        return body

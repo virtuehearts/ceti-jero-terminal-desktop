@@ -37,12 +37,16 @@
     <h2>Remote job composer</h2>
     <label>Job</label>
     <select id="kind">
-      <option value="render_batch">Render (laptop GPU)</option>
+      <option value="render_batch">Create: render batch (jtpixel + MOSS, laptop GPU)</option>
+      <option value="story_edit">Create: story chapter</option>
+      <option value="custom">Create: music track</option>
       <option value="research">Research</option>
       <option value="dev_task">Dev task</option>
       <option value="schedule">Schedule</option>
       <option value="cloud_inference">Cloud inference (explicit route)</option>
     </select>
+    <p class="meta">Via CETI router relay-only: signed announce (no IP),
+    mutual auth before any IP disclosure. Results return signed.</p>
     <label>Prompt / topic / task</label>
     <textarea id="text" rows="3"></textarea>
     <label>Cloud provider + model (cloud jobs only, no silent switch)</label>

@@ -29,7 +29,7 @@ RELEASE_FILES = {
     "requirements.txt", "setup.ps1", "speak.py",
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
     "WINDOWS-SETUP.md", "QUEUE-RECOVERY.md", "SKILLS.md", "runtime_check.py",
-    "autostart.ps1", "REMOTE.md", "tunnel.ps1",
+    "autostart.ps1", "REMOTE.md", "ROUTER.md", "tunnel.ps1",
     "test_desktop.py", "test_worker.py",
     "Studio/archive.md",
     "jobs/README.md", "jobs/decisions/.gitkeep",
