@@ -294,7 +294,7 @@ class TestSupervisor(unittest.TestCase):
             status = bridge.start()
         finally:
             wa_bridge.find_node = orig
-        self.assertIn("setup-whatsapp.ps1", status["error"])
+        self.assertIn("Install WhatsApp.cmd", status["error"])
 
 
 class TestRepoHygiene(unittest.TestCase):
