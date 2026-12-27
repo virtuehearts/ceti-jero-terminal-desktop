@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.28 preview
++ Android lite branch · darknet.ca Labs · 0.11.29 preview
 
 ![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
