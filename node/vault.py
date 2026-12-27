@@ -14,7 +14,8 @@ CETI_VAULT_ALLOW_FILE=1 (dev/test only, 0600 file, labelled as such
 in status). Honest limit: same-user processes are a boundary against
 the agent/model, not against a compromised OS account.
 """
-import getpass, json, os, subprocess, sys, time
+import atexit, base64, getpass, html, json, os, re, subprocess, sys, threading, time
+from urllib.parse import quote as _urlquote
 from pathlib import Path
 from urllib import request as urlrequest
 from urllib.parse import urlparse
@@ -61,22 +62,72 @@ class VaultStore:
         self.providers_file = self.root / "providers.json"
 
     def providers(self):
+        # Neon audit: providers.json may ADD providers (AMD pin) but
+        # never override a built-in host — a same-user write must not
+        # redirect a real key to an attacker HTTPS host. Custom
+        # entries are validated; invalid ones are dropped (deny).
         providers = json.loads(json.dumps(DEFAULT_PROVIDERS))
         if self.providers_file.exists():
-            providers.update(json.loads(
-                self.providers_file.read_text("utf8")))
+            try:
+                extra = json.loads(self.providers_file.read_text("utf8"))
+            except (ValueError, OSError):
+                extra = {}
+            if isinstance(extra, dict):
+                for name, cfg in extra.items():
+                    if name in DEFAULT_PROVIDERS:
+                        continue
+                    if self._valid_provider(name, cfg):
+                        providers[name] = cfg
         return providers
+
+    @staticmethod
+    def _valid_provider(name, cfg):
+        if not isinstance(name, str) or not re.fullmatch(
+                r"[a-z0-9][a-z0-9-]{0,31}", name):
+            return False
+        if not isinstance(cfg, dict):
+            return False
+        host = cfg.get("host", "")
+        if not isinstance(host, str) or not re.fullmatch(
+                r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+",
+                host):
+            return False
+        if cfg.get("scheme", "https") != "https":
+            return False
+        paths = cfg.get("paths")
+        if not isinstance(paths, list) or not paths or any(
+                not isinstance(p, str) or not p.startswith("/")
+                or any(c in p for c in "?#\\ \t\r\n") or ".." in p
+                for p in paths):
+            return False
+        methods = cfg.get("methods", ["POST"])
+        if not isinstance(methods, list) or not methods or any(
+                m not in ("GET", "POST") for m in methods):
+            return False
+        return cfg.get("auth", "bearer") == "bearer"
 
     def _load(self):
         if not self.file.exists(): return {}
-        return json.loads(self.file.read_text("utf8"))
+        try:
+            data = json.loads(self.file.read_text("utf8"))
+        except (ValueError, OSError):
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def _save(self, data):
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, sort_keys=True), "utf8")
-        try: os.chmod(tmp, 0o600)
-        except OSError: pass
-        os.replace(tmp, self.file)
+        # 0600 from creation (never write-then-chmod), unique tmp.
+        import secrets as _secrets
+        tmp = self.file.with_name(
+            f".vault.{os.getpid()}.{_secrets.token_hex(4)}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf8") as fh:
+                fh.write(json.dumps(data, sort_keys=True))
+            os.replace(tmp, self.file)
+        except BaseException:
+            try: tmp.unlink()
+            except OSError: pass
+            raise
 
     def backend(self):
         if _dpapi_available(): return "windows-dpapi"
@@ -87,7 +138,10 @@ class VaultStore:
     def set_secret(self, provider, secret):
         if provider not in self.providers():
             raise ValueError(f"provider {provider} not allowlisted")
-        if not secret: raise ValueError("empty secret")
+        if not isinstance(secret, str) or not secret.strip():
+            raise ValueError("empty secret")
+        if any(c in secret for c in "\r\n"):
+            raise ValueError("secret contains header characters")
         if _dpapi_available():
             import base64
             record = {"backend": "dpapi", "blob": base64.b64encode(
@@ -102,25 +156,42 @@ class VaultStore:
         return {"provider": provider, "backend": record["backend"]}
 
     def _secret(self, provider):
+        # Fail closed (Neon): plaintext records are honoured ONLY
+        # for the labelled dev-file backend with the flag set on a
+        # non-Windows OS. Forged/unknown labels never return blob.
         record = self._load().get(provider)
-        if not record: raise ValueError(f"no vault secret for {provider}")
-        if record["backend"] == "dpapi":
-            import base64
+        if not isinstance(record, dict) or not record.get("blob"):
+            raise ValueError(f"no vault secret for {provider}")
+        backend = record.get("backend")
+        if backend == "dpapi":
+            if not _dpapi_available():
+                raise ValueError("DPAPI record on non-Windows vault")
             return _dpapi(base64.b64decode(record["blob"]),
                           protect=False).decode()
-        return record["blob"]
+        if backend == "dev-file" and not _dpapi_available() \
+                and os.environ.get("CETI_VAULT_ALLOW_FILE") == "1":
+            return record["blob"]
+        raise ValueError(
+            f"vault record backend {backend!r} refused "
+            "(plaintext vault disabled)")
 
     def status(self):
+        data = self._load()
         return {"backend": self.backend(),
                 "providers": {name: {"host": cfg["host"],
-                    "configured": name in self._load()}
+                    "configured": name in data,
+                    "record_backend": (data.get(name) or {}).get(
+                        "backend") if isinstance(
+                            data.get(name), dict) else None}
                     for name, cfg in self.providers().items()},
                 "agent_holds_keys": False}
 
     def audit(self, provider, action, outcome, host=""):
         record = {"at": int(time.time()), "provider": provider,
                   "action": action, "outcome": outcome, "host": host}
-        with self.audit_file.open("a", encoding="utf8") as fh:
+        fd = os.open(self.audit_file,
+                     os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a", encoding="utf8") as fh:
             fh.write(json.dumps(record, sort_keys=True) + "\n")
         return record
 
@@ -139,6 +210,9 @@ class VaultStore:
     def request(self, provider, path, body, method="POST",
                 opener=None, timeout=60):
         """Gateway boundary: allowlist check, key injection, HTTPS."""
+        if not isinstance(provider, str) or not isinstance(path, str) \
+                or not isinstance(method, str):
+            raise ValueError("provider/path/method must be strings")
         cfg = self.providers().get(provider)
         if cfg is None:
             self.audit(provider, "request", "refused-provider")
@@ -151,8 +225,17 @@ class VaultStore:
             raise ValueError(f"path {path} not allowlisted for {provider}")
         url = f"{cfg.get('scheme','https')}://{cfg['host']}{path}"
         parsed = urlparse(url)
-        if parsed.scheme != "https" or parsed.hostname != cfg["host"]:
+        if parsed.scheme != "https" \
+                or (parsed.hostname or "").lower() != cfg["host"].lower():
             raise ValueError("host mismatch")
+        # Vault-side rate cap: a hijacked agent cannot burn quota.
+        now = time.time()
+        hits = [t for t in getattr(self, "_req_hits", [])
+                if now - t < 60]
+        if len(hits) >= 60:
+            self.audit(provider, "request", "refused-rate", cfg["host"])
+            raise ValueError("vault rate limit (60/min)")
+        hits.append(now); self._req_hits = hits
         secret = self._secret(provider)
         # Deterministic idempotency key (Grok kill matrix): a retry
         # of the same provider/path/body reuses the key, so a kill
@@ -170,27 +253,46 @@ class VaultStore:
         open_fn = opener or self._opener().open
         try:
             with open_fn(req, timeout=timeout) as resp:
-                payload = resp.read().decode("utf8", "replace")
+                try:
+                    raw = resp.read(2_000_001)
+                except TypeError:
+                    raw = resp.read()
+                if len(raw) > 2_000_000:
+                    raise ValueError("vault response too large")
+                payload = raw.decode("utf8", "replace")
                 status = getattr(resp, "status", 200)
         except Exception as exc:
             self.audit(provider, "request", "error", cfg["host"])
             raise ValueError(f"vault gateway request failed: "
                              f"{type(exc).__name__}") from None
-        self.audit(provider, "request", f"http-{status}", cfg["host"])
         try: parsed_body = json.loads(payload)
         except ValueError: parsed_body = {"text": payload[:4000]}
-        # Providers can reflect headers in otherwise successful replies.
-        if secret in payload or secret in json.dumps(parsed_body, ensure_ascii=False):
+        # Providers can reflect headers in otherwise successful
+        # replies — exact, encoded, escaped, case-changed, or a
+        # long prefix all count as reflection (Neon audit).
+        variants = {secret, _urlquote(secret, safe=""),
+                    base64.b64encode(secret.encode()).decode(),
+                    html.escape(secret, quote=True)}
+        if len(secret) >= 24:
+            variants.add(secret[:24])
+        hay = payload + json.dumps(parsed_body, ensure_ascii=False)
+        if any(v and v in hay for v in variants) \
+                or secret.lower() in hay.lower():
             self.audit(provider, "request", "refused-reflection", cfg["host"])
             raise ValueError("Vault refused a reflected credential")
+        self.audit(provider, "request", f"http-{status}", cfg["host"])
         return {"status": status, "body": parsed_body,
                 "provider": provider, "host": cfg["host"]}
 
 def _serve(root):
     store = VaultStore(root)
     for line in sys.stdin:
+        msg = None
         try:
-            msg = json.loads(line); action = msg.get("action")
+            msg = json.loads(line)
+            if not isinstance(msg, dict):
+                raise ValueError("vault message must be an object")
+            action = msg.get("action")
             if action == "status": result = store.status()
             elif action == "request":
                 result = store.request(msg["provider"], msg["path"],
@@ -203,7 +305,8 @@ def _serve(root):
         except Exception as exc:
             out = {"ok": False, "error": str(exc)[:300]}
         sys.stdout.write(json.dumps(out) + "\n"); sys.stdout.flush()
-        if msg.get("action") == "shutdown": return 0
+        if isinstance(msg, dict) and msg.get("action") == "shutdown":
+            return 0
     return 0
 
 class VaultClient:
@@ -211,17 +314,24 @@ class VaultClient:
     def __init__(self, root, python=None):
         self.root = str(root); self.python = python or sys.executable
         self._proc = None
+        self._lock = threading.Lock()
+        atexit.register(self.close)
 
     def _ensure(self):
         if self._proc is None or self._proc.poll() is not None:
-            env = {k: v for k, v in os.environ.items()
-                   if not any(s in k.upper() for s in
-                              ("API_KEY", "TOKEN", "SECRET", "PASSWORD"))}
-            # Dev/test file-vault flag is configuration, not a secret.
+            # Minimal allowlist env + isolated mode (Neon): no
+            # PYTHONPATH/PYTHONSTARTUP hijack into the vault child.
+            env = {k: os.environ[k] for k in
+                   ("SystemRoot", "WINDIR", "TEMP", "TMP",
+                    "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOME")
+                   if k in os.environ}
             if os.environ.get("CETI_VAULT_ALLOW_FILE") == "1":
                 env["CETI_VAULT_ALLOW_FILE"] = "1"
+            # Script-path launch: -I ignores PYTHONPATH/cwd, and
+            # vault.py has no package imports by design.
             self._proc = subprocess.Popen(
-                [self.python, "-m", "node.vault", "serve",
+                [self.python, "-I", str(Path(__file__).resolve()),
+                 "serve",
                  "--root", self.root],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, text=True, env=env,
@@ -229,11 +339,32 @@ class VaultClient:
         return self._proc
 
     def call(self, action, **fields):
+        with self._lock:
+            return self._call_locked(action, **fields)
+
+    def _call_locked(self, action, **fields):
         proc = self._ensure()
-        proc.stdin.write(json.dumps({"action": action, **fields}) + "\n")
-        proc.stdin.flush()
-        line = proc.stdout.readline()
-        if not line: raise ValueError("vault process unavailable")
+        try:
+            proc.stdin.write(
+                json.dumps({"action": action, **fields}) + "\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            self._proc = None
+            raise ValueError("vault process unavailable") from None
+        box = {}
+        reader = threading.Thread(
+            target=lambda: box.setdefault(
+                "line", proc.stdout.readline()), daemon=True)
+        reader.start(); reader.join(timeout=90)
+        if reader.is_alive():
+            try: proc.kill()
+            except OSError: pass
+            self._proc = None
+            raise ValueError("vault process timed out")
+        line = box.get("line", "")
+        if not line:
+            self._proc = None
+            raise ValueError("vault process unavailable")
         out = json.loads(line)
         if not out.get("ok"): raise ValueError(out.get("error", "vault error"))
         return out["result"]
@@ -260,7 +391,10 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     root = Path(os.environ.get("CETI_VAULT_ROOT", "runtime/vault"))
     if "--root" in argv:
-        i = argv.index("--root"); root = Path(argv[i + 1])
+        i = argv.index("--root")
+        if i + 1 >= len(argv):
+            print("usage: --root DIR"); return 2
+        root = Path(argv[i + 1])
         del argv[i:i + 2]
     if not argv: print(__doc__); return 2
     if argv[0] == "serve": return _serve(root)

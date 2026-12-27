@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.16 preview (2026-12-27) — Neon router/vault audit fixes
+
+Neon (Gemini) audited node/router.py + node/vault.py in full.
+Every high verified in code and fixed, credited to Neon:
+
+- Vault: providers.json can add (AMD pin) but never override a
+  built-in host; custom entries validated https/host/path/method.
+  _secret() fails closed — plaintext only for labelled dev-file
+  with flag on non-Windows, forged backends refused, status
+  reports record backend. Vault child launched -I script-path
+  with minimal allowlist env (no PYTHONPATH/PYTHONSTARTUP
+  hijack), client lock + read timeout + broken-pipe reset +
+  atexit. Reflection check covers encoded/escaped/case/prefix
+  variants; response size cap + 60/min vault rate cap; _serve
+  survives malformed/non-dict JSON; 0600-from-creation saves,
+  audit file 0600, set_secret rejects header chars, --root guard.
+- Router: HttpRouterTransport exact scheme/host parse (prefix
+  bypass closed), no-redirect opener, response cap. Challenge
+  answer validates schema/recipient/sender-key binding/nonce
+  format+replay/rate limit/pending cap — no signing oracle.
+  Spoofed challenge_response no longer pops pending or blames
+  the claimed key (attempts bounded per nonce); envelope
+  failures never blame attacker-supplied proposer key.
+  Direct offers: freshness + nonce replay + from_node binding;
+  dropped offers skipped not [None]. Announce field allowlist,
+  case-insensitive address-key scan incl. dict keys, depth cap,
+  fingerprint bound to key. Sessions expire 1h and clear on
+  revoke; registry key normalization, monotonic announces,
+  512-peer cap; rate-limiter pruning; poll per-message
+  isolation; outbox retry cap; direct ip/port validated.
+- Tests: tests/test_01116.py (11 new). 466 passed / 7
+  Windows-skipped (447 discover + 19 desktop/worker).
+  Laptop proofs still owed: Windows/WebView2/DPAPI, RTX 3060,
+  live relay/WhatsApp, competitor runs.
+
 ## 0.11.15 preview (2026-12-27) — Neon app.py audit fixes
 
 Neon (Gemini) audited app.py lines 311-2103 from the full file.

@@ -95,15 +95,28 @@ def verify_announce(announce, now=None, max_age=3600):
     if not isinstance(announce, dict) \
             or announce.get("schema") != ANNOUNCE_SCHEMA:
         return False, ["bad announce schema"]
-    def _leaked(obj):
+    _allowed = {"schema", "node_id", "public_key", "fingerprint",
+                "branch", "capabilities", "announced_at", "nonce",
+                "signature"}
+    if set(announce) - _allowed:
+        reasons.append("announce carries unknown fields: "
+                       f"{sorted(set(announce) - _allowed)}")
+    def _leaked(obj, depth=0):
+        # Case-insensitive keys, keys scanned as values, depth cap
+        # (Neon audit: "IP"/"Host"/dict-key IPs/deep nesting).
         found = set()
+        if depth > 8:
+            return {"too-deep"}
         if isinstance(obj, dict):
-            found |= _IP_KEYS & set(obj)
-            for value in obj.values():
-                found |= _leaked(value)
+            for key, value in obj.items():
+                if isinstance(key, str) \
+                        and key.lower() in _IP_KEYS:
+                    found.add(key.lower())
+                found |= _leaked(key, depth + 1)
+                found |= _leaked(value, depth + 1)
         elif isinstance(obj, list):
             for value in obj:
-                found |= _leaked(value)
+                found |= _leaked(value, depth + 1)
         elif isinstance(obj, str):
             import re
             if re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", obj):
@@ -112,6 +125,8 @@ def verify_announce(announce, now=None, max_age=3600):
                          r"[0-9a-fA-F]{1,4}(?![0-9a-fA-F:])", obj) \
                     or "::" in obj:
                 found.add("ipv6-value")
+            if "://" in obj or obj.lower().endswith(".onion"):
+                found.add("url-value")
         return found
     leaked = _leaked(announce)
     if leaked:
@@ -128,6 +143,15 @@ def verify_announce(announce, now=None, max_age=3600):
             or any(c not in SERVICES for c in caps):
         reasons.append("bad announce capabilities")
     pub = announce.get("public_key", "")
+    if not isinstance(pub, str):
+        pub = ""
+    try:
+        if announce.get("fingerprint") != \
+                identity_mod.fingerprint_for_public_key(
+                    bytes.fromhex(pub)):
+            reasons.append("fingerprint does not match public key")
+    except (ValueError, TypeError):
+        reasons.append("bad fingerprint")
     try:
         if identity_mod.node_id_for_public_key(
                 bytes.fromhex(pub)) != announce.get("node_id"):
@@ -175,6 +199,12 @@ def respond_challenge(identity, challenge):
         "public_key": identity.public_key.hex(),
         "signature": identity.sign(msg),
     }
+
+
+def _valid_nonce(nonce):
+    import re
+    return isinstance(nonce, str) and bool(
+        re.fullmatch(r"[0-9a-f]{32,128}", nonce))
 
 
 def verify_response(challenge, response):
@@ -283,7 +313,18 @@ class PeerRegistry:
             tmp.replace(self.path)
 
     def record_announce(self, announce):
-        pub = announce["public_key"]
+        pub = str(announce["public_key"]).lower()
+        existing = self.peers.get(pub)
+        if existing is not None and isinstance(
+                existing.get("last_announce"), (int, float)) \
+                and isinstance(announce.get("announced_at"),
+                               (int, float)) \
+                and announce["announced_at"] < existing["last_announce"]:
+            return existing  # replayed older announce: no rollback
+        if existing is None and len(self.peers) >= 512:
+            return {"node_id": announce.get("node_id"),
+                    "state": "deny", "services": [],
+                    "direct_allowed": False}  # registry cap
         rec = self.peers.setdefault(pub, {
             "node_id": announce["node_id"], "state": "deny",
             "services": [], "direct_allowed": False,
@@ -291,12 +332,14 @@ class PeerRegistry:
             "capabilities": announce.get("capabilities", []),
         })
         rec["last_announce"] = announce.get("announced_at")
+        rec["branch"] = announce.get("branch", rec.get("branch", ""))
         rec["capabilities"] = announce.get("capabilities", [])
         self._save()
         return rec
 
     def set_state(self, public_key_hex, state, services=None,
                   direct_allowed=None):
+        public_key_hex = str(public_key_hex).lower()
         if state not in PEER_STATES:
             raise ValueError(f"state must be one of {PEER_STATES}")
         rec = self.peers.setdefault(public_key_hex, {
@@ -316,19 +359,21 @@ class PeerRegistry:
         return rec
 
     def get(self, public_key_hex):
-        return self.peers.get(public_key_hex)
+        if not isinstance(public_key_hex, str):
+            return None
+        return self.peers.get(public_key_hex.lower())
 
     def state_of(self, public_key_hex):
-        rec = self.peers.get(public_key_hex)
+        rec = self.get(public_key_hex)
         return rec["state"] if rec else "deny"  # fail closed
 
     def service_allowed(self, public_key_hex, service):
-        rec = self.peers.get(public_key_hex)
+        rec = self.get(public_key_hex)
         return bool(rec and rec["state"] == "allow"
                     and service in rec.get("services", []))
 
     def direct_allowed(self, public_key_hex):
-        rec = self.peers.get(public_key_hex)
+        rec = self.get(public_key_hex)
         return bool(rec and rec["state"] == "allow"
                     and rec.get("direct_allowed"))
 
@@ -343,6 +388,10 @@ class RateLimiter:
         self._failures = {}
 
     def record_failure(self, key):
+        if not isinstance(key, str) or not key:
+            return 0
+        if len(self._failures) > 4096:
+            self._failures.clear()
         now = self.clock()
         hits = [t for t in self._failures.get(key, [])
                 if now - t < self.window]
@@ -351,9 +400,15 @@ class RateLimiter:
         return len(hits)
 
     def blocked(self, key):
+        if not isinstance(key, str):
+            return True
         now = self.clock()
         hits = [t for t in self._failures.get(key, [])
                 if now - t < self.window]
+        if hits:
+            self._failures[key] = hits
+        else:
+            self._failures.pop(key, None)
         return len(hits) >= self.max_failures
 
 
@@ -399,8 +454,14 @@ class HttpRouterTransport:
 
     def __init__(self, base_url=DEFAULT_ROUTER_URL,
                  token_env="CETI_ROUTER_TOKEN", timeout=15):
-        if not base_url.startswith(("https://", "http://127.0.0.1",
-                                    "http://localhost")):
+        # Exact scheme/host parse (Neon): prefix checks accepted
+        # http://127.0.0.1.evil.com / localhost@evil.com.
+        from urllib.parse import urlparse as _up
+        parsed = _up(base_url)
+        local = parsed.hostname in ("127.0.0.1", "localhost")
+        if not ((parsed.scheme == "https" and parsed.hostname)
+                or (parsed.scheme == "http" and local)) \
+                or parsed.username or parsed.password:
             raise ValueError("router URL must be https (or local http)")
         self.base_url = base_url.rstrip("/")
         self.token_env = token_env
@@ -415,11 +476,20 @@ class HttpRouterTransport:
             self.base_url + path,
             data=json.dumps(payload).encode(), headers=headers,
             method="POST")
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers,
+                                 newurl):
+                return None
+        opener = urllib.request.build_opener(_NoRedirect)
         try:
-            with urllib.request.urlopen(
-                    req, timeout=self.timeout) as resp:
-                return json.loads(resp.read().decode())
-        except OSError as exc:
+            with opener.open(req, timeout=self.timeout) as resp:
+                raw = resp.read(2_000_001)
+                if len(raw) > 2_000_000:
+                    raise RouterRefused("router response too large")
+                return json.loads(raw.decode())
+        except RouterRefused:
+            raise
+        except (OSError, ValueError) as exc:
             raise RouterRefused(f"router unreachable: {exc}") from exc
 
     def announce(self, announce):
@@ -466,6 +536,8 @@ class RouterClient:
         self.outbox_path = Path(outbox_path) if outbox_path else None
         self.clock = clock
         self.sessions = {}  # public_key_hex -> {node_id, since}
+        self._pending = {}
+        self._seen_nonces = {}  # nonce -> expiry (challenge replay)
         self.rate = RateLimiter(clock=clock)
         self._seen = set()
         self._outbox = []
@@ -539,8 +611,40 @@ class RouterClient:
         return my_challenge  # peer answers via poll()/answer()
 
     def answer_challenge(self, challenge):
-        """Answer a peer's challenge if the peer is allowlisted."""
+        """Answer a peer's challenge if the peer is allowlisted.
+        Validates schema/recipient/sender binding/nonce and rate
+        limit first — never an unthrottled signing oracle (Neon)."""
+        if not isinstance(challenge, dict) \
+                or challenge.get("schema") != CHALLENGE_SCHEMA \
+                or challenge.get("to_node") != self.identity.node_id \
+                or not _valid_nonce(challenge.get("nonce")):
+            self._log("router_challenge_dropped",
+                      {"reason": "bad challenge shape"})
+            return None
         peer_pub = challenge.get("from_public_key", "")
+        if not isinstance(peer_pub, str):
+            return None
+        peer_pub = peer_pub.lower()
+        try:
+            if identity_mod.node_id_for_public_key(
+                    bytes.fromhex(peer_pub)) != challenge.get("from_node"):
+                self._log("router_challenge_dropped",
+                          {"reason": "from_node/key mismatch"})
+                return None
+        except (ValueError, TypeError):
+            return None
+        if self.rate.blocked(peer_pub):
+            return None
+        now_s = int(self.clock())
+        self._seen_nonces = {n: e for n, e in
+                             self._seen_nonces.items() if e > now_s}
+        if challenge["nonce"] in self._seen_nonces:
+            self._log("router_challenge_dropped",
+                      {"reason": "nonce replay"})
+            return None
+        if len(self._pending) >= 64:
+            return None
+        self._seen_nonces[challenge["nonce"]] = now_s + 3600
         try:
             issued_at = int(challenge.get("issued_at", 0))
         except (TypeError, ValueError):
@@ -566,15 +670,29 @@ class RouterClient:
         self._pending[back["nonce"]] = back
         return response
 
-    def complete_handshake(self, challenge, response):
+    def complete_handshake(self, challenge, response, _via_poll=False):
         """Verify the peer's response; establish the session."""
         peer_pub = response.get("public_key", "") \
             if isinstance(response, dict) else ""
+        if not isinstance(peer_pub, str):
+            peer_pub = ""
+        peer_pub = peer_pub.lower()
         if self.rate.blocked(peer_pub):
             return False
         if self.registry.state_of(peer_pub) != "allow" \
                 or not verify_response(challenge, response):
-            self.rate.record_failure(peer_pub)
+            # Blame only a key that at least binds to its node id;
+            # unverified spoofs must not lock out the real peer.
+            try:
+                bound = identity_mod.node_id_for_public_key(
+                    bytes.fromhex(peer_pub)) == response.get("node_id")
+            except (ValueError, TypeError, AttributeError):
+                bound = False
+            if bound and not _via_poll:
+                # Direct caller presenting its own bad response is
+                # rate-limited; relay spoofs (_via_poll) never blame
+                # the claimed key — poll bounds attempts per nonce.
+                self.rate.record_failure(peer_pub)
             self._log("router_auth_failed", {"peer": peer_pub[:12]})
             return False
         self.sessions[peer_pub] = {
@@ -584,7 +702,18 @@ class RouterClient:
         return True
 
     def authenticated(self, peer_public_key_hex):
-        return peer_public_key_hex in self.sessions
+        if not isinstance(peer_public_key_hex, str):
+            return False
+        sess = self.sessions.get(peer_public_key_hex.lower())
+        if not sess:
+            return False
+        if int(self.clock()) - sess.get("since", 0) > 3600:
+            self.sessions.pop(peer_public_key_hex.lower(), None)
+            return False
+        if self.registry.state_of(peer_public_key_hex) != "allow":
+            self.sessions.pop(peer_public_key_hex.lower(), None)
+            return False  # revoke clears session
+        return True
 
     # -- relay envelope send/poll ----------------------------------
     def send_envelope(self, peer_public_key_hex, envelope,
@@ -675,6 +804,10 @@ class RouterClient:
                 sent += 1
             except RouterRefused:
                 entry["attempts"] += 1
+                if entry["attempts"] > 20:
+                    self._log("router_outbox_dropped",
+                              {"reason": "retry cap"})
+                    continue
                 entry["next_try"] = now + min(3600, 30 * 2 ** entry["attempts"])
                 entry["signature"] = self.identity.sign(
                     _canonical(_unsigned(entry)))
@@ -684,76 +817,107 @@ class RouterClient:
         return {"sent": sent, "remaining": len(remaining)}
 
     def poll(self):
-        """Fetch relay mailbox. Returns verified envelopes from
-        allowed peers with the jobs service; deny/mute/tamper/
-        replay silently dropped + audited. Challenge messages are
-        answered/completed as a side effect."""
+        """Fetch relay mailbox. Verified envelopes from allowed
+        peers with jobs service; deny/mute/tamper/replay dropped +
+        audited. Per-message isolation: one malformed item never
+        loses the rest of the batch (Neon audit)."""
         accepted = []
         for message in self.transport.poll(self.identity.node_id):
-            kind = message.get("kind")
-            if kind == "challenge":
-                self.answer_challenge(message["challenge"])
-                continue
-            if kind == "challenge_response":
-                pending = getattr(self, "_pending", {})
-                challenge = pending.pop(
-                    message["response"].get("nonce"), None)
-                if challenge:
-                    self.complete_handshake(
-                        challenge, message["response"])
-                continue
-            if kind == "direct":
-                accepted.append({"kind": "direct",
-                                 "direct": self._receive_direct(message)})
-                continue
-            envelope = None
-            if kind == "envelope_sealed":
-                try:
-                    envelope = json.loads(decrypt_payload(
-                        self.identity, message["sealed"]).decode())
-                except Exception:
-                    self._log("router_drop", {"reason": "decrypt failed"})
-                    continue
-            elif kind == "envelope":
-                envelope = message.get("envelope")
-            else:
-                continue
-            proposer_pub = (envelope or {}).get(
-                "proposer_public_key", "")
-            # Mailbox sender fields must agree with the signed
-            # envelope proposer; a mismatch is a spoof attempt.
-            sender_pub = message.get("from_public_key")
-            if sender_pub and sender_pub != proposer_pub:
+            try:
+                item = self._poll_one(message)
+            except Exception:
                 self._log("router_drop",
-                          {"reason": "sender/proposer mismatch"})
+                          {"reason": "malformed mailbox message"})
                 continue
-            state = self.registry.state_of(proposer_pub)
-            if state != "allow":
-                self._log("router_drop",
-                          {"reason": f"peer state {state}",
-                           "peer": proposer_pub[:12]})
-                continue
-            if not self.registry.service_allowed(proposer_pub, "jobs"):
-                self._log("router_drop",
-                          {"reason": "jobs service not permitted",
-                           "peer": proposer_pub[:12]})
-                continue
-            ok, problems = envelope_mod.verify_envelope(
-                envelope, now=int(self.clock()))
-            if not ok:
-                self.rate.record_failure(proposer_pub)
-                self._log("router_drop",
-                          {"reason": "envelope invalid: "
-                                     + "; ".join(problems)})
-                continue
-            if envelope["envelope_hash"] in self._seen:
-                self._log("router_drop", {"reason": "replay",
-                                          "hash": envelope[
-                                              "envelope_hash"][:12]})
-                continue
-            self._seen.add(envelope["envelope_hash"])
-            accepted.append({"kind": "envelope", "envelope": envelope})
+            if item is not None:
+                accepted.append(item)
         return accepted
+
+    def _poll_one(self, message):
+        if not isinstance(message, dict):
+            return None
+        kind = message.get("kind")
+        if kind == "challenge":
+            self.answer_challenge(message.get("challenge"))
+            return None
+        if kind == "challenge_response":
+            response = message.get("response")
+            if not isinstance(response, dict):
+                return None
+            # Peek, verify, THEN pop: a spoofed response must not
+            # destroy a real pending challenge (Neon lockout DoS).
+            challenge = self._pending.get(response.get("nonce"))
+            if challenge:
+                attempts = getattr(self, "_pending_attempts", {})
+                self._pending_attempts = attempts
+                attempts[response["nonce"]] = \
+                    attempts.get(response["nonce"], 0) + 1
+                if self.complete_handshake(
+                        challenge, response, _via_poll=True):
+                    self._pending.pop(response.get("nonce"), None)
+                    attempts.pop(response["nonce"], None)
+                elif attempts[response["nonce"]] >= 5:
+                    self._pending.pop(response.get("nonce"), None)
+                    attempts.pop(response["nonce"], None)
+            return None
+        if kind == "direct":
+            body = self._receive_direct(message)
+            return {"kind": "direct", "direct": body} if body else None
+        envelope = None
+        if kind == "envelope_sealed":
+            try:
+                envelope = json.loads(decrypt_payload(
+                    self.identity, message["sealed"]).decode())
+            except Exception:
+                self._log("router_drop", {"reason": "decrypt failed"})
+                return None
+        elif kind == "envelope":
+            envelope = message.get("envelope")
+        else:
+            return None
+        if not isinstance(envelope, dict):
+            return None
+        proposer_pub = envelope.get("proposer_public_key", "")
+        if not isinstance(proposer_pub, str):
+            return None
+        proposer_pub = proposer_pub.lower()
+        sender_pub = message.get("from_public_key")
+        if not isinstance(sender_pub, str) \
+                or sender_pub.lower() != proposer_pub:
+            self._log("router_drop",
+                      {"reason": "sender/proposer mismatch"})
+            return None
+        if self.rate.blocked(proposer_pub):
+            return None
+        state = self.registry.state_of(proposer_pub)
+        if state != "allow":
+            self._log("router_drop",
+                      {"reason": f"peer state {state}",
+                       "peer": proposer_pub[:12]})
+            return None
+        if not self.registry.service_allowed(proposer_pub, "jobs"):
+            self._log("router_drop",
+                      {"reason": "jobs service not permitted",
+                       "peer": proposer_pub[:12]})
+            return None
+        ok, problems = envelope_mod.verify_envelope(
+            envelope, now=int(self.clock()))
+        if not ok:
+            # Do NOT blame proposer_pub: it is attacker-supplied
+            # until the signature verifies (third-party lockout).
+            self._log("router_drop",
+                      {"reason": "envelope invalid: "
+                                 + "; ".join(problems)})
+            return None
+        if envelope["envelope_hash"] in self._seen:
+            self._log("router_drop", {"reason": "replay",
+                                      "hash": envelope[
+                                          "envelope_hash"][:12]})
+            return None
+        if len(self._seen) > 8192:
+            self._seen.clear()
+        self._seen.add(envelope["envelope_hash"])
+        return {"kind": "envelope", "envelope": envelope}
 
     # -- optional direct mode --------------------------------------
     def request_direct(self, peer_public_key_hex, my_ip, my_port):
@@ -765,6 +929,14 @@ class RouterClient:
         if not self.registry.direct_allowed(peer_public_key_hex):
             raise RouterRefused(
                 "direct refused: peer not approved for direct mode")
+        import ipaddress
+        try:
+            ipaddress.ip_address(my_ip)
+            my_port = int(my_port)
+            if not 1 <= my_port <= 65535:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise RouterRefused("direct refused: bad ip/port") from None
         body = {
             "schema": DIRECT_SCHEMA,
             "from_node": self.identity.node_id,
@@ -788,6 +960,9 @@ class RouterClient:
 
     def _receive_direct(self, message):
         peer_pub = message.get("from_public_key", "")
+        if not isinstance(peer_pub, str):
+            return None
+        peer_pub = peer_pub.lower()
         # Receiver side of auth-before-IP (0.11.11): a signed direct
         # offer is still refused until mutual auth completed in
         # this session — approval alone never surfaces an IP.
@@ -805,12 +980,22 @@ class RouterClient:
                 self.identity, message["sealed"]).decode())
         except Exception:
             return None
+        now_s = int(self.clock())
+        try:
+            issued_at = int(body.get("issued_at", 0))
+        except (TypeError, ValueError):
+            issued_at = 0
         if body.get("schema") != DIRECT_SCHEMA \
                 or body.get("to_node") != self.identity.node_id \
+                or body.get("from_node") != message.get("from_node") \
+                or not _valid_nonce(body.get("nonce")) \
+                or now_s - issued_at > 300 or issued_at - now_s > 300 \
+                or body.get("nonce") in self._seen_nonces \
                 or not identity_mod.verify(
                     peer_pub, _canonical(_unsigned(body)),
                     body.get("signature", "")):
             self._log("router_direct_dropped",
-                      {"reason": "bad direct handshake"})
+                      {"reason": "bad/stale/replayed direct handshake"})
             return None
+        self._seen_nonces[body["nonce"]] = now_s + 3600
         return body

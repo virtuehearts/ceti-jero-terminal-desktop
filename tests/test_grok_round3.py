@@ -219,7 +219,8 @@ class MockRelayE2ETests(unittest.TestCase):
         # Approval alone: IP never surfaces.
         self.router.send(self.laptop.node_id, message)
         got = self.laptop_client.poll()
-        self.assertEqual([g["direct"] for g in got], [None])
+        # Neon 0.11.16: dropped direct offers are skipped, not [None]
+        self.assertEqual(got, [])
         # After mutual auth the same offer is accepted, sealed
         # in the mailbox the whole way.
         self.mutual_auth()
