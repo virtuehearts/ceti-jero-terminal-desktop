@@ -82,20 +82,47 @@ class MemorySearch:
         return [{"path": p, "snippet": s, "rank": r} for p, s, r in rows]
 
     def snapshot(self, max_chars=SNAPSHOT_MAX_CHARS):
-        """Bounded wake snapshot: curated memory head + recent daily."""
-        parts = []
+        """Keep curated context plus the newest entries from two UTC daily logs."""
+        if type(max_chars) is not int or max_chars < 0:
+            raise ValueError("Expected a non-negative character budget")
+        limit = min(max_chars, SNAPSHOT_MAX_CHARS)
         curated = self.root / "MEMORY.md"
-        if curated.exists():
-            parts.append(curated.read_text("utf8", "replace"))
-        daily = sorted((self.root / "memory").glob("*.md")) \
-            if (self.root / "memory").exists() else []
-        for path in daily[-2:]:
-            if path.name == "promotion-suggestions.md": continue
-            parts.append(path.read_text("utf8", "replace"))
-        text = "\n".join(parts)
-        return {"text": text[:max_chars], "chars": min(len(text), max_chars),
-                "truncated": len(text) > max_chars,
-                "max_chars": max_chars}
+        head = ""
+        if curated.is_file() and not curated.is_symlink():
+            with curated.open(encoding="utf8", errors="replace") as fh:
+                head = fh.read(limit + 1)
+
+        folder = self.root / "memory"
+        tails = []
+        if not folder.is_symlink():
+            daily = sorted(p for p in folder.glob("????-??-??.md")
+                           if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.md", p.name)
+                           and p.is_file() and not p.is_symlink())
+            for path in daily[-2:]:
+                with path.open("rb") as fh:
+                    # UTF-8 needs at most four bytes per character. Drop a
+                    # partial character at the start of the bounded window.
+                    fh.seek(max(0, path.stat().st_size - 4 * (limit + 1)))
+                    text = fh.read(4 * (limit + 1)).decode("utf8", "ignore")
+                    text = text.replace("\r\n", "\n").replace("\r", "\n")
+                    if text:
+                        tails.append(text[-(limit + 1):])
+
+        full_size = len("\n".join(filter(None, [head, *tails])))
+        # Reserve up to half for fresh context, giving unused room back.
+        recent = "\n".join(tails)
+        room = max(0, limit - int(bool(head and recent)))
+        keep = min(len(head), max(room - len(recent), (room + 1) // 2))
+        remaining = room - keep
+        if len(tails) == 2 and remaining >= 3:
+            older, newer = tails
+            latest = min(len(newer), max(remaining // 2, remaining - 1 - len(older)))
+            recent = older[-(remaining - latest - 1):] + "\n" + newer[-latest:]
+        else:
+            recent = recent[-remaining:] if remaining else ""
+        text = "\n".join(filter(None, [head[:keep], recent]))
+        return {"text": text, "chars": len(text), "truncated": full_size > len(text),
+                "max_chars": limit}
 
     def promotion_queue(self):
         path = self.root / "memory" / "promotion-suggestions.md"
