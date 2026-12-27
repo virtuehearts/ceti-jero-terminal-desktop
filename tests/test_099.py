@@ -7,6 +7,7 @@ refused, offline queue flush, payload encryption vs router.
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -19,7 +20,9 @@ from node.ledger import Ledger
 from node.remote import RemoteJobs
 from node.transport import RepoTransport
 
-NOW = 1_800_000_000
+# Real clock: announce freshness (stale/future) is verified
+# against wall time by the router contract (0.11.11).
+NOW = int(time.time())
 
 
 class RouterCase(unittest.TestCase):

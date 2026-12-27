@@ -11,6 +11,8 @@ runtime state, the archive itself) can never ride along, including
 when packaging from a previously used checkout.
 """
 
+import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -30,7 +32,7 @@ RELEASE_FILES = {
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
     "WINDOWS-SETUP.md", "QUEUE-RECOVERY.md", "SKILLS.md", "runtime_check.py",
     "autostart.ps1", "REMOTE.md", "ROUTER.md", "tunnel.ps1",
-    "VAULT.md", "HEAD-TO-HEAD-PROTOCOL.md", "injection_battery.json", "head-to-head-protocol.json",
+    "VAULT.md", "HEAD-TO-HEAD-PROTOCOL.md", "COMPARISON.md", "injection_battery.json", "head-to-head-protocol.json",
     "test_desktop.py", "test_worker.py",
     "Studio/archive.md",
     "jobs/README.md", "jobs/decisions/.gitkeep",
@@ -39,20 +41,51 @@ RELEASE_FILES = {
 RELEASE_DIRS = {"node", "World", "assets", "Previews", "skills", "android",
                 "music", "tools", "bridge", "loras", "tests"}
 EXCLUDE_DIRS = {".git", "runtime", "__pycache__", "node-state", "docs",
-                "terminal", ".venv", "node_modules", "whatsapp-session"}
+                "terminal", ".venv", "node_modules", "whatsapp-session",
+                "session", "sessions"}
 EXCLUDE_SUFFIXES = (".sqlite", ".pyc", ".zip", ".dat", ".gguf",
-                    ".safetensors", ".ed25519")
-EXCLUDE_NAMES = {"identity.dat", "desktop.json", ".env"}
+                    ".safetensors", ".ed25519", ".key", ".pem", ".p12",
+                    ".token")
+EXCLUDE_NAMES = {"identity.dat", "desktop.json", ".env",
+                 "provenance.json"}
+# Data files whose name carries a credential/session token never
+# ship, wherever a used checkout dropped them (0.11.11). Code and
+# docs that merely discuss tokens (node/identity.py) still ship.
+_SECRET_STEM = re.compile(
+    r"(^|[-_.])(token|secret|credential|credentials|session|"
+    r"identity|private[-_]?key)([-_.]|$)", re.I)
+_CODE_SUFFIXES = {".py", ".js", ".md", ".html", ".css"}
 
 
-def _allowed(rel):
+def _lora_files(root):
+    """Only manifest-declared LoRA artifacts may ship from loras/."""
+    allowed = {"loras/manifest.json", "loras/README.md"}
+    try:
+        manifest = json.loads(
+            (Path(root) / "loras" / "manifest.json")
+            .read_text("utf-8"))
+        for item in manifest.get("loras", []):
+            for name in (item.get("files") or {}).values():
+                allowed.add(f"loras/{name}")
+    except (OSError, ValueError):
+        pass
+    return allowed
+
+
+def _allowed(rel, lora_files=()):
     parts = rel.parts
     if any(part in EXCLUDE_DIRS for part in parts):
         return False
-    if rel.name in EXCLUDE_NAMES:
+    if rel.name in EXCLUDE_NAMES or rel.name.startswith(".env"):
         return False
-    # Verified LoRA artifacts ship from loras/ despite model suffixes.
-    if rel.suffix in EXCLUDE_SUFFIXES and parts[0] != "loras":
+    if rel.name.startswith(("id_rsa", "id_ed25519")):
+        return False
+    if rel.suffix.lower() not in _CODE_SUFFIXES \
+            and _SECRET_STEM.search(rel.stem):
+        return False
+    if parts[0] == "loras":
+        return str(rel) in lora_files
+    if rel.suffix in EXCLUDE_SUFFIXES:
         return False
     if str(rel) in RELEASE_FILES:
         return True
@@ -61,11 +94,20 @@ def _allowed(rel):
 
 def iter_release_files(root):
     root = Path(root)
+    lora_files = _lora_files(root)
     for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
+        if not path.is_file() or path.is_symlink():
+            continue  # symlinks never ride along (0.11.11)
         rel = path.relative_to(root)
-        if _allowed(rel):
+        # A symlinked directory component is also a leak path.
+        cursor = root
+        linked = False
+        for part in rel.parts[:-1]:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                linked = True
+                break
+        if not linked and _allowed(rel, lora_files):
             yield rel, path
 
 
@@ -78,9 +120,18 @@ def package(root, out_path):
             f"directory (got {out_path} inside {root})")
     checked = loras.package_check(root)  # raises if LoRA missing/bad
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
+    # Reproducible archive (0.11.11): sorted entries, fixed
+    # timestamp/permissions, fixed compression — two builds of
+    # the same tree hash identically regardless of file mtimes.
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED,
+                         compresslevel=9) as z:
         for rel, path in iter_release_files(root):
-            z.write(path, rel)
+            info = zipfile.ZipInfo(str(rel), date_time=(1980, 1, 1,
+                                                         0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o644 << 16
+            z.writestr(info, path.read_bytes())
     return checked, out_path
 
 

@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.9 preview
++ Android lite branch · darknet.ca Labs · 0.11.11 preview
 
 ![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
@@ -17,9 +17,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **386 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
+| **407 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (357 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (388 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains twenty protected requests. Neither set measures a model,
@@ -156,7 +156,8 @@ head-to-head slots (0 executed; rehearsal script in
 LAPTOP-TRIALS.md). Rival numbers anywhere in these docs are labelled
 measured vs marketing; no task-success claim is made for rivals.
 
-Docs: [CHANGELOG.md](CHANGELOG.md) · [ROUTER.md](ROUTER.md) ·
+Docs: [CHANGELOG.md](CHANGELOG.md) · [COMPARISON.md](COMPARISON.md) ·
+[ROUTER.md](ROUTER.md) ·
 [REMOTE.md](REMOTE.md) · [VAULT.md](VAULT.md) ·
 [QUEUE-RECOVERY.md](QUEUE-RECOVERY.md) · [SPEECH.md](SPEECH.md) ·
 [SKILLS.md](SKILLS.md) · [WINDOWS-SETUP.md](WINDOWS-SETUP.md)

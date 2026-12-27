@@ -29,7 +29,12 @@ from pathlib import Path
 from . import envelope as env
 
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,48}")
-SECRET_RE = re.compile(r"(api[_-]?key|token|password)\s*[:=]\s*\S+", re.I)
+SECRET_RE = re.compile(
+    r"(api[_-]?key|token|password|secret)\s*[:=]\s*\S+"
+    r"|bearer\s+[A-Za-z0-9._-]{12,}"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|\bsk-[A-Za-z0-9_-]{16,}|\bghp_[A-Za-z0-9]{16,}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{16,}", re.I)
 
 # Declared permission vocabulary. Actions map to the permission they
 # need; anything unmapped is refused (fail closed).
@@ -139,6 +144,23 @@ def list_skills(root):
         meta, body = _parse(path.read_text("utf-8"))
         name = meta.get("name", path.parent.name)
         prov = _read_provenance(root, path.parent.name)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        # Tamper evidence (0.11.11): provenance records the SKILL.md
+        # hash at import/approval. A later edit no longer rides the
+        # old approval — the skill drops to disabled + unsigned
+        # until Jero re-approves the new bytes. A recorded
+        # signature must also verify over the recorded hash.
+        baseline = prov.get("skill_md_sha256") \
+            or prov.get("skill_sha256")
+        tampered = bool(baseline and baseline != digest)
+        signed = bool(prov.get("signature")) and not tampered
+        if signed and prov.get("public_key") and baseline:
+            from . import identity as _identity
+            signed = _identity.verify(
+                prov["public_key"], bytes.fromhex(baseline),
+                prov["signature"])
+            tampered = tampered or not signed
+        enabled = bool(prov.get("enabled", True)) and not tampered
         out.append({
             "name": name,
             "description": meta.get("description", ""),
@@ -146,13 +168,14 @@ def list_skills(root):
             "triggers": meta.get("triggers", []),
             "permissions": _permissions_of(meta),
             "path": str(path), "body": body,
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "sha256": digest,
             # Bundled skills ship enabled; imports wait for Jero.
-            "enabled": prov.get("enabled", True),
+            "enabled": enabled,
+            "tampered": tampered,
             "source": prov.get("source", "bundled"),
             "origin": prov.get("origin", "bundled"),
-            "signed": bool(prov.get("signature")),
-            "signer": prov.get("signer", ""),
+            "signed": signed,
+            "signer": prov.get("signer", "") if signed else "",
         })
     return out
 
@@ -201,12 +224,30 @@ def write_skill(root, name, description, body, version=1, triggers=(),
     return path
 
 
+def _refresh_baseline(root, name):
+    """After an in-app refine/rollback the new bytes are the
+    reviewed state: move the tamper baseline, drop the old
+    signature (it signed other bytes). Enabled state is kept —
+    refinement is a Mya-tier signed job, unlike a silent edit."""
+    record = _read_provenance(root, name)
+    if not record:
+        return
+    path = Path(root) / name / "SKILL.md"
+    record["skill_md_sha256"] = hashlib.sha256(
+        path.read_bytes()).hexdigest()
+    for key in ("signature", "signer", "public_key", "skill_sha256"):
+        record.pop(key, None)
+    _write_provenance(root, name, record)
+
+
 def refine_skill(root, name, body):
     cur = get_skill(root, name)
-    return write_skill(root, name, cur["description"], body,
-                       version=cur["version"] + 1,
-                       triggers=cur["triggers"],
-                       permissions=cur["permissions"])
+    write_skill(root, name, cur["description"], body,
+                version=cur["version"] + 1,
+                triggers=cur["triggers"],
+                permissions=cur["permissions"])
+    _refresh_baseline(root, name)
+    return get_skill(root, name)
 
 
 def rollback_skill(root, name):
@@ -222,6 +263,7 @@ def rollback_skill(root, name):
     _archive_version(root, name)
     path = Path(root) / name / "SKILL.md"
     path.write_bytes(prior.read_bytes())
+    _refresh_baseline(root, name)
     return get_skill(root, name)
 
 
@@ -261,7 +303,10 @@ def create_skill(root, name, description, body=None, triggers=(),
                                           permissions)
     write_skill(root, name, description, body, 1, triggers, permissions)
     record = {"source": "custom", "origin": "created in app",
-              "enabled": False, "approved_by": ""}
+              "enabled": False, "approved_by": "",
+              "skill_md_sha256": hashlib.sha256(
+                  (Path(root) / name / "SKILL.md")
+                  .read_bytes()).hexdigest()}
     if identity is not None:
         skill = get_skill(root, name)
         record.update(sign_skill(identity, skill))
@@ -275,9 +320,17 @@ def approve_skill(root, name, approver="jero", identity=None):
         raise ValueError("only Jero approves a skill for enable")
     skill = get_skill(root, name)
     record = _read_provenance(root, name)
-    record.update({"enabled": True, "approved_by": approver})
+    # Approval binds to the exact bytes Jero reviewed.
+    record.update({"enabled": True, "approved_by": approver,
+                   "skill_md_sha256": skill["sha256"]})
     if identity is not None:
         record.update(sign_skill(identity, skill))
+    else:
+        # A signature over older bytes must not poison (or bless)
+        # the newly approved bytes.
+        for key in ("signature", "signer", "public_key",
+                    "skill_sha256"):
+            record.pop(key, None)
     _write_provenance(root, name, record)
     return get_skill(root, name)
 
@@ -330,30 +383,51 @@ def _collect_import(source):
     workspace layout (skills/<name>/SKILL.md) both resolve."""
     source = Path(source)
     files = {}
+    seen = set()
+
+    def _add(rel, data):
+        # Duplicate entries (exact or case-folded, which collide
+        # on Windows/macOS filesystems) are refused: the second
+        # copy must never silently replace the reviewed first.
+        if rel.lower() in seen:
+            raise ValueError(f"duplicate path in import: {rel}")
+        seen.add(rel.lower())
+        files[rel] = data
+
     if source.is_dir():
-        for path in sorted(source.rglob("*")):
+        paths = [p for p in sorted(source.rglob("*")) if p.is_file()
+                 or p.is_symlink()]
+        if len(paths) > MAX_IMPORT_FILES:
+            raise ValueError("skill import has too many files")
+        total = 0
+        for path in paths:
             if path.is_symlink():
                 raise ValueError("symlinks are refused in skill imports")
-            if path.is_file():
-                rel = "/".join(_safe_relpath(
-                    str(path.relative_to(source))))
-                files[rel] = path.read_bytes()
+            total += path.stat().st_size
+            if total > MAX_IMPORT_BYTES:
+                raise ValueError("skill import is too large")
+            rel = "/".join(_safe_relpath(
+                str(path.relative_to(source))))
+            _add(rel, path.read_bytes())
         origin = "folder"
     elif source.suffix.lower() == ".zip" and source.is_file():
         with zipfile.ZipFile(source) as archive:
-            for info in archive.infolist():
-                if info.is_dir():
-                    continue
+            infos = [i for i in archive.infolist() if not i.is_dir()]
+            if len(infos) > MAX_IMPORT_FILES:
+                raise ValueError("skill import has too many files")
+            # Declared sizes gate decompression: a zip bomb is
+            # refused before any entry is inflated (0.11.11).
+            if sum(i.file_size for i in infos) > MAX_IMPORT_BYTES:
+                raise ValueError("skill import is too large")
+            for info in infos:
                 if info.external_attr >> 16 & 0o170000 == 0o120000:
                     raise ValueError(
                         "symlinks are refused in skill imports")
                 rel = "/".join(_safe_relpath(info.filename))
-                files[rel] = archive.read(info)
+                _add(rel, archive.read(info))
         origin = "zip"
     else:
         raise ValueError("import source must be a folder or .zip")
-    if len(files) > MAX_IMPORT_FILES:
-        raise ValueError("skill import has too many files")
     if sum(len(b) for b in files.values()) > MAX_IMPORT_BYTES:
         raise ValueError("skill import is too large")
     # Locate SKILL.md: root, <name>/, or skills/<name>/ (OpenClaw).
@@ -400,6 +474,8 @@ def import_skill(root, source, identity=None):
         target.chmod(0o644)  # scripts stored inert, never executable
     record = {"source": str(source), "origin": origin,
               "sha256": digest.hexdigest(), "enabled": False,
+              "skill_md_sha256": hashlib.sha256(
+                  files["SKILL.md"]).hexdigest(),
               "approved_by": "", "unsigned_import": True}
     _write_provenance(root, name, record)
     return get_skill(root, name)
@@ -429,7 +505,10 @@ def export_skill(root, name, dest_zip):
 def sign_skill(identity, skill):
     digest = skill["sha256"]
     return {"skill": skill["name"], "version": skill["version"],
-            "sha256": digest, "signer": identity.node_id,
+            "sha256": digest, "skill_sha256": digest,
+            "skill_md_sha256": digest,
+            "signer": identity.node_id,
+            "public_key": identity.public_key.hex(),
             "signature": identity.sign(bytes.fromhex(digest))}
 
 

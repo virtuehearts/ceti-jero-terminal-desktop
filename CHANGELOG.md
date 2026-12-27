@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.11.11 preview (2026-12-27) — Grok round 3 executed
+
+Grok's five round-3 reports were static (0 mock relay runs, 0
+poison payloads, 0 zips built, 0 fake voice states, architecture
+comparison only). Executed here, credited to Grok. (0.11.8–
+0.11.10 shipped in parallel UI/proof rounds meanwhile.)
+
+- Router mock-relay rehearsal (tests/test_grok_round3.py):
+  announce → discover → mutual auth → sealed job → signed result
+  over InMemoryRouter, mailbox + directory asserted IP-free and
+  prompt-free at every step; failure cases executed — announce
+  poison (IP/IPv6/hostname branch/bad capabilities/stale/future),
+  unknown node, sender/proposer mismatch, stale challenge,
+  offline queue + flush. Real gaps fixed: direct-mode receiver
+  now requires an authenticated session (approval alone never
+  surfaces an IP), announce branch/capabilities pinned to known
+  vocabulary, future announces refused, stale challenges dropped.
+- Skills poison fixtures executed: Windows drive/UNC/reserved/
+  trailing-dot/ADS paths, duplicate + case-colliding zip entries,
+  zip-bomb declared size refused before inflate, forged
+  provenance.json dropped, .bat/.ps1/.py scripts inert. Real gap
+  fixed: editing SKILL.md after approval used to keep the skill
+  enabled and "signed" — provenance now binds approval to the
+  exact bytes (tamper → disabled + unsigned until Jero
+  re-approves; in-app refine/rollback moves the baseline and
+  drops the stale signature). Secret-shaped skill text widened
+  (bearer/private-key/sk-/ghp_ forms).
+- Packaging: release zip is now reproducible (sorted, fixed
+  timestamp/permissions/compression; two builds hash identically
+  across mtime changes — executed). Allowlist leak checks
+  executed with planted identity/token/session/credential/
+  runtime/WhatsApp-session files, symlinks and symlinked dirs,
+  undeclared loras/ artifacts and skill provenance — none ship.
+  Clean-profile first-run simulation: unzip to an empty profile,
+  no identity/runtime/session state, identity reported missing
+  honestly then created 0600 and stable. Simulation only, not a
+  Windows proof.
+- Voice/presence honesty: mute now drains queued lines (marked
+  muted, never spoken stale after unmute), speak_next returns
+  the real spoken/failed state, waveform peaks sanitize NaN,
+  silent clips report not-audible, share payload validates the
+  clip name, clip symlink check runs before resolve. Presence
+  priority/reduced-motion pinned by tests. No UI change, so no
+  new screenshots.
+- COMPARISON.md: architecture-only comparison, competitor leads
+  stated plainly (channels, skills ecosystem, autonomy breadth),
+  no task-success numbers, no borrowed labels, measured slots
+  still owed under the frozen protocol.
+- Tests: 388 discover passed (7 Windows-only skipped) + 19
+  desktop/worker = 407 passed, 7 skipped.
+- Still unverified: live relay, physical Windows/WebView2 clean
+  profile, RTX 3060, live WhatsApp/TTS playback, competitor
+  benchmarks.
+
 ## 0.11.10 preview (2026-12-27) — Grok proof round executed
 
 Grok's five proof reports were static (0 clean-profile runs, 0 soak

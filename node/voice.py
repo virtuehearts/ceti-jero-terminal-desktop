@@ -50,14 +50,25 @@ class VoiceQueue:
     def muted(self):
         return bool(self.config["muted"]) or not self.always_on
 
+    def _drain_queue_muted(self):
+        # Queued lines must not speak stale after a later unmute:
+        # muting marks them muted and clears the queue (0.11.11).
+        for line in self._queue:
+            line["state"] = "muted"
+        self._queue = []
+
     def set_muted(self, muted):
         with self._lock:
             self.config["muted"] = bool(muted)
+            if self.muted:
+                self._drain_queue_muted()
             return self.config["muted"]
 
     def set_always_on(self, on):
         with self._lock:
             self.config["tts_always_on"] = bool(on)
+            if self.muted:
+                self._drain_queue_muted()
             return self.config["tts_always_on"]
 
     def set_volume(self, volume):
@@ -187,14 +198,19 @@ class VoiceQueue:
             return None, None
         if self._synthesize is None:
             self._fail_current("synthesizer not wired")
+            line["state"] = "failed"
             raise RuntimeError(
                 "PocketTTS synthesizer not wired on this machine yet")
         try:
             audio = self._synthesize(line["text"])
         except Exception as exc:
             self._fail_current(str(exc))
+            line["state"] = "failed"
             raise
         self.finish_current()
+        # The returned record must not keep claiming "speaking"
+        # after synthesis finished (0.11.11).
+        line["state"] = "spoken"
         return line, audio
 
     def _fail_current(self, error):

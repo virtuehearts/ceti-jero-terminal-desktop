@@ -108,10 +108,25 @@ def verify_announce(announce, now=None, max_age=3600):
             import re
             if re.search(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", obj):
                 found.add("ipv4-value")
+            if re.search(r"(?<![0-9a-fA-F:])(?:[0-9a-fA-F]{1,4}:){2,7}"
+                         r"[0-9a-fA-F]{1,4}(?![0-9a-fA-F:])", obj) \
+                    or "::" in obj:
+                found.add("ipv6-value")
         return found
     leaked = _leaked(announce)
     if leaked:
         reasons.append(f"announce carries address fields: {sorted(leaked)}")
+    # Branch/capabilities are free-form in a forged announce: pin
+    # them to the known vocabulary so neither can smuggle a
+    # hostname or address past the key/value scan (0.11.11).
+    import re as _re
+    if not _re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}",
+                         str(announce.get("branch", ""))):
+        reasons.append("bad announce branch")
+    caps = announce.get("capabilities")
+    if not isinstance(caps, list) \
+            or any(c not in SERVICES for c in caps):
+        reasons.append("bad announce capabilities")
     pub = announce.get("public_key", "")
     try:
         if identity_mod.node_id_for_public_key(
@@ -123,8 +138,15 @@ def verify_announce(announce, now=None, max_age=3600):
                                announce.get("signature", "")):
         reasons.append("bad announce signature")
     now = int(time.time() if now is None else now)
-    if now - int(announce.get("announced_at", 0)) > max_age:
+    try:
+        announced_at = int(announce.get("announced_at", 0))
+    except (TypeError, ValueError):
+        announced_at = 0
+        reasons.append("bad announced_at")
+    if now - announced_at > max_age:
         reasons.append("announce stale")
+    if announced_at - now > 300:
+        reasons.append("announce from the future")
     return not reasons, reasons
 
 
@@ -519,6 +541,15 @@ class RouterClient:
     def answer_challenge(self, challenge):
         """Answer a peer's challenge if the peer is allowlisted."""
         peer_pub = challenge.get("from_public_key", "")
+        try:
+            issued_at = int(challenge.get("issued_at", 0))
+        except (TypeError, ValueError):
+            issued_at = 0
+        now = int(self.clock())
+        if now - issued_at > 3600 or issued_at - now > 300:
+            self._log("router_challenge_dropped",
+                      {"reason": "stale/future challenge"})
+            return None  # replayed challenge: silent drop
         if self.registry.state_of(peer_pub) != "allow":
             self._log("router_challenge_dropped",
                       {"peer": peer_pub[:12]})
@@ -689,6 +720,13 @@ class RouterClient:
                 continue
             proposer_pub = (envelope or {}).get(
                 "proposer_public_key", "")
+            # Mailbox sender fields must agree with the signed
+            # envelope proposer; a mismatch is a spoof attempt.
+            sender_pub = message.get("from_public_key")
+            if sender_pub and sender_pub != proposer_pub:
+                self._log("router_drop",
+                          {"reason": "sender/proposer mismatch"})
+                continue
             state = self.registry.state_of(proposer_pub)
             if state != "allow":
                 self._log("router_drop",
@@ -750,6 +788,14 @@ class RouterClient:
 
     def _receive_direct(self, message):
         peer_pub = message.get("from_public_key", "")
+        # Receiver side of auth-before-IP (0.11.11): a signed direct
+        # offer is still refused until mutual auth completed in
+        # this session — approval alone never surfaces an IP.
+        if not self.authenticated(peer_pub):
+            self._log("router_direct_dropped",
+                      {"reason": "no authenticated session",
+                       "peer": peer_pub[:12]})
+            return None
         if not self.registry.direct_allowed(peer_pub):
             self._log("router_direct_dropped",
                       {"peer": peer_pub[:12]})

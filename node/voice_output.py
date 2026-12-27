@@ -35,7 +35,11 @@ def peaks(samples, buckets=DEFAULT_BUCKETS):
     for i in range(buckets):
         start = i * n // buckets
         end = max(start + 1, (i + 1) * n // buckets)
-        out.append(min(1.0, max(abs(float(s)) for s in samples[start:end])))
+        vals = []
+        for s in samples[start:end]:
+            v = abs(float(s))
+            vals.append(0.0 if math.isnan(v) else min(1.0, v))
+        out.append(max(vals))
     return [round(v, 4) for v in out]
 
 
@@ -100,8 +104,12 @@ def safe_clip_path(work_dir, name):
     if not CLIP_NAME.fullmatch(name):
         raise ValueError("not a generated voice clip name")
     work = Path(work_dir).resolve()
+    # Check the link itself before resolving: resolve() follows a
+    # symlink, after which is_symlink() is always False (0.11.11).
+    if (work / name).is_symlink():
+        raise ValueError("unsafe clip path")
     path = (work / name).resolve()
-    if path.parent != work or path.is_symlink():
+    if path.parent != work:
         raise ValueError("unsafe clip path")
     return path
 
@@ -132,12 +140,12 @@ def share_payload(clip, text=""):
     beyond the clip name (the file itself rides via Web Share files
     where supported, handled in the frontend)."""
     name = (clip or {}).get("filename", "")
-    if not name:
+    if not name or not CLIP_NAME.fullmatch(str(name)):
         raise ValueError("no voice clip to share")
     return {"title": "Mya voice", "text": (text or name)[:280],
             "filename": name}
 
 
 def has_audible(peaks_list):
-    return any(v > 0.001 for v in (peaks_list or [])) and not all(
-        math.isnan(v) for v in (peaks_list or []))
+    return any(isinstance(v, (int, float)) and not math.isnan(v)
+               and v > 0.001 for v in (peaks_list or []))
