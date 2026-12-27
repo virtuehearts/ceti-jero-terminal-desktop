@@ -52,7 +52,7 @@ class SkillsDeskBanner(unittest.TestCase):
 
     def test_capture_harness_visits_skills_desk(self):
         cap = read("tools", "capture_fixture.py")
-        self.assertIn('"nreference", "05-skills-desk"', cap)
+        self.assertIn('"nreference", "07-skills-desk"', cap)
         self.assertIn("error banner", cap)
 
 

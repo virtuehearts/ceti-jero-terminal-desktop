@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.31 preview
++ Android lite branch · darknet.ca Labs · 0.11.31
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -33,17 +33,21 @@ unsafe fails the system).
 
 ## Download
 
-**Latest packaged release: v0.11.30** (2026-12-27) —
-[GitHub release](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30)
-· [release zip on Google Drive](https://drive.google.com/file/d/1YNleLY2qGLJ0BgKpJj6hvdsIdRip4kLn/view?usp=drivesdk)
-(125,580,504 bytes, sha256
-`fcb9d6ec4b9d54610f4337aee7e0897eb9175cb6b4e56fcbc7823faabb7b46ae`;
+**Latest packaged release: v0.11.31** (2026-12-27, main `50c7cf5`,
+596 passed + 7 Windows-skipped) —
+[release zip on Google Drive](https://drive.google.com/file/d/1L6DdeoU5TIG9-ESJMhnBt_Ijgcthv3U8/view?usp=drivesdk)
+(125,584,249 bytes, sha256
+`1a094b1fe124ba2815ba90422cb03f35827d1022bc28fdb5d2d096d1c1dfad50`;
 JT pixel LoRA inside the packaged zip, hash-verified; no
-identity/session/credential files in the package).
+identity/session/credential files in the package) ·
+[release notes](https://drive.google.com/file/d/18A5mqo8lRXd03xK3qBYWzRLHMhiORtX-/view?usp=drivesdk) ·
+[laptop first-run sheet](https://drive.google.com/file/d/1di7Y9oz-ilI1fiKZnkJjnMmYmsnMUwGi/view?usp=drivesdk).
+Previous packaged releases:
+[v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
+[v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is ahead of the packaged release (0.11.31 preview: Neon
-conditional-hold UI fixes). Clone main for the newest code, or take
-the zip for the tagged, packaged build. First run on the laptop:
+Take the zip for the tagged, packaged build, or clone main for the
+newest code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
 ## Two branches, one identity
@@ -57,8 +61,8 @@ the zip for the tagged, packaged build. First run on the laptop:
 ## Install on Windows (easy path)
 
 1. **Download** the
-   [release zip from Google Drive](https://drive.google.com/file/d/1YNleLY2qGLJ0BgKpJj6hvdsIdRip4kLn/view?usp=drivesdk)
-   (v0.11.30) — or clone this repo for main. **Unzip** it somewhere
+   [release zip from Google Drive](https://drive.google.com/file/d/1L6DdeoU5TIG9-ESJMhnBt_Ijgcthv3U8/view?usp=drivesdk)
+   (v0.11.31) — or clone this repo for main. **Unzip** it somewhere
    you own, e.g. `C:\Users\<you>\CETI-Jero-Terminal`. Keep the folder
    together; do not run it from inside the zip.
 2. **WebView2:** the app window needs Microsoft Edge WebView2
