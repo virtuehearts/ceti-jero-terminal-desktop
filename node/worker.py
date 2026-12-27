@@ -1,8 +1,7 @@
 """QEMU worker agents: disposable guests that browse and do tasks.
 
 Separate, deliberate profile from chamber.py's test bench (which has
-NO networking). Worker guests get outbound-only user networking
-(NAT), no inbound ports, no host folder shares, no host credentials
+NO networking). Worker guests default to no network adapter, no inbound ports, no host folder shares, no host credentials
 inside the guest, a fresh disposable disk per task, and resource caps
 enforced by QEMU flags (-smp, -m) plus a host watchdog for the time
 budget. Unlimited time means no wall cap, but heartbeat + the
@@ -57,9 +56,7 @@ def qemu_flags(payload, disk_path):
     return [
         "-smp", str(payload.get("vcpus", 1)),
         "-m", str(payload.get("ram_mb", 2048)),
-        # Outbound-only user networking; no hostfwd = no inbound.
-        "-netdev", "user,id=net0,restrict=off",
-        "-device", "virtio-net-pci,netdev=net0",
+        "-nic", "none",
         # Fresh disposable disk per task; no host shares, ever.
         "-drive", f"file={disk_path},format=qcow2,if=virtio",
         "-display", "none",
