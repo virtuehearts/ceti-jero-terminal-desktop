@@ -50,10 +50,13 @@ class SchedulerTests(unittest.TestCase):
 
 class HeartbeatTests(unittest.TestCase):
     def test_ok_quiet_attention_surfaces(self):
-        ok = heartbeat.beat(now=NOW)
+        # disk_free_gb pinned: beat() otherwise reads the real disk, so a
+        # low-disk machine flipped ok->attention and flaked this test.
+        ok = heartbeat.beat(now=NOW, disk_free_gb=100.0)
         self.assertEqual(ok["status"], "ok")
-        self.assertFalse(heartbeat.material_change(ok, heartbeat.beat(now=NOW + 60)))
-        attn = heartbeat.beat(pending=2, now=NOW + 120)
+        self.assertFalse(heartbeat.material_change(
+            ok, heartbeat.beat(now=NOW + 60, disk_free_gb=100.0)))
+        attn = heartbeat.beat(pending=2, now=NOW + 120, disk_free_gb=100.0)
         self.assertEqual(attn["status"], "attention")
         self.assertTrue(heartbeat.material_change(ok, attn))
 

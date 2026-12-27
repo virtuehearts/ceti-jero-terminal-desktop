@@ -18,12 +18,15 @@ DISK_LOW_GB = 10
 
 
 def beat(pending=0, queued=0, due=0, ledger_ok=None, disk_path=".",
-         now=None):
+         now=None, disk_free_gb=None):
     now = int(time.time() if now is None else now)
-    try:
-        free_gb = round(shutil.disk_usage(disk_path).free / 1e9, 1)
-    except OSError:
-        free_gb = None
+    if disk_free_gb is not None:
+        free_gb = disk_free_gb
+    else:
+        try:
+            free_gb = round(shutil.disk_usage(disk_path).free / 1e9, 1)
+        except OSError:
+            free_gb = None
     attention = []
     if pending:
         attention.append(f"{pending} approval(s) pending")
