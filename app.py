@@ -1778,7 +1778,9 @@ STATE = RUN / "desktop.json"
 def command_center_state():
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
-    from node import command_center, hardware, helper, heartbeat as hb, loras, skills
+    from node import (command_center, hardware, helper, heartbeat as hb, loras,
+                  memory_recall, proactivity, promotions, skills,
+                  voice_presence, workbench_ceilings)
     from node.identity import identity_status
     from node.ledger import Ledger
     from node.projects import list_projects
@@ -1897,6 +1899,16 @@ def command_center_state():
     else:
         state["loop"] = {"loop": "not started"}
         state["loop_label"] = "Persistent loop not started yet."
+    _promo = memory_recall.promotion_status(promotions.PromotionQueue(NODE_ROOT))
+    state["promotions_pending"] = _promo["pending"]
+    state["promotion_label"] = _promo["label"]
+    state["proactivity_look"] = proactivity.time_look()
+    state["material_events"] = proactivity.material_events(state)
+    state["proactivity_chips"] = proactivity.option_chips(
+        state, state["proactivity_look"])
+    state["voice_presence"] = voice_presence.alive_idle(state)
+    state["duck_music"] = voice_presence.should_duck_music(state)
+    state["ceilings"] = workbench_ceilings.ceilings_text()
     state["skills_count"] = len(state["skills"])
     state["startup_errors"] = list(STARTUP_ERRORS)
     state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
