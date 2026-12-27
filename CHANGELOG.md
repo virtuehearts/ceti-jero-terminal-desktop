@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.5 preview (2026-12-27) — Astra PRs #23–#25
+
+Astra's assignments #3–#5, reviewed and merged sequentially:
+
+- PR #23 vault/network isolation: direct desktop cloud chat routes
+  through signed dispatch + the vault child gateway (no API keys in
+  Connections or the agent process; non-free/large requests need the
+  native desktop confirmation, signed as a Jero decision); vault
+  refuses reflected credentials and non-HTTPS hosts; QEMU workers
+  default to no NIC; isolation egress/host fallback require explicit
+  owner approval. Merged state: 320 + 19 = 339/339.
+- PR #24 bounded persistent memory: wake snapshot caps reads,
+  reserves space for the newest entries of the two most recent dated
+  daily logs, excludes promotion/draft files and symlinks.
+  Merged state: 325 + 19 = 344/344.
+- PR #25 Windows installer recovery: WebView2 registration check,
+  serialized setup lock, rollback restore after interrupted installs,
+  staged uv extraction, failure-injection tests.
+  Merged state: 334 discover (7 Windows-only skipped on Linux)
+  + 19 desktop/worker = 346 passed, 7 skipped.
+- Still unverified: physical Windows/WebView2, RTX 3060, live cloud
+  providers, QEMU networking, competitor benchmarks.
+
 ## 0.11.4 preview (2026-12-27) — Astra PR #22 laptop trials
 
 Astra's assignment #2, reviewed and merged (PR #22): the supervised
