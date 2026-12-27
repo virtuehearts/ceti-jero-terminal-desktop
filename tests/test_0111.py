@@ -61,8 +61,7 @@ class VaultRedirect(unittest.TestCase):
                 import inspect
                 from node import vault
                 src = inspect.getsource(vault.VaultStore.request)
-                self.assertIn("_NoRedirect", src)
-                self.assertIn("build_opener", src)
+                self.assertIn("self._opener()", src)
 
 class SkillsPaths(unittest.TestCase):
     def test_windows_and_traversal_rejected(self):

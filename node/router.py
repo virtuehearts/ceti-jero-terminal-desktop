@@ -448,9 +448,18 @@ class RouterClient:
         self._seen = set()
         self._outbox = []
         if self.outbox_path and self.outbox_path.exists():
-            self._outbox = [json.loads(line) for line in
-                            self.outbox_path.read_text("utf-8")
-                            .splitlines() if line.strip()]
+            # Kill mid-save can leave a partial last line (0.11.6):
+            # drop malformed lines audited, never crash construction
+            # or replay them. Signed-entry check still gates flush.
+            for line in self.outbox_path.read_text(
+                    "utf-8", errors="replace").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    self._outbox.append(json.loads(line))
+                except ValueError:
+                    self._log("router_outbox_dropped",
+                              {"reason": "malformed line after crash"})
 
     def _log(self, kind, detail):
         if self.audit is not None:
@@ -584,9 +593,14 @@ class RouterClient:
     def _save_outbox(self):
         if self.outbox_path:
             self.outbox_path.parent.mkdir(parents=True, exist_ok=True)
-            self.outbox_path.write_text(
+            # Atomic replace: a kill mid-save leaves either the old
+            # or the new outbox, never a truncated one (0.11.6).
+            tmp = self.outbox_path.with_suffix(
+                self.outbox_path.suffix + ".tmp")
+            tmp.write_text(
                 "\n".join(json.dumps(e) for e in self._outbox)
                 + ("\n" if self._outbox else ""), "utf-8")
+            tmp.replace(self.outbox_path)
 
     def _outbox_entry_valid(self, entry):
         """Re-verify a persisted outbox entry before flush (Grok

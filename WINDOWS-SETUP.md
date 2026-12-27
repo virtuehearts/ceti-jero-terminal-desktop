@@ -30,3 +30,13 @@ package failure and a locked file. The portable render case advances the
 clock five hours inside a fixture handler and checks the real signed queue.
 Still verify actual Windows installation, desktop launch, antivirus behaviour,
 hibernate and GPU resume on the laptop.
+
+Residual risks (Grok round 2 table, 0.11.6): sleep/suspend or power
+loss mid-download can leave partial files — rerun setup, the lock
+and rollback restore the previous tree; antivirus can still lock a
+final extracted path — wait for the scan, then retry the same
+component with protection enabled; missing PowerShell execution
+policy fails loud with no silent fallback to a global Python. None
+of these are proven on physical Windows yet: run the 7 Windows-only
+installer tests on the laptop and ledger the result before claiming
+installer robustness.

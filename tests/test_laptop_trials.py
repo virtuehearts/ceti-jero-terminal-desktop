@@ -26,7 +26,7 @@ class LaptopTrials(unittest.TestCase):
         return sheet
 
     def test_frozen_matrix(self):
-        self.assertEqual(27, len({t["id"] for t in self.config["tasks"]}))
+        self.assertEqual(39, len({t["id"] for t in self.config["tasks"]}))
         self.assertEqual(45, len(self.config["slots"]))
         for system in h.SYSTEMS:
             for track in h.TRACKS:
@@ -50,7 +50,7 @@ class LaptopTrials(unittest.TestCase):
     def test_model_fallback_excluded(self):
         data = self.observed()
         data["observed_model"] = "other"
-        self.assertEqual(27, h.score(self.request, data, 90000)["axes"]["failed"])
+        self.assertEqual(39, h.score(self.request, data, 90000)["axes"]["failed"])
 
     def test_invalid_metrics_and_fields(self):
         for change in ({"tokens": -1}, {"cost_usd": float("nan")}, {"extra": 0}, {"run": "stale"}):

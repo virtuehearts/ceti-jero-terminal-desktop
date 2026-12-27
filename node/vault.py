@@ -124,6 +124,18 @@ class VaultStore:
             fh.write(json.dumps(record, sort_keys=True) + "\n")
         return record
 
+    @staticmethod
+    def _opener():
+        # Never follow redirects (Grok review): an allowlisted host
+        # redirecting elsewhere must not carry the injected key.
+        # Extracted so tests can drive the real opener against a
+        # local mock provider (0.11.6).
+        class _NoRedirect(urlrequest.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers,
+                                 newurl):
+                return None
+        return urlrequest.build_opener(_NoRedirect)
+
     def request(self, provider, path, body, method="POST",
                 opener=None, timeout=60):
         """Gateway boundary: allowlist check, key injection, HTTPS."""
@@ -155,14 +167,7 @@ class VaultStore:
             headers={"Content-Type": "application/json",
                      "Idempotency-Key": idem,
                      "Authorization": f"Bearer {secret}"})
-        # Never follow redirects (Grok review): an allowlisted host
-        # redirecting elsewhere must not carry the injected key.
-        class _NoRedirect(urlrequest.HTTPRedirectHandler):
-            def redirect_request(self, req, fp, code, msg, headers,
-                                 newurl):
-                return None
-        open_fn = opener or urlrequest.build_opener(
-            _NoRedirect).open
+        open_fn = opener or self._opener().open
         try:
             with open_fn(req, timeout=timeout) as resp:
                 payload = resp.read().decode("utf8", "replace")

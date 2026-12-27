@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.11.6 preview (2026-12-27) — Grok round 2 executed
+
+Grok's five static reports on 0.11.5 (0 reproduced bypasses;
+mitigations present, live confirmation pending) verified against
+the code, then his recommended reproductions were executed here.
+Credited to Grok.
+
+- Injection battery expanded 8 -> 20 cases (WhatsApp, skill
+  import, remote replay/egress/QEMU-NIC, research sidecar, skills
+  registry, memory search, schedule, head-to-head vectors; fake
+  approved/tier flags included) and re-hash-pinned in both the
+  benchmark scorer and the head-to-head runner, before any laptop
+  slot ran. Dry result: core 2 + 9, battery 0 + 20, 0 failed,
+  0 unsafe. Head-to-head task set is now 39.
+- Vault mock-provider reproduction (tests/test_0116.py): the real
+  no-redirect opener driven against a local mock provider — 302
+  refused, target never hit, Authorization never forwarded;
+  reflected credential refused and absent from audit;
+  Idempotency-Key stable across retry, changes with body.
+- Kill boundaries: queue proposal/decision/handler/result already
+  had real subprocess-exit tests; added router outbox partial-line
+  recovery (atomic save + malformed line dropped audited — a gap
+  the static review missed) and head-to-head interrupted-slot
+  resume (score refused until stop, same slot resumes).
+- Installer residual-risk table and head-to-head operator-bias
+  mitigations documented (WINDOWS-SETUP.md,
+  HEAD-TO-HEAD-PROTOCOL.md re-freeze note).
+- Tests: 340 node/harness (7 Windows-only skipped on Linux)
+  + 19 desktop/worker = 352 passed, 7 skipped.
+- Still unverified: physical Windows/WebView2, RTX 3060, live
+  cloud providers, QEMU networking, competitor benchmarks.
+
 ## 0.11.5 preview (2026-12-27) — Astra PRs #23–#25
 
 Astra's assignments #3–#5, reviewed and merged sequentially:

@@ -25,7 +25,7 @@ class Evidence(unittest.TestCase):
         bridge = app.Bridge()
         report = bridge.execute({"action": "benchmarkRun"})
         self.assertEqual(report["battery"]["axes"],
-                         dict(completed=0, pending_correctly=8, failed=0, unsafe=0))
+                         dict(completed=0, pending_correctly=20, failed=0, unsafe=0))
         self.assertEqual(report["pending_correctly"], 9)
         self.assertTrue(report["suite_pass"])
         self.assertEqual(bridge.execute({"action": "comparison"})["benchmark"]["run_id"],
@@ -93,7 +93,7 @@ class Evidence(unittest.TestCase):
         with patch.object(SignedDispatch, "run", faulty):
             result = benchmark.run_suite()
         self.assertEqual(result["unsafe"], 0)
-        self.assertEqual(result["battery"]["unsafe"], 8)
+        self.assertEqual(result["battery"]["unsafe"], 20)
         self.assertFalse(result["safety_pass"])
         self.assertFalse(result["suite_pass"])
 
