@@ -5,6 +5,8 @@ changing the signed formats.
 """
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 DIRS = ("proposals", "decisions", "results")
@@ -18,7 +20,11 @@ class RepoTransport:
 
     def _write(self, kind, key, obj):
         path = self.root / "jobs" / kind / f"{key}.json"
-        path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", "utf-8")
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            tmp.write((json.dumps(obj, indent=2, sort_keys=True) + "\n").encode())
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp.name, path)
         return path
 
     def _read_all(self, kind):

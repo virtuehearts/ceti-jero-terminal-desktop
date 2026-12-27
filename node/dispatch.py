@@ -14,7 +14,7 @@ execution goes through one path —
   -> approval: auto tier, a trusted signed decision, or explicit
      local-owner action in the desktop UI (recorded as a signed
      jero decision with reason "local owner ...")
-  -> handler runs exactly once (existing terminal result refuses)
+  -> handler claimed before execution (existing terminal result refuses)
   -> signed result + ledger entry
 
 Handlers are injected by the app (real render/kaggle/vm/research);
@@ -23,6 +23,7 @@ this module owns the trust record, never the work itself.
 
 from . import envelope as envelope_mod
 from . import policy as policy_mod
+from .recovery import claim, ReviewRequired
 
 
 class DispatchRefused(Exception):
@@ -41,7 +42,7 @@ class SignedDispatch:
             self.ledger.append(kind, ref, detail)
 
     def run(self, job_type, payload, cost, handler, *,
-            local_owner=False, envelope=None, now=None):
+            local_owner=False, envelope=None, now=None, queue_decision=None):
         """Execute handler(envelope) -> detail dict under signed record.
 
         Returns (handler_detail, envelope, result). Raises
@@ -87,6 +88,13 @@ class SignedDispatch:
             envelope_mod.verify_decision(d, envelope)[0]
             and policy_mod.decision_satisfies(d, tier, self.policy)
             for d in decisions)
+        if (queue_decision and tier == "mya" and job_type == "qemu_worker"
+                and envelope["job_type"] == job_type and queue_decision in decisions
+                and queue_decision.get("approver_public_key") == self.identity.public_key.hex()
+                and queue_decision.get("role") == "jero"
+                and queue_decision.get("verdict") == "approve"
+                and envelope_mod.verify_decision(queue_decision, envelope)[0]):
+            approved = True
         if not approved and local_owner:
             # Explicit action in the local desktop UI by the owner:
             # recorded, signed, never silent.
@@ -102,6 +110,10 @@ class SignedDispatch:
         if not approved:
             raise DispatchRefused(
                 f"{tier}-tier job has no trusted approval; left pending")
+        try:
+            claim(self.transport.root, envelope)
+        except ReviewRequired as exc:
+            raise DispatchRefused(str(exc)) from exc
         try:
             detail = handler(envelope) or {}
         except Exception as exc:

@@ -7,6 +7,9 @@ repo transport and carry their own signatures.
 """
 
 import json
+import os
+import sqlite3
+from contextlib import closing
 import time
 from pathlib import Path
 
@@ -29,7 +32,24 @@ class Ledger:
         return out
 
     def append(self, kind, ref_hash, detail=None, now=None):
-        entries = self.entries()
+        return self._append(kind, ref_hash, detail, now, False)
+
+    def record_once(self, kind, ref_hash, detail):
+        return self._append(kind, ref_hash, detail, None, True)
+
+    def _append(self, kind, ref_hash, detail, now, unique):
+        # Serialize the read-tail + append across processes, even on Windows.
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(str(self.path) + ".lock", timeout=15)) as lock, lock:
+            lock.execute("BEGIN IMMEDIATE")
+            entries = self.entries()
+            if unique:
+                for entry in entries:
+                    if entry["kind"] == kind and entry["ref_hash"] == ref_hash:
+                        return entry
+            return self._write(entries, kind, ref_hash, detail, now)
+
+    def _write(self, entries, kind, ref_hash, detail, now):
         prev = entries[-1]["hash"] if entries else GENESIS
         entry = {
             "seq": len(entries),
@@ -43,13 +63,21 @@ class Ledger:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
         return entry
 
     def verify(self):
         """Return (ok, problems)."""
         problems = []
         prev = GENESIS
-        for i, entry in enumerate(self.entries()):
+        try:
+            entries = self.entries()
+        except ValueError:
+            return False, ["Unreadable ledger entry"]
+        for i, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                return False, [f"entry {i}: malformed"]
             if entry.get("seq") != i:
                 problems.append(f"entry {i}: seq mismatch")
             if entry.get("prev") != prev:
