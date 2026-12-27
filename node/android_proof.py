@@ -127,3 +127,55 @@ def check_offline_queue(entries):
         seen.add(nonce)
     return {"ok": not problems, "count": len(entries or []),
             "problems": problems}
+
+
+# --- Grok build 6 (0.11.20): offline submit-once + TTS honesty ---
+
+def load_manifest_strict(path):
+    """Missing pin file fails closed — never an unpinned load."""
+    p = Path(path)
+    if not p.is_file():
+        raise ValueError(f"model pin file missing: {p}; refusing "
+                         "to load an unpinned GGUF")
+    return load_manifest(p)
+
+
+def tts_measurement(audio_bytes):
+    """TTS counts as measured only with real audio bytes."""
+    if isinstance(audio_bytes, (bytes, bytearray)) and len(audio_bytes) > 44:
+        return {"tts_measured": True, "bytes": len(audio_bytes)}
+    return {"tts_measured": False, "state": "not measured"}
+
+
+class OfflineQueue:
+    """Signed proposals queued offline; submitted once on reconnect.
+    Duplicate nonce submission is refused (replay)."""
+
+    def __init__(self):
+        self._pending = []
+        self._submitted_nonces = set()
+
+    def enqueue(self, entry):
+        check = check_offline_queue([entry])
+        if not check["ok"]:
+            return {"state": "refused", "problems": check["problems"]}
+        if entry["nonce"] in self._submitted_nonces or any(
+                e["nonce"] == entry["nonce"] for e in self._pending):
+            return {"state": "refused",
+                    "problems": ["duplicate nonce (replay)"]}
+        stored = dict(entry, offline=True)
+        self._pending.append(stored)
+        return {"state": "queued-offline", "count": len(self._pending)}
+
+    def reconnect_submit(self, submit_fn):
+        submitted, refused = [], []
+        pending, self._pending = self._pending, []
+        for entry in pending:
+            if entry["nonce"] in self._submitted_nonces:
+                refused.append(entry["nonce"])
+                continue
+            submit_fn(entry)
+            self._submitted_nonces.add(entry["nonce"])
+            submitted.append(entry["nonce"])
+        return {"submitted": submitted, "refused": refused,
+                "remaining": len(self._pending)}

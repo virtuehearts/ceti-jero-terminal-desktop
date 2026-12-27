@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.11.20 preview (2026-12-27) — Grok build round 6
+
+Grok's five build notes implemented and credited to Grok.
+Astra: no new PRs (latest #26 already merged in 0.11.19).
+
+- Serialized per-workspace queue (`node/workspace_queue.py`):
+  one running job per workspace, signed-only interactive preempt
+  defers the render tail after the current image, VRAM estimates
+  past the spill headroom refused plainly.
+- Windows 24/7 (`node/windows_recovery.py`): sleep/resume gap
+  detection with single catch-up, NTFS sharing violation retries
+  once then parks in review (no silent loss, no duplicate),
+  clean-profile report naming recovery paths.
+- Android lite: missing pin file fails closed, offline signed
+  queue submits once on reconnect (duplicate nonce refused),
+  TTS measured only with real audio bytes, usable claim still
+  needs a measurement record.
+- Memory compounding (`node/promotions.py`): review queue under
+  node-state/promotions, untrusted sources suggest only, Jero
+  approves into MEMORY.md; FTS source boost curated > daily >
+  session, deterministic and labelled.
+- Release candidate: RELEASE-CANDIDATE.md checklist, packaging
+  allowlist includes it, fixture screenshots recaptured
+  (portrait visible, zero overflow/failed responses).
+- Tests: tests/test_01120.py (11 new). 525 passed / 7
+  Windows-skipped (506 discover + 19 desktop/worker). Laptop
+  proofs still owed: Windows/WebView2, RTX 3060, live
+  WhatsApp/relay/providers, Pixel numbers, competitor slots.
+
 ## 0.11.19 preview (2026-12-27) — Grok attack 5 + Astra PR #26
 
 Grok attacked the Neon fixes (policy caps, executor fence,

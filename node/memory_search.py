@@ -74,14 +74,30 @@ class MemorySearch:
         if not terms: raise ValueError("search needs a term")
         return " AND ".join(f'"{t}"' for t in terms[:8])
 
+    @staticmethod
+    def _source_boost(path):
+        """Deterministic source boost (0.11.20): curated > daily >
+        session. Labelled, fixture-tested; not a quality claim."""
+        if path == "MEMORY.md":
+            return 2.0
+        if path.startswith("memory/"):
+            return 1.0
+        return 0.0
+
     def search(self, query, limit=10):
         self.index()
+        want = max(1, min(int(limit), 50))
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT path, snippet(docs,2,'[',']','…',18), rank "
                 "FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT ?",
-                (self._query(query), max(1, min(int(limit), 50)))).fetchall()
-        return [{"path": p, "snippet": s, "rank": r} for p, s, r in rows]
+                (self._query(query), want * 4)).fetchall()
+        scored = [{"path": p, "snippet": s, "rank": r,
+                   "boost": self._source_boost(p),
+                   "score": r - self._source_boost(p)}
+                  for p, s, r in rows]
+        scored.sort(key=lambda item: item["score"])
+        return scored[:want]
 
     def snapshot(self, max_chars=SNAPSHOT_MAX_CHARS):
         """Keep curated context plus the newest entries from two UTC daily logs."""
