@@ -221,10 +221,16 @@ def main(argv):
                         ("nchat", "01-chat", "CHAT"),
                         ("ntasks", "02-missions", "MISSIONS / QUEUE"),
                         ("nvoice", "03-voice", "VOICE"),
-                        ("nsettings", "04-connections", "CONNECTIONS / REMOTE")]:
+                        ("nsettings", "04-connections", "CONNECTIONS / REMOTE"),
+                        ("nreference", "05-skills-desk", "SKILLS & DESK")]:
                     try:
                         page.evaluate(f"document.getElementById('{nav}').click()")
                         page.wait_for_timeout(700)
+                        notice = page.evaluate(
+                            "({hidden: document.getElementById('notice').hidden,"
+                            " text: document.getElementById('notice').textContent})")
+                        if not notice["hidden"] and notice["text"]:
+                            errors.append(f"{name} error banner: {notice['text']}")
                         broken = page.evaluate(BROKEN_JS)
                         if broken:
                             errors.append(f"{name} broken visible images: {broken}")

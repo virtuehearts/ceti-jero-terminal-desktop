@@ -1,6 +1,6 @@
-## 0.11.26 preview (2026-12-27) — Astra PR #27 morning UI polish
+## 0.11.27 preview (2026-12-27) — Astra PR #27 morning UI polish
 
-Astra's PR #27 (rebased on 0.11.23) merged over 0.11.24/0.11.25:
+Astra's PR #27 (rebased on 0.11.23) merged over 0.11.24-0.11.26:
 suggestion cards with [1][2][3] keycaps and OPEN/DRAFT/PROPOSE
 badges, plain why, snooze/dismiss persisted, in-flight proposal
 guard, draft opens editable quick-create without proposing; global
@@ -16,8 +16,28 @@ guard raised 2.5% for the added UI. Verified here in Chromium
 (Astra could not capture): tools/check_morning_ui.py 56 checks
 passed at 1366x768 + 390x844, fixture screenshots visually checked,
 zero overflow/broken images. Tests: tests/test_morning_briefing.py
-(3 new); 556 passed / 7 Windows-skipped (537 discover + 19
+(3 new); 563 passed / 7 Windows-skipped (544 discover + 19
 desktop/worker). Astra credited. Laptop proof still owed.
+
+## 0.11.26 preview (2026-12-27) — Skills Desk error-banner fix
+
+"Cannot read properties of undefined (reading 'length')" banner on
+Skills & Desk, reproduced in Chromium: a partial backend reply
+(fixture bridge stub `{ok: true}`) crashed SKILLS HUB on
+`r.index.length`, and the same unguarded pattern sat in
+renderSkills, land()/cardFor, MEMORY SEARCH, drySummary, gallery
+entries, panel lines, and the dashboard poll that feeds the top
+banner. All now coerce non-arrays to empty and opsCall catches
+bridge failures into plain OPS> text — no banner, honest empty
+states ("none indexed yet", "No skills installed yet."). Verified
+under a deliberately partial dashboard/briefing/execute stub: zero
+page errors, notice stays hidden on Skills & Desk. Capture harness
+now visits Skills & Desk (1366-05-skills-desk) and fails loud on
+any visible error banner. Tests: tests/test_01126.py (7 new).
+Screenshots fixture-labelled 1366x768 + 390x844 recaptured,
+portrait verified, zero overflow/failed responses/banner.
+560 passed / 7 Windows-skipped (541 discover + 19 desktop/worker).
+Laptop proof still owed.
 
 ## 0.11.25 preview (2026-12-27) — Grok improvement round 8 (more like Mya-here)
 
