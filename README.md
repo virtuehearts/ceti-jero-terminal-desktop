@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.5 preview** · darknet.ca Labs · public repository
+**0.9.6 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -182,6 +182,16 @@ block ledger: OK
 
 ## What is here
 
+- **Skills expansion (0.9.6):** Claude-style and OpenClaw
+  workspace skills import from folder/zip — inert, disabled,
+  provenance-recorded, unsigned-labelled until Jero approves;
+  scripts run only as signed jobs. Declared permissions
+  (read/write/network/queue/publish/spend/destructive) gate
+  actions in code; publish/spend/destructive always Jero-tier.
+  Custom skills created in the Skills panel (Mya drafts from a
+  description), dry trial run, versioned + node-signed, rollback,
+  Claude-compatible zip export. Bundled pack now 12 own-written
+  skills. See `SKILLS.md`.
 - **Dev mode + skills + image editing + GitHub + story (0.6):**
   Mya takes over Jero Terminal game development — read/plan/edit/
   test/screenshot/commit on `mya/*` branches with diff + receipts;

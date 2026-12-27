@@ -1052,6 +1052,52 @@ def handle(d):
             presets_file, d.get("preset") or {}, identity=identity)
         return {"preset": saved,
                 "signed": bool(saved.get("signature"))}
+    if a in ("skillList", "skillCreate", "skillDraft", "skillImport",
+             "skillApprove", "skillTrial", "skillRollback", "skillExport"):
+        from node import skills as skills_mod
+        root = ROOT / "skills"
+        identity = None
+        if station is not None:
+            try:
+                from node.identity import Identity
+                identity = Identity.load(station.home / "identity.dat")
+            except Exception:
+                identity = None
+        if a == "skillList":
+            return {"skills": [{k: s[k] for k in (
+                "name", "version", "description", "triggers",
+                "permissions", "enabled", "source", "signed")}
+                for s in skills_mod.list_skills(root)]}
+        if a == "skillDraft":
+            return {"body": skills_mod.draft_from_description(
+                d["name"], d["description"],
+                d.get("triggers") or [], d.get("permissions") or [])}
+        if a == "skillCreate":
+            made = skills_mod.create_skill(
+                root, d["name"], d["description"], d.get("body"),
+                d.get("triggers") or [], d.get("permissions") or [],
+                identity=identity)
+            return {"skill": made["name"], "enabled": made["enabled"],
+                    "text": "Created disabled — Jero approves to enable."}
+        if a == "skillImport":
+            made = skills_mod.import_skill(root, d["path"],
+                                           identity=identity)
+            return {"skill": made["name"], "enabled": made["enabled"],
+                    "source": made["source"],
+                    "text": "Imported inert and disabled — Jero approves "
+                            "to enable. Nothing was executed."}
+        if a == "skillApprove":
+            made = skills_mod.approve_skill(root, d["name"],
+                                            identity=identity)
+            return {"skill": made["name"], "enabled": made["enabled"]}
+        if a == "skillTrial":
+            return skills_mod.trial_run(root, d["name"],
+                                        d.get("actions") or [])
+        if a == "skillRollback":
+            made = skills_mod.rollback_skill(root, d["name"])
+            return {"skill": made["name"], "version": made["version"]}
+        out = RUN / "exports" / (d["name"] + "-skill.zip")
+        return skills_mod.export_skill(root, d["name"], out)
     if a == "identityFolder":
         os.startfile(station.home)
         return {}
@@ -1332,7 +1378,9 @@ def command_center_state():
             1 for p in images if p.with_suffix(".json").exists()),
         "workers": [],
         "projects": list_projects(),
-        "skills": [{k: skill[k] for k in ("name", "version", "description")}
+        "skills": [{k: skill[k] for k in ("name", "version", "description",
+                                             "triggers", "permissions",
+                                             "enabled", "source", "signed")}
                    for skill in skills.list_skills(ROOT / "skills")],
         "github_label": "GitHub: not paired",
         "dev_label": "Jero Terminal repo: point me at it in Missions",
@@ -1437,6 +1485,8 @@ class Bridge:
             "musicPresetList",
             "voiceClip",
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
+            "skillList", "skillCreate", "skillDraft", "skillImport",
+            "skillApprove", "skillTrial", "skillRollback", "skillExport",
         ):
             try:
                 return handle(d)

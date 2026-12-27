@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.9.6 preview (2026-12-26) — skills expansion
+
+Jero: "Make more skills available, like Claude and OpenClaw
+compatible ones. Even custom ones being able to be made."
+
+- Import Claude-style skills (SKILL.md frontmatter, optional
+  scripts/references/assets, `allowed-tools` mapped to
+  permissions) and OpenClaw workspace layouts
+  (`skills/<name>/SKILL.md`) from folder or zip. Import never
+  executes code; scripts stored non-executable, run only via
+  signed job tiers. Path traversal, symlinks, oversized archives
+  and secret-shaped text refused. Imports land disabled with
+  provenance (source, origin, sha256) and unsigned label; Jero
+  approves before enable.
+- Declared permissions enforced outside the model: actions
+  outside the declared set refused; publish/spend/destructive
+  always Jero-tier whatever a skill declares.
+- Bundled pack 4 -> 12 own-written skills: + research-brief,
+  code-review, music-track, story-chapter, image-edit,
+  whatsapp-briefing, github-pr-review, queue-triage; existing
+  four gained triggers/permissions.
+- Custom creation in the Skills panel: name/description/
+  triggers/permissions/steps form, Mya drafts from description,
+  dry trial run, versioned + node-signed, Jero first approval,
+  rollback to prior version, Claude-compatible zip export with
+  roundtrip-tested re-import.
+- `SKILLS.md` added to the release packaging allowlist.
+- Tests: 219 node/harness + 19 desktop/worker = 238/238.
+  Windows/laptop proof of the panel actions still owed.
+
 ## 0.9.5 preview (2026-12-26) — Astra PRs #19/#18/#20 merged
 
 Merged in order #19 -> #18 -> #20 on Jero's "merge everything".

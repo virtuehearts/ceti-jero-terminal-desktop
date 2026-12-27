@@ -1317,6 +1317,37 @@
         </div>
       </section>
       <section id="reference" hidden>
+        <div class="block" id="skillsBlock">
+          <b>Skills · Claude / OpenClaw compatible</b>
+          <h1>Skills</h1>
+          <p>Import Claude-style or OpenClaw workspace skills (folder or
+            zip), or make a custom one. Imports land inert and disabled —
+            nothing executes on import, scripts run only as signed jobs,
+            and Jero approves before a skill enables.</p>
+          <div id="skillsList" role="list" aria-label="Installed skills"></div>
+          <h2>Create custom skill</h2>
+          <label>Name (kebab-case)<input id="skillName" placeholder="e.g. morning-brief" /></label>
+          <label>Description<input id="skillDesc" placeholder="What it does, in one line" /></label>
+          <label>Triggers (comma separated)<input id="skillTriggers" placeholder="morning brief, daily summary" /></label>
+          <label>Permissions
+            <select id="skillPerms" aria-label="Skill permissions">
+              <option value="read">read only</option>
+              <option value="read,write">read + write</option>
+              <option value="read,network,queue">read + network + queue jobs</option>
+              <option value="read,write,queue">read + write + queue jobs</option>
+            </select></label>
+          <label>Steps / body (blank = Mya drafts it)
+            <textarea id="skillBody" rows="5" placeholder="Leave blank and Mya drafts from the description"></textarea></label>
+          <div class="row">
+            <button class="primary" id="skillCreateBtn">Create (disabled until approved)</button>
+            <button id="skillDraftBtn">Mya, draft it</button>
+          </div>
+          <h2>Import skill</h2>
+          <label>Folder or .zip path on this laptop
+            <input id="skillImportPath" placeholder="C:\path\to\skill.zip" /></label>
+          <div class="row"><button id="skillImportBtn">Import (inert, disabled)</button></div>
+          <pre id="skillStatus" aria-live="polite"></pre>
+        </div>
         <div class="block">
           <b>Public sources / English Wikipedia</b>
           <h1>Reference desk</h1>
@@ -1703,6 +1734,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         context.setAttribute("aria-labelledby", title.id);
         context.replaceChildren(title, button("← Return to " + panel.title, () => {
           go("home");
+      $("skillCreateBtn").onclick = () =>
+        skillAction({action: "skillCreate", ...skillForm()});
+      $("skillDraftBtn").onclick = async () => {
+        if (!api) { $("skillStatus").textContent =
+          "Desktop bridge unavailable in preview."; return; }
+        const r = await api.execute({action: "skillDraft", ...skillForm()});
+        if (r.body) $("skillBody").value = r.body;
+        $("skillStatus").textContent = r.error || "Draft ready — edit, then Create.";
+      };
+      $("skillImportBtn").onclick = () => skillAction(
+        {action: "skillImport", path: $("skillImportPath").value.trim()});
           const card = cardFor(panel.id) || $("nhome");
           card.focus();
           card.scrollIntoView({block:"center"});
@@ -1767,6 +1809,67 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       go("home");
 
       let ccState = null;
+      function renderSkills(skills) {
+        const list = $("skillsList");
+        if (!list) return;
+        const key = JSON.stringify(skills);
+        if (list.dataset.key === key) return;
+        list.dataset.key = key;
+        list.replaceChildren();
+        if (!skills.length) {
+          list.append(el("p", "No skills installed yet."));
+          return;
+        }
+        for (const s of skills) {
+          const row = el("div", "", "skill-row");
+          row.setAttribute("role", "listitem");
+          const state = s.enabled ? "enabled" : "disabled — awaiting Jero approval";
+          row.append(el("p", s.name + " · v" + s.version + " · " + state +
+            (s.signed ? " · signed" : " · unsigned") +
+            " · " + (s.source || "bundled")));
+          row.append(el("p", s.description));
+          row.append(el("p", "permissions: " +
+            ((s.permissions || []).join(", ") || "read only") +
+            ((s.triggers || []).length ?
+              " · triggers: " + s.triggers.join(", ") : "")));
+          const actions = el("div", "", "row");
+          if (!s.enabled)
+            actions.append(button("Approve + enable", () => skillAction(
+              {action: "skillApprove", name: s.name})));
+          actions.append(button("Trial (dry)", () => skillAction(
+            {action: "skillTrial", name: s.name,
+             actions: ["read_file", "queue_job", "publish"]})));
+          actions.append(button("Export zip", () => skillAction(
+            {action: "skillExport", name: s.name})));
+          actions.append(button("Rollback", () => skillAction(
+            {action: "skillRollback", name: s.name})));
+          row.append(actions);
+          list.append(row);
+        }
+      }
+      async function skillAction(payload) {
+        const out = $("skillStatus");
+        if (!api) { out.textContent = "Desktop bridge unavailable in preview."; return; }
+        try {
+          const r = await api.execute(payload);
+          out.textContent = r.error || r.text ||
+            JSON.stringify(r, null, 1);
+          if (!r.error) {
+            const fresh = await api.execute({action: "skillList"});
+            if (fresh.skills) renderSkills(fresh.skills);
+          }
+        } catch (e) { out.textContent = String(e); }
+      }
+      function skillForm() {
+        return {
+          name: $("skillName").value.trim(),
+          description: $("skillDesc").value.trim(),
+          triggers: $("skillTriggers").value.split(",")
+            .map(x => x.trim()).filter(Boolean),
+          permissions: $("skillPerms").value.split(","),
+          body: $("skillBody").value.trim() || undefined,
+        };
+      }
       function renderHome(cc) {
         const active = document.activeElement;
         const origin = active.closest("#ccPanels .cc-panel") &&
@@ -1809,6 +1912,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (!card.isConnected) panels.append(card);
         });
         previous.slice((cc.panels || []).length).forEach(card => card.remove());
+        renderSkills(cc.skills || []);
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";
