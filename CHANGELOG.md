@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.10 preview (2026-12-27) — Grok proof round executed
+
+Grok's five proof reports were static (0 clean-profile runs, 0 soak
+kill/resume, 0 failure-matrix executions, docs audit, trial script).
+Executed here, credited to Grok:
+
+- tests/test_proof_round.py: clean-profile first-run on a disposable
+  profile (fresh identity stable, empty queue, muted voice recorded,
+  trusted approvers fail closed, recovery commands named); soak
+  bounds (336 beats/7d) + scheduler missed-collapse, backward clock
+  skew, resume-from-disk; failure matrix in sequence — disk low +
+  write failure loud, corrupt LoRA hash-mismatch, GPU absent unknown
+  (estimate labelled), ledger record_once retry dedupe, stale beat
+  labelled, duplicate/stranger WhatsApp silent, announce IP refused.
+- Real gap found executing it: HeartbeatStore.save was non-atomic;
+  now tmp+replace, partial file loads None and next save recovers.
+- Docs: README "Proofs owed" explicit + command-center fixture
+  screenshots in docs/screenshots gallery (visual-verification
+  artefact Grok flagged missing); LAPTOP-TRIALS operator rehearsal
+  script with invalidation rules (0 slots executed).
+- Tests: 367 discover passed (7 Windows-only skipped) + 19
+  desktop/worker = 386 passed, 7 skipped.
+- Still unverified: physical Windows/WebView2, RTX 3060, live
+  providers, QEMU networking, Pixel numbers, real multi-day soak,
+  competitor slots.
+
 ## 0.11.9 preview (2026-12-27) — Grok UI audit implemented
 
 Grok's five UI audit reports (static review of 0.11.7, credited):

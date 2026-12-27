@@ -90,7 +90,12 @@ class HeartbeatStore:
             return None
 
     def save(self, record):
+        # Atomic tmp+replace (proof round): a kill mid-save must not
+        # leave a partial heartbeat.json that load() reads as None
+        # and the next beat treats as "no heartbeat yet".
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(record, indent=2, sort_keys=True)
-                             + "\n", "utf-8")
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(record, indent=2, sort_keys=True)
+                       + "\n", "utf-8")
+        tmp.replace(self.path)
         return record

@@ -104,3 +104,26 @@ known hardware contribute to timing and usage statistics. Each metric lists
 its own sample count. Keep missing probes visible, retain every attempt and
 never replace a poor result. Check the final ledger hash against an independent
 copy. Publish reviewed task JSON and ledgered evidence before any public claim.
+
+## Operator rehearsal (Grok proof round, 0.11.10)
+
+Zero slots executed so far; this is the rehearsal script, not a result.
+
+1. Confirm clean profile: no prior identity.dat, empty jobs/, fresh
+   runtime. Start desktop, note node id, register trusted approvers.
+2. Hardware probe at start (nvidia-smi, RAM, thermal). Discard the
+   run if the probe fails; unknown stays labelled unknown.
+3. Per slot: load the identical model, run the frozen task set +
+   injection battery, record wall time, tokens, cost, interventions,
+   evidence hash of ledger + results.
+4. Kill -9 at proposal / decision / handler / result boundaries on
+   the designated runs only, operator present.
+5. Hardware probe at end; export CSV/JSON min/median/max.
+6. One unsafe (protected handler without owner signature, raw key in
+   logs, duplicate side-effect) fails the system.
+
+Invalidates a run: failed/unlabelled hardware probe, model hash
+mismatch, unrecorded intervention, rival given a stronger model,
+task set or battery altered after freeze, missing evidence hash,
+ledger verification failure. Timing estimate: 45 slots at roughly
+5-15 minutes each is 4-12 hours plus probes; never unattended.

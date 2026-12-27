@@ -17,7 +17,7 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **382 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
+| **386 passed · 7 skipped** | **2 + 9 · 0 + 20** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
 | tests (357 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
@@ -130,6 +130,10 @@ Artwork produced with a custom model via MGPU.
 |---|---|---|
 | ![Music synth](docs/screenshots/music-synth.png) | ![Voice](docs/screenshots/voice-desktop.png) | ![Skills](docs/screenshots/skills-desktop.png) |
 
+| Command center 1366 (fixture) | Command center 390 (fixture) |
+|---|---|
+| ![Command center desktop](docs/screenshots/command-center-desktop.png) | ![Command center narrow](docs/screenshots/command-center-narrow.png) |
+
 ## Honest status / roadmap
 
 Built and tested here; **laptop/phone proofs still owed**: Windows
@@ -141,6 +145,16 @@ JT pixel LoRA training completed 2026-12-27 (2000 steps, loss
 0.7198, no eval grids — laptop render proof owed); the 148MB GGUF
 is fetched on first use from private Drive and sha256-verified
 against `loras/manifest.json` before use (`tools/fetch_lora.py`).
+
+### Proofs owed (explicit)
+
+Visual verification artefacts are the fixture screenshots above.
+Still owed, not claimed: physical Windows/WebView2 install, RTX
+3060 numbers, live cloud providers, QEMU networking, WhatsApp live
+scan, Pixel 3B/TTS numbers, real multi-day soak, competitor
+head-to-head slots (0 executed; rehearsal script in
+LAPTOP-TRIALS.md). Rival numbers anywhere in these docs are labelled
+measured vs marketing; no task-success claim is made for rivals.
 
 Docs: [CHANGELOG.md](CHANGELOG.md) · [ROUTER.md](ROUTER.md) ·
 [REMOTE.md](REMOTE.md) · [VAULT.md](VAULT.md) ·
