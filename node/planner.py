@@ -103,14 +103,61 @@ def plan(goal):
     raise ValueError(f"unknown goal kind: {kind}")
 
 
-def _spec(step, job_type, payload, cost, depends_on=None):
+WHY = {"render_batch": "render the image batch", "research": "gather sourced research",
+       "cloud_inference": "run the named cloud model step", "kaggle_launch": "launch the private Kaggle kernel",
+       "dev_task": "do the dev work on a mya/* branch", "schedule": "create the schedule",
+       "custom": "run the custom job", "qemu_worker": "run the isolated worker",
+       "image_edit": "edit the image", "story_edit": "edit the story chapter"}
+PROTECTED_TYPES = {"publish", "spend", "destructive"}
+
+def _spec(step, job_type, payload, cost, depends_on=None, why=None):
     return {
         "step": step,
         "job_type": job_type,
         "payload": payload,
         "cost": cost,
         "depends_on": list(depends_on or []),
+        # Plain why (Grok improvement 7): explanation, never authority.
+        "why": str(why or WHY.get(job_type, f"run {job_type}"))[:200],
     }
+
+def plan_escalation(specs):
+    """Protected steps need an explicit Jero escalation note."""
+    bad = [s["step"] for s in specs if s.get("job_type") in PROTECTED_TYPES
+           and not s.get("escalation")]
+    if bad:
+        return f"protected step(s) {', '.join(bad)} need Jero escalation"
+    protected = [s["step"] for s in specs if s.get("job_type") in PROTECTED_TYPES]
+    return f"Jero escalation: {', '.join(protected)}" if protected else ""
+
+def proposal_summary(spec):
+    """Plain creation summary + escalation reason (improvement 3)."""
+    payload, cost = spec.get("payload") or {}, spec.get("cost") or {}
+    kind = spec.get("job_type")
+    if kind == "render_batch":
+        n = cost.get("images") or payload.get("images") or "?"
+        return f"batch of {n}, seed {payload.get('seed', 'random')}"
+    if kind == "story_edit":
+        rating = str(payload.get("rating", "canon")).lower()
+        return ("adult story edit — escalates to Jero, local only"
+                if rating in ("r", "r-rated", "adult") else "canon story edit")
+    if kind == "dev_task":
+        return f"dev on {payload.get('branch', 'mya/*')} — merge/push stays Jero"
+    return spec.get("why") or WHY.get(kind, str(kind))
+
+def resume_from_step(specs, completed_step):
+    """New proposal specs after completed_step; no silent continuation."""
+    names = [s["step"] for s in specs]
+    if completed_step not in names:
+        return [], f"unknown completed step {completed_step}"
+    rest = specs[names.index(completed_step) + 1:]
+    keep = {s["step"] for s in rest}
+    out = [_spec(s["step"] + "-resume", s["job_type"], dict(s["payload"]),
+                 dict(s["cost"]),
+                 [d + "-resume" for d in s["depends_on"] if d in keep],
+                 why=s.get("why")) for s in rest]
+    return out, (f"resume after {completed_step}: "
+                 f"{len(out)} step(s) re-proposed, nothing auto-run")
 
 
 # --- Planner v2 (0.10) -------------------------------------------------
@@ -142,6 +189,9 @@ def validate_draft(draft):
             continue
         step = str(raw.get("step") or f"step{i + 1}")
         job_type = raw.get("job_type")
+        if job_type in PROTECTED_TYPES and not raw.get("escalation"):
+            problems.append(f"{step}: protected {job_type} needs Jero escalation")
+            continue
         if job_type not in JOB_TYPES:
             problems.append(f"{step}: unknown job_type {job_type!r}")
             continue
@@ -169,7 +219,7 @@ def validate_draft(draft):
                    if not any(s in k.lower() for s in
                               ("token", "secret", "password", "api_key"))}
         seen.add(step)
-        specs.append(_spec(step, job_type, payload, cost, deps))
+        specs.append(_spec(step, job_type, payload, cost, deps, why=raw.get("why")))
     if problems and not specs:
         return [], problems
     return specs, problems

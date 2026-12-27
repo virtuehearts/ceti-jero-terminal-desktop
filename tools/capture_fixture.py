@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 
 def fixture_state(overrides=None):
-    from node import command_center as ccmod
+    from node import command_center as ccmod, helper as helpermod
 
     skills = []
     skills_dir = os.path.join(ROOT, "skills")
@@ -73,6 +73,7 @@ def fixture_state(overrides=None):
         state.update(overrides)
     state["briefing"] = ccmod.briefing_lines(state)
     state["suggestions"] = ccmod.suggestions(state)
+    state["helper"] = helpermod.all_screens(state)
     state["model_label"] = "Running locally (heretic-9b · RTX 3060 · 6 GB) [fixture]"
     state["vault_label"] = "Vault: active (keys hidden from model) [fixture]"
     state["plain_status"] = ccmod.plain_status(state)

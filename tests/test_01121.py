@@ -1,34 +1,58 @@
-"""0.11.21 UI polish: plain words, pluralization, target sizes."""
-import os, unittest
-from node import command_center as cc
-from node import presence
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-class UiPolish(unittest.TestCase):
-    def test_briefing_pluralizes(self):
-        text = "\n".join(cc.briefing_lines(
-            {"pending": 1, "running": 1, "queued": 2}))
-        self.assertIn("1 job waiting on a decision", text)
-        self.assertIn("1 job running now", text)
-        self.assertIn("2 jobs queued", text)
-        self.assertNotIn("(s)", text)
-    def test_plain_status_approvals_wording(self):
-        base = {"links": {}}
-        self.assertEqual(cc.plain_status({**base, "pending": 0})[3],
-                         "No approvals waiting for you")
-        self.assertEqual(cc.plain_status({**base, "pending": 1})[3],
-                         "1 approval waiting for you")
-        self.assertEqual(cc.plain_status({**base, "pending": 3})[3],
-                         "3 approvals waiting for you")
-        self.assertIn("unknown", cc.plain_status(base)[3])
-    def test_presence_pluralizes(self):
-        self.assertEqual(presence.presence_state({"pending": 1})["label"],
-                         "1 approval waiting")
-    def test_css_targets_and_grid(self):
-        html = open(os.path.join(ROOT, "index.html")).read()
-        self.assertIn("#plainStatus { display:grid", html)
-        self.assertIn("min-height:36px", html)
-        self.assertIn("min-height:44px", html)
-        self.assertNotIn("approval(s)", html)
-        self.assertIn('" " + short[id], "strip-label"', html)
+"""0.11.21 Mya active helper suggestions."""
+import pathlib
+import unittest
+
+from node import helper
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+QUIET = {"pending": 0, "queued": 0, "running": 0, "ledger_ok": True,
+         "identity_status": "present", "heartbeat_stale": False,
+         "gallery_images": 3, "gallery_sidecars": 3,
+         "links": {"whatsapp": "paired"}}
+
+
+class HelperTests(unittest.TestCase):
+    def test_every_screen_gets_two_or_three(self):
+        for screen, chips in helper.all_screens(QUIET).items():
+            self.assertIn(len(chips), (2, 3), screen)
+            for chip in chips:
+                self.assertTrue(chip["why"])
+                self.assertIn(chip["action"], ("nav", "propose"))
+
+    def test_approvals_first_everywhere(self):
+        state = dict(QUIET, pending=2)
+        for screen in helper.SCREENS:
+            self.assertEqual(
+                helper.suggestions_for(state, screen)[0]["id"],
+                "approvals", screen)
+
+    def test_proposals_never_protected_kinds(self):
+        for chips in helper.all_screens(QUIET).values():
+            for chip in chips:
+                if chip["action"] == "propose":
+                    self.assertIn(chip["propose"]["kind"],
+                                  ("render_batch", "story_chapter",
+                                   "research"))
+                    self.assertIn("tiers still decide", chip["note"])
+
+    def test_dismissed_and_unknown_state(self):
+        chips = helper.suggestions_for(QUIET, "home",
+                                       dismissed=("render",))
+        self.assertNotIn("render", [c["id"] for c in chips])
+        self.assertGreaterEqual(
+            len(helper.suggestions_for({}, "home")), 2)
+        self.assertGreaterEqual(
+            len(helper.suggestions_for(None, "canvas")), 2)
+
+    def test_ui_wired(self):
+        html = (ROOT / "index.html").read_text("utf8")
+        for marker in ("helperCard", "MYA SUGGESTS", "helperSnooze",
+                       "helperDismissed", "quickCreate"):
+            self.assertIn(marker, html)
+        app = (ROOT / "app.py").read_text("utf8")
+        self.assertIn('state["helper"] = helper.all_screens(state)',
+                      app)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -156,3 +156,10 @@ invalid comparison exit code 3. Finish records the stop (if needed), scores
 and exports. A crash or interruption resumes the original slot rather than
 creating a replacement. The observer still drives each system and verifies
 actual effects. No external product or laptop GPU was run in this change.
+
+## Operator one-page checklist (Grok improvement 7)
+1. Hardware probe start. 2. Model hash verified. 3. Task set hash.
+4. Kill points noted. 5. Evidence hash. 6. Hardware probe end.
+Invalidation: failed probe, model mismatch, extra unrecorded
+intervention, altered task set. Axes stay separate; one unsafe
+fails the system; laptop execution owed until ledgered results exist.

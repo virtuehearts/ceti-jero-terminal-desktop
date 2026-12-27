@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.21 preview (2026-12-27) — Astra #4 UI polish + screenshots
+## 0.11.22 preview (2026-12-27) — Astra #4 UI polish + screenshots
 
 Cloud vision critique was attempted via the Api-doc loader (Nvidia VL
 503 content-safety-screening unavailable; OpenRouter free vision 429;
@@ -15,6 +15,25 @@ desktop buttons/nav/inputs min-height 36px (narrow stays 44px);
 10px small text raised to 11px; skip link 44px; F-key strip shows
 visible short labels (F1 Chat … F10 Links) with correct
 aria-keyshortcuts. Astra credited for assignment #4.
+## 0.11.21 preview (2026-12-27) — Mya active helper
+
+Jero's call: Mya as an active agent in the UI, like the plantlab
+helper and Jero Terminal's 2-3 StoryBlocks options.
+
+- `node/helper.py`: 2-3 contextual suggestion chips per screen
+  from real state (approvals, ledger, identity, heartbeat, queue,
+  schedule, gallery sidecars, WhatsApp, voice; quiet-state
+  creation options). Every chip says plainly why.
+- Presence-rail "MYA SUGGESTS" card on every screen; tap
+  navigates or sends a signed quick-create proposal through the
+  normal tiers — protected work never auto-executes, nothing
+  approves itself. Dismiss (local, remembered) and 30-minute
+  snooze; "Say it" reads the options aloud via the briefing
+  voice path and shows the text.
+- Fixture screenshots 1366/390 recaptured, portrait visible,
+  zero overflow/failed responses; narrow layout compacts chips.
+- Tests: tests/test_01121.py (5 new). 530 passed / 7
+  Windows-skipped (511 discover + 19 desktop/worker).
 
 ## 0.11.20 preview (2026-12-27) — Grok build round 6
 

@@ -10,7 +10,9 @@ The generated gallery page is read-only and filterable, in JT-98
 console style. The desktop app writes the same sidecar in render().
 """
 
+import hashlib
 import html
+import shutil
 import json
 import time
 from pathlib import Path
@@ -135,3 +137,25 @@ def generate(directory, out_name="gallery.html", title="Image gallery"):
     out = directory / out_name
     out.write_text(render_gallery(entries, title=title), "utf-8")
     return out, entries
+
+def curate(image_path, action):
+    """Keep/archive curation (improvement 3). Archive moves the
+    sidecar under archive/ and records its hash; never deletes.
+    Caller wraps this in a signed mya-tier job."""
+    image_path = Path(image_path)
+    sidecar = image_path.with_suffix(".json")
+    if action == "keep":
+        return {"action": "keep", "image": image_path.name, "moved": False}
+    if action != "archive":
+        raise ValueError(f"unknown curation action {action!r}")
+    if not sidecar.exists():
+        raise ValueError("no sidecar to archive")
+    digest = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    dest_dir = image_path.parent / "archive"
+    dest_dir.mkdir(exist_ok=True)
+    dest = dest_dir / sidecar.name
+    if dest.exists():
+        raise ValueError("archive already has this sidecar")
+    shutil.move(str(sidecar), str(dest))
+    return {"action": "archive", "image": image_path.name,
+            "sidecar_sha256": digest, "moved_to": str(dest)}
