@@ -132,8 +132,10 @@ install + WebView2, identity + voice live, 9B tok/s + VRAM
 headroom, MOSS render/swap timing, WhatsApp QR scan, tunnel + PWA
 pairing on Pixel, native Android 3B/TTS numbers, live relay,
 multi-day soak, same-model head-to-head vs NanoClaw/Hermes.
-JT pixel LoRA training runs on Kaggle; the uncensored stack is the
-pinned MOSS-Image-Uncensored model + jtpixel LoRA on landing.
+JT pixel LoRA training completed 2026-12-27 (2000 steps, loss
+0.7198, no eval grids — laptop render proof owed); the 148MB GGUF
+is fetched on first use from private Drive and sha256-verified
+against `loras/manifest.json` before use (`tools/fetch_lora.py`).
 
 Docs: [CHANGELOG.md](CHANGELOG.md) · [ROUTER.md](ROUTER.md) ·
 [REMOTE.md](REMOTE.md) · [VAULT.md](VAULT.md) ·
@@ -188,8 +190,9 @@ Mya. Sister project: [ceti-node](https://github.com/virtuehearts/ceti-node).
 - **JT pixel style LoRA (`loras/`, 0.5):** ships with the release
   for the MOSS uncensored stack (trigger `jtpixel`, stacked by
   default for Jero Terminal project renders, toggleable per job,
-  recorded in gallery JSON sidecars). Artifact pending training
-  completion; manifest hash filled from the real file, packaging
+  recorded in gallery JSON sidecars). Trained 2026-12-27;
+  manifest pins sha256/size, binary fetched sha-verified on first
+  use (not in git), packaging
   (`tools/package_release.py`) verifies it and fails loud if
   missing.
 - **Desktop system (0.3 provenance, carried into 0.4):** pywebview

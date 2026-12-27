@@ -171,16 +171,22 @@ if __name__ == "__main__":
 
 
 class LoraShippingTests(unittest.TestCase):
-    def test_manifest_pending_honest(self):
+    def test_manifest_ready_pinned_download(self):
         from node import loras
         manifest = loras.load_manifest(ROOT)
         lora = manifest["loras"][0]
         self.assertEqual(lora["trigger"], "jtpixel")
-        self.assertEqual(lora["status"], "pending")
-        self.assertEqual(lora["sha256"], "")
+        self.assertEqual(lora["status"], "ready")
+        self.assertEqual(len(lora["sha256"]), 64)
+        self.assertEqual(lora["size_bytes"], 148711360)
+        self.assertEqual(lora["download"]["route"],
+                         "google-drive-private")
         status = loras.lora_status(ROOT)
-        self.assertEqual(status["status"], "pending")
-        self.assertIn("pending training", status["label"])
+        # Binary not in git: absent here means download-required,
+        # present (laptop) means ready. Never pending, never fake.
+        self.assertIn(status["status"], ("download-required", "ready"))
+        if status["status"] == "download-required":
+            self.assertIn("fetch on first use", status["label"])
 
     def test_package_check_refuses_missing_lora(self):
         from node import loras

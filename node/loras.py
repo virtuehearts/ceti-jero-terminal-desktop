@@ -1,9 +1,9 @@
 """LoRAs shipped with the CETI Jero Terminal release.
 
 The JT pixel style LoRA (trigger `jtpixel`) is a bundled release
-asset for the MOSS uncensored stack. Training outputs land in
-loras/; until then the manifest says pending and no hash exists —
-hashes are filled from the real artifact, never fabricated.
+asset for the MOSS uncensored stack. Training completed 2026-12-27; the 148MB GGUF is not committed
+to git — the manifest pins its sha256/size and a private Drive
+fetch route, and the loader verifies the hash before any use.
 Release packaging verifies the hash and fails loud if missing.
 """
 
@@ -65,10 +65,19 @@ def lora_status(root, name="jtpixel-style"):
         return {"name": name, "status": "unknown",
                 "label": f"{name} LoRA: not in manifest"}
     gguf = Path(root) / "loras" / lora["files"]["gguf"]
-    if lora.get("status") != "ready" or not gguf.exists():
+    if lora.get("status") != "ready":
         return {"name": name, "status": "pending", "trigger": lora["trigger"],
                 "label": f"{lora['label']}: pending training "
                          f"(trigger {lora['trigger']})",
+                "lora": lora}
+    if not gguf.exists():
+        dl = lora.get("download") or {}
+        return {"name": name, "status": "download-required",
+                "trigger": lora["trigger"], "sha256": lora.get("sha256"),
+                "size_bytes": lora.get("size_bytes"),
+                "label": f"{lora['label']}: trained, fetch on first use "
+                         f"({dl.get('route', 'see manifest')}), "
+                         f"sha256 {str(lora.get('sha256'))[:12]}…",
                 "lora": lora}
     actual = sha256_file(gguf)
     if actual != lora["sha256"]:
@@ -100,8 +109,8 @@ def stack_for_render(root, project=None, use_jtpixel=None, weight=None):
     if status["status"] != "ready":
         raise ValueError(
             f"{lora['label']} is {status['status']} — training outputs "
-            "have not landed in loras/ yet. Render with jtpixel off, "
-            "or wait for the artifact.")
+            "is not installed in loras/ yet. Run tools/fetch_lora.py "
+            "(verifies sha256), or render with jtpixel off.")
     weight = lora.get("default_weight", 1.0) if weight is None else weight
     stem = Path(lora["files"]["gguf"]).stem
     return {
@@ -138,7 +147,7 @@ def package_check(root):
             raise ValueError(
                 f"release blocked: {lora['label']} is "
                 f"{status['status']} ({status['label']}). "
-                "Land the artifact in loras/, fill sha256/size in "
-                "loras/manifest.json, then package.")
+                "Fetch the artifact into loras/ with "
+                "tools/fetch_lora.py (sha256-verified), then package.")
         checked.append(status)
     return checked

@@ -91,5 +91,6 @@ Home is the command center: brief Jero from real state only, never
 invent numbers; quota unknown until checked; ledger OK only when
 verified. The JT pixel style LoRA (`loras/`, trigger `jtpixel`)
 ships with the release for MOSS uncensored and stacks by default on
-Jero Terminal project renders; if the artifact is still pending,
-say so plainly and render with it off only when told.
+Jero Terminal project renders; if the binary is not fetched yet
+(download-required), say so plainly and render with it off only
+when told. Never use a hash-mismatched file.

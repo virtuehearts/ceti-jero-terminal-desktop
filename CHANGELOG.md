@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.2 preview (2026-12-27) — JT pixel LoRA landed
+
+- Training complete (Kaggle v5, 2000 steps, final loss 0.7198;
+  flaw: no eval grids produced — laptop render proof owed).
+- `loras/manifest.json` status ready, sha256/size pinned from the
+  real artifact. The 148MB GGUF is not in git; private Drive fetch
+  route + `tools/fetch_lora.py` install only on exact size/sha256
+  match. Loader states: ready / download-required / hash-mismatch.
+
 ## 0.11.1 preview (2026-12-26) — Grok adversarial review fixes
 
 Grok reviewed 0.11 adversarially; findings verified against the

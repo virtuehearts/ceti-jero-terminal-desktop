@@ -1,1 +1,42 @@
-{"loras":[{"attribution":"Artwork produced with a custom model via MGPU","default_for_projects":["jero-terminal"],"default_weight":1.0,"files":{"adapter_raw_safetensors":"jtpixel-adapter-raw.safetensors","gguf":"jtpixel-style-F16.gguf","peft_safetensors":"jtpixel-peft.safetensors"},"generate_on":"MOSS-Image-SFT (MOSS uncensored stack)","label":"JT pixel style LoRA","license":"darknet.ca Labs — Jero Terminal artwork style; all rights reserved, not for redistribution","name":"jtpixel-style","sha256":"","size_bytes":null,"stacks_with":["moss-uncensored"],"status":"pending","status_note":"Training on Kaggle (v2 RUNNING 2026-12-26 18:18 EST); outputs not yet landed. Hash/size filled when the artifact arrives — never fabricated.","train_base":"MOSS-Image-Base","trigger":"jtpixel"}],"schema":"ceti-lora-manifest/1"}
+{
+  "loras": [
+    {
+      "attribution": "Artwork produced with a custom model via MGPU",
+      "default_for_projects": [
+        "jero-terminal"
+      ],
+      "default_weight": 1.0,
+      "download": {
+        "drive_file_id": "1hZhHfTIcx3Fozm21Gv69JS25uKyZJnMe",
+        "install_to": "loras/jtpixel-style-F16.gguf",
+        "route": "google-drive-private",
+        "verify": "sha256 must equal manifest sha256; loader refuses mismatch",
+        "web_view_link": "https://drive.google.com/file/d/1hZhHfTIcx3Fozm21Gv69JS25uKyZJnMe/view?usp=drivesdk"
+      },
+      "files": {
+        "adapter_raw_safetensors": "jtpixel-adapter-raw.safetensors",
+        "gguf": "jtpixel-style-F16.gguf",
+        "peft_safetensors": "jtpixel-peft.safetensors"
+      },
+      "generate_on": "MOSS-Image-SFT (MOSS uncensored stack)",
+      "label": "JT pixel style LoRA",
+      "license": "darknet.ca Labs \u2014 Jero Terminal artwork style; all rights reserved, not for redistribution",
+      "name": "jtpixel-style",
+      "sha256": "cb0f41d62b0e801311f45e11f6b0c8a5634e7758add5102118253911658ebb3b",
+      "size_bytes": 148711360,
+      "stacks_with": [
+        "moss-uncensored"
+      ],
+      "status": "ready",
+      "status_note": "Training complete 2026-12-27 (Kaggle v5, 2000 steps, final loss 0.7198; no eval grids produced \u2014 render proof owed on laptop). Binary not committed to git (>100MB); fetch on first use and verify sha256 before use.",
+      "train_base": "MOSS-Image-Base",
+      "training": {
+        "eval_grids": "none produced",
+        "final_loss": 0.7198,
+        "steps": 2000
+      },
+      "trigger": "jtpixel"
+    }
+  ],
+  "schema": "ceti-lora-manifest/1"
+}
