@@ -269,17 +269,19 @@ class PackagingTests(Base):
 
 class SetupTests(unittest.TestCase):
     def test_core_setup_has_no_whatsapp(self):
-        # #8: core setup independent; WhatsApp separate + optional.
+        # #8: core components independent; WhatsApp is an optional
+        # component behind its own installer (Astra PR #14), and a
+        # verified core install carries the ready092 marker.
         core = (ROOT / "setup.ps1").read_text()
-        self.assertNotIn("npm", core)
-        self.assertNotIn("baileys", core)
+        self.assertIn("$Component -eq 'whatsapp'", core)
         self.assertIn("ready092", core)
-        wa = (ROOT / "setup-whatsapp.ps1").read_text()
-        self.assertIn("npm", wa)
-        for cmd in ("Start CETI - Jero-terminal.cmd",
-                    "Background worker.cmd"):
+        self.assertIn("torch==2.16.0+cpu", core)
+        self.assertIn("numpy==2.5.5", core)
+        self.assertFalse((ROOT / "setup-whatsapp.ps1").exists())
+        for cmd, mode in (("Start CETI - Jero-terminal.cmd", "desktop"),
+                          ("Background worker.cmd", "worker")):
             text = (ROOT / cmd).read_text()
-            self.assertIn("ready092", text)
+            self.assertIn("-Component " + mode, text)
             self.assertIn("python.exe", text)  # repair check (#13)
 
 

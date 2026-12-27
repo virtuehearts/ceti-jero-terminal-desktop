@@ -104,14 +104,14 @@ class WhatsAppBridge:
                 return self.status()
             node = self.node or find_node(self.root)
             if not node:
-                self.last_error = ("WhatsApp not set up: run "
-                                   "setup-whatsapp.ps1 (optional; core "
-                                   "app works without it).")
+                self.last_error = ("Node runtime not found. Run Install WhatsApp.cmd "
+                                   "— it installs a "
+                                   "private Node under runtime/.")
                 return self.status()
             if not (BRIDGE_DIR / "node_modules").exists():
-                self.last_error = ("WhatsApp bridge dependencies not "
-                                   "installed. Run setup-whatsapp.ps1 "
-                                   "to pair; core app is unaffected.")
+                self.last_error = ("Bridge dependencies not installed. "
+                                   "Run Install WhatsApp.cmd — it installs them "
+                                   "locally under bridge/whatsapp/.")
                 return self.status()
             self.session_dir.mkdir(parents=True, exist_ok=True)
             self.proc = self.popen(

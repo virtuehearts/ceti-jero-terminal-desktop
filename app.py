@@ -721,29 +721,13 @@ def run(args, label, timeout=3600, env=None, data=None):
 def addon(name):
     env = RUN / name / "Scripts"
     python = env / "python.exe"
-    uv = RUN / "uv.exe"
-    marker = env / "ready"
-    # Stale marker repair (Astra #13): marker without executable
-    # means reinstall, not trust.
-    if marker.exists() and not python.exists():
-        marker.unlink()
-    if not marker.exists():
-        if not python.exists():
-            run(
-                [uv, "venv", "--python", sys.executable, RUN / name],
-                "Preparing " + name,
-            )
-        pip = [uv, "pip", "install", "--python", python]
-        if name == "voice":
-            run(
-                pip + ["torch", "--index-url", "https://download.pytorch.org/whl/cpu"],
-                "Installing CPU Torch",
-            )
-            run(pip + ["pocket-tts==4.0.1"], "Installing Pocket TTS")
-        else:
-            run(pip + ["kaggle==2.2.6"], "Installing Kaggle")
-        marker.touch()
-    return python if name == "voice" else env / "kaggle.exe"
+    label = "Voice" if name == "voice" else "Kaggle"
+    exe = python if name == "voice" else env / "kaggle.exe"
+    if not python.is_file() or not exe.is_file():
+        raise ValueError(
+            f"{label} not installed. Run Install {label}.cmd, "
+            "then restart Mya.")
+    return exe
 
 
 def stamp():
