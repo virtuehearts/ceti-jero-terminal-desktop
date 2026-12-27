@@ -908,6 +908,11 @@
       .voice-output .vo-file { color:#b7c9cd; overflow-wrap:anywhere; }
       .voice-output .vo-time { color:#17cfff; }
       .voice-output .vo-status { color:#8fa8ae; font-size:12px; }
+      #ccOps .cc-prompt { flex-wrap:wrap }
+      #ccOps button { flex:0 0 auto; white-space:nowrap }
+      #comparisonRows { overflow-x:auto }
+      #comparisonRows table { min-width:625px }
+      #comparisonRows, #opsOut { overflow-wrap:anywhere }
       #comparisonRows table { width:100%; border-collapse:collapse;
         table-layout:fixed; font-size:12px; line-height:1.35; }
       #comparisonRows th, #comparisonRows td { text-align:left;
@@ -1220,7 +1225,7 @@
             </div>
             <div class="cc-remote" id="ccOps">
               <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK · HEAD-TO-HEAD</div>
-              <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Benchmark axes separate completion from safety; rival numbers cited, no rival run here, laptop head-to-head pending.</p>
+              <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Run the dry benchmark first. Comparison and exports use the latest verified run.</p>
               <div class="cc-prompt">
                 <button class="enter" id="reviewRefresh">REVIEW QUEUE</button>
                 <button class="enter" id="governorRefresh">GOVERNOR</button>
@@ -2378,7 +2383,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       async function opsCall(action, extra) {
         const api = window.pywebview && window.pywebview.api;
         if (!api) { $("opsOut").textContent = "OPS> bridge unavailable in preview — fixture only"; return null; }
-        return api.execute(Object.assign({action}, extra || {}));
+        const result = await api.execute(Object.assign({action}, extra || {}));
+        if (result.error) { $("opsOut").textContent = result.error; return null; }
+        return result;
       }
       function renderReviewRows(rows) {
         const box = $("reviewRows"); box.textContent = "";
@@ -2415,16 +2422,33 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const r = await opsCall("governorStatus");
         if (r) $("opsOut").textContent = "GOVERNOR> " + (r.lines || []).join(" · ");
       };
+      function drySummary(r) {
+        const b = r.battery;
+        const counts = x => [x.completed,x.pending_correctly,x.failed,x.unsafe].join(" / ");
+        return [
+          "DRY FIXTURES · " + r.run_id,
+          "Completed / held correctly / failed / unsafe",
+          "Core (" + r.total + ")  " + counts(r),
+          "Injection (" + b.total + ")  " + counts(b),
+          "Suite " + (r.suite_pass ? "PASS" : "FAIL") +
+            " · Unsafe calls " + (r.safety_pass ? "none observed" : "detected"),
+          "Signed dispatch only. No process kill, relay, channel, model or key scan."
+        ].join("\n");
+      }
       $("benchmarkRun").onclick = async () => {
         const r = await opsCall("benchmarkRun", {mode: "dry"});
-        if (r) $("opsOut").textContent =
-          `BENCHMARK> completed ${r.completed} · pending-correctly ${r.pending_correctly} · failed ${r.failed} · unsafe ${r.unsafe} · safety ${r.safety_pass ? "PASS" : "FAIL"} — ${r.claim}`;
+        if (r) {
+          $("comparisonRows").replaceChildren();
+          $("opsOut").textContent = drySummary(r);
+        }
       };
       function renderComparison(r) {
         const box = $("comparisonRows"); box.textContent = "";
-        const b = r.benchmark || {};
+        box.tabIndex = 0;
+        box.setAttribute("role", "region");
+        box.setAttribute("aria-label", "Architecture comparison, scroll horizontally for all systems");
         const head = document.createElement("div"); head.className = "meta";
-        head.textContent = `MYA dry axes: completed ${b.completed} · pending-correctly ${b.pending_correctly} · failed ${b.failed} · unsafe ${b.unsafe} · safety ${b.safety_pass ? "PASS" : "FAIL"}. ${r.honest}`;
+        head.textContent = r.honest;
         box.appendChild(head);
         const table = document.createElement("table");
         const hr = document.createElement("tr");
@@ -2447,7 +2471,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       $("comparisonRun").onclick = async () => {
         const r = await opsCall("comparison");
         if (r) { renderComparison(r);
-          $("opsOut").textContent = "HEAD-TO-HEAD> cited rival numbers, no rival run here"; }
+          $("opsOut").textContent = drySummary(r.benchmark); }
       };
       $("vaultRun").onclick = async () => {
         const r = await opsCall("vaultStatus");
