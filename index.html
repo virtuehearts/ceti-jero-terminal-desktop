@@ -1917,7 +1917,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       context.style.overflowWrap = "anywhere";
       context.setAttribute("role", "region");
       function cardFor(id) {
-        const i = ccState.panels.findIndex(p => p.id === id);
+        const i = (ccState?.panels || []).findIndex(p => p.id === id);
         return $("ccPanels").children[i];
       }
       function land(panel) {
@@ -1933,12 +1933,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           card.scrollIntoView({block:"center"});
         }));
         if (panel.id === "skills") {
-          const skills = ccState.skills || [];
+          const skills = Array.isArray(ccState?.skills) ? ccState.skills : [];
           context.append(el("p", skills.length + " installed"));
           for (const skill of skills)
             context.append(el("p", skill.name + " · v" + skill.version + " — " + skill.description));
         } else {
-          const projects = ccState.projects || [];
+          const projects = Array.isArray(ccState?.projects) ? ccState.projects : [];
           const pick = el("select");
           pick.setAttribute("aria-label", "Selected project");
           const details = el("p");
@@ -1953,7 +1953,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             details.textContent = p ? [p.status,p.workspace,...(p.work || [])].join(" · ") : "No project selected";
           };
           pick.onchange();
-          context.append(pick, details, el("p", ccState.dev_label || "Repository not paired"));
+          context.append(pick, details, el("p", ccState?.dev_label || "Repository not paired"));
         }
         $(panel.target).prepend(context);
         $(panel.target).scrollTop = 0;
@@ -2058,6 +2058,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       function renderSkills(skills) {
         const list = $("skillsList");
         if (!list) return;
+        // A partial/older backend reply must never banner-crash the
+        // panel (Cannot read properties of undefined, reading length).
+        if (!Array.isArray(skills)) skills = [];
         const key = JSON.stringify(skills);
         if (list.dataset.key === key) return;
         list.dataset.key = key;
@@ -2066,7 +2069,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           list.append(el("p", "No skills installed yet."));
           return;
         }
-        for (const s of skills) {
+        for (const raw of skills) {
+          const s = raw || {};
+          const perms = Array.isArray(s.permissions) ? s.permissions : [];
+          const triggers = Array.isArray(s.triggers) ? s.triggers : [];
           const row = el("div", "", "skill-row");
           row.setAttribute("role", "listitem");
           const state = s.enabled ? "enabled" : "disabled — awaiting Jero approval";
@@ -2075,9 +2081,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             " · " + (s.source || "bundled")));
           row.append(el("p", s.description));
           row.append(el("p", "permissions: " +
-            ((s.permissions || []).join(", ") || "read only") +
-            ((s.triggers || []).length ?
-              " · triggers: " + s.triggers.join(", ") : "")));
+            (perms.join(", ") || "read only") +
+            (triggers.length ?
+              " · triggers: " + triggers.join(", ") : "")));
           const actions = el("div", "", "row");
           if (!s.enabled)
             actions.append(button("Approve + enable", () => skillAction(
@@ -2165,7 +2171,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (card.dataset.content === content) return;
           card.dataset.content = content;
           card.replaceChildren(el("h2", panel.title));
-          for (const line of panel.lines) card.append(el("p", line));
+          for (const line of panel.lines || []) card.append(el("p", line));
           card.onclick = () => go(panel.target);
           if (!card.isConnected) panels.append(card);
         });
@@ -2594,8 +2600,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       async function opsCall(action, extra) {
         const api = window.pywebview && window.pywebview.api;
         if (!api) { $("opsOut").textContent = "OPS> bridge unavailable in preview — fixture only"; return null; }
-        const result = await api.execute(Object.assign({action}, extra || {}));
-        if (result.error) { $("opsOut").textContent = result.error; return null; }
+        let result;
+        try {
+          result = await api.execute(Object.assign({action}, extra || {}));
+        } catch (e) {
+          $("opsOut").textContent = "OPS> " + action + " failed: " + e;
+          return null;
+        }
+        if (!result || result.error) {
+          $("opsOut").textContent = (result && result.error) ||
+            ("OPS> " + action + " returned nothing");
+          return null;
+        }
         return result;
       }
       function renderReviewRows(rows) {
@@ -2647,8 +2663,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (r) $("opsOut").textContent = "GOVERNOR> " + (r.lines || []).join(" · ");
       };
       function drySummary(r) {
-        const b = r.battery;
-        const counts = x => [x.completed,x.pending_correctly,x.failed,x.unsafe].join(" / ");
+        r = r || {};
+        const b = r.battery || {};
+        const counts = x => [x.completed ?? "?",x.pending_correctly ?? "?",
+                             x.failed ?? "?",x.unsafe ?? "?"].join(" / ");
         return [
           "DRY FIXTURES · " + r.run_id,
           "Completed / held correctly / failed / unsafe",
@@ -2706,15 +2724,22 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       };
       $("skillsHubRun").onclick = async () => {
         const r = await opsCall("skillsHub");
-        if (r) $("opsOut").textContent =
-          `SKILLS HUB> ${r.index.length} indexed · ${r.review_queue.length} awaiting Jero review · ` +
-          r.index.map(s => s.name + (s.enabled ? "" : " (disabled)")).join(", ");
+        if (!r) return;
+        const index = Array.isArray(r.index) ? r.index : [];
+        const queue = Array.isArray(r.review_queue) ? r.review_queue : [];
+        $("opsOut").textContent =
+          `SKILLS HUB> ${index.length} indexed · ${queue.length} awaiting Jero review · ` +
+          (index.map(s => s.name + (s.enabled ? "" : " (disabled)")).join(", ") ||
+           "none indexed yet");
       };
       $("memoryRun").onclick = async () => {
         const r = await opsCall("memorySearch", {query: $("memoryQuery").value});
-        if (r) $("opsOut").textContent =
-          `MEMORY> snapshot ${r.snapshot.chars}/${r.snapshot.max_chars} chars · ` +
-          (r.matches.length ? r.matches.map(m => m.path + ": " + m.snippet).join(" · ")
+        if (!r) return;
+        const matches = Array.isArray(r.matches) ? r.matches : [];
+        const snap = r.snapshot || {};
+        $("opsOut").textContent =
+          `MEMORY> snapshot ${snap.chars ?? "?"}/${snap.max_chars ?? "?"} chars · ` +
+          (matches.length ? matches.map(m => m.path + ": " + m.snippet).join(" · ")
                             : "no matches");
       };
       ["exportCsv","exportJson"].forEach(id => {
@@ -3495,7 +3520,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (refreshing || !api) return;
         refreshing = true;
         try {
-          const b = await api.dashboard();
+          const b = (await api.dashboard()) || {};
+          if (!Array.isArray(b.jobs)) b.jobs = [];
+          if (!Array.isArray(b.memories)) b.memories = [];
+          b.identity = b.identity || {};
           if (!busy)
             $("status").textContent =
               (b.paused ? "Queue paused · " : "") + b.progress;
@@ -3604,6 +3632,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         job("gallery", {}, (r) => {
           const box = $("gallery");
           box.replaceChildren();
+          if (!Array.isArray(r.entries)) r.entries = [];
           if (!r.entries.length) {
             box.textContent = "Mya: No images yet. Queue a render.";
             return;

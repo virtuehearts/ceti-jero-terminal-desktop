@@ -1,3 +1,23 @@
+## 0.11.26 preview (2026-12-27) — Skills Desk error-banner fix
+
+"Cannot read properties of undefined (reading 'length')" banner on
+Skills & Desk, reproduced in Chromium: a partial backend reply
+(fixture bridge stub `{ok: true}`) crashed SKILLS HUB on
+`r.index.length`, and the same unguarded pattern sat in
+renderSkills, land()/cardFor, MEMORY SEARCH, drySummary, gallery
+entries, panel lines, and the dashboard poll that feeds the top
+banner. All now coerce non-arrays to empty and opsCall catches
+bridge failures into plain OPS> text — no banner, honest empty
+states ("none indexed yet", "No skills installed yet."). Verified
+under a deliberately partial dashboard/briefing/execute stub: zero
+page errors, notice stays hidden on Skills & Desk. Capture harness
+now visits Skills & Desk (1366-05-skills-desk) and fails loud on
+any visible error banner. Tests: tests/test_01126.py (7 new).
+Screenshots fixture-labelled 1366x768 + 390x844 recaptured,
+portrait verified, zero overflow/failed responses/banner.
+560 passed / 7 Windows-skipped (541 discover + 19 desktop/worker).
+Laptop proof still owed.
+
 ## 0.11.25 preview (2026-12-27) — Grok improvement round 8 (more like Mya-here)
 
 Grok's round-8 zip verified and adapted to real APIs (memory hits
