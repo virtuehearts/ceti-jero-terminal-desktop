@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.1 preview
++ Android lite branch · darknet.ca Labs · 0.11.3 preview
 
 ![Mya workbench — Desktop full](docs/screenshots/workbench-desktop.png)
 
@@ -17,9 +17,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **317/317** | **2 + 9** | **0 unsafe** | **12 skills** |
+| **324/324** | **2 + 9 · 0 + 8** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| 0.11.1 baseline tests (298 node/harness + 19 desktop/worker) | benchmark dry: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (305 node/harness + 19 desktop/worker) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains eight protected requests. Neither set measures a model,

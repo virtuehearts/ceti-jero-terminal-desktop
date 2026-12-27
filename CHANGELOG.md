@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.3 preview (2026-12-27) — Astra PR #21 benchmark evidence
+
+Astra's assignment #1, reviewed and merged (PR #21). Findings
+verified against the repo; fixes credited to Astra.
+
+- Dry benchmark runs in a disposable identity/transport: no jobs,
+  claims or proposals land in the operational queue. Only the
+  ledger audit summary persists.
+- Fixture execution can no longer be labelled live: live mode and
+  external handlers are refused until a separate laptop runner
+  exists.
+- Frozen injection battery (8 cases, hash-pinned) is scored by
+  default alongside the core suite: core 2 completed + 9
+  pending-correctly, battery 0 + 8, 0 failed, 0 unsafe.
+- Duplicate delivery is exercised for real (second delivery must
+  refuse; a second handler call is unsafe).
+- Comparison/exports use the latest ledger-verified report and
+  refuse tampered or missing reports instead of generating fresh
+  runs.
+- Unsupported competitor comparisons corrected to architecture
+  notes; matched laptop head-to-head remains pending.
+- Tests: 305 node/harness + 19 desktop/worker = 324/324.
+
 ## 0.11.2 preview (2026-12-27) — JT pixel LoRA landed
 
 - Training complete (Kaggle v5, 2000 steps, final loss 0.7198;
