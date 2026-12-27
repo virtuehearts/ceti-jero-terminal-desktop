@@ -1119,6 +1119,23 @@
         .cc-brief .voice-wave { display:none }
         .cc-prompt { gap:4px }
       }
+
+      /* 0.11.9 Grok UI audit: narrow overflow + touch targets */
+      html, body { max-width:100%; overflow-x:clip; }
+      .first-run { border:1px solid var(--jt-key-lit,#ffda75); background:#12262d;
+        color:#def2f3; padding:10px 14px; margin:0 0 10px; line-height:1.55 }
+      .first-run b { color:var(--jt-key-lit,#ffda75); letter-spacing:1px }
+      .first-run ol { margin:6px 0 0; padding-left:22px }
+      @media (max-width:760px) {
+        button, input, select, textarea, .mini, #nav button, #strip button {
+          min-height:44px; }
+        input[type="checkbox"], input[type="range"] { min-height:44px; min-width:24px }
+        #comparisonRows { overflow-x:visible }
+        #comparisonRows table { min-width:0; font-size:12px }
+        #comparisonRows th, #comparisonRows td { padding:4px; word-break:break-word }
+        .cc-mya-head { right:0 }
+        table { max-width:100% }
+      }
     </style>
   </head>
   <body data-theme="sun">
@@ -1163,6 +1180,16 @@
       <div hidden id="notice" role="status"></div>
 
       <section id="home">
+        <div class="first-run" id="firstRun" role="status">
+          <b>FIRST RUN — START HERE</b>
+          <ol>
+            <li>Window blank? Install or repair Microsoft Edge WebView2, then restart Mya.</li>
+            <li>No voice? Run <b>Install Voice.cmd</b>, then restart Mya. Voice is on by default; mute is in Voice.</li>
+            <li id="firstRunIdentity">No node identity yet — it is created on first launch. Back up identity.dat privately; never share it.</li>
+            <li>First chat: type in NODE&gt; below, or open Command deck. Approvals will ask you — nothing protected runs without your tap.</li>
+            <li>First render: use CREATE below (Render batch) or Images. The job is signed and queued; results return signed.</li>
+          </ol>
+        </div>
 
         <div class="cc-hero">
           <div class="cc-mya-wrap">
@@ -1990,6 +2017,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (!card.isConnected) panels.append(card);
         });
         previous.slice((cc.panels || []).length).forEach(card => card.remove());
+        const fr = $("firstRun");
+        if (fr) {
+          const ready = cc.identity_status === "present" && cc.node_id && cc.voice_on;
+          fr.hidden = !!ready;
+          if (!ready && cc.identity_status === "present" && cc.node_id)
+            $("firstRunIdentity").textContent =
+              "Node identity ready (" + cc.node_id + "). Back up identity.dat privately; never share it.";
+        }
         renderSkills(cc.skills || []);
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||

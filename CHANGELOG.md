@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.9 preview (2026-12-27) — Grok UI audit implemented
+
+Grok's five UI audit reports (static review of 0.11.7, credited):
+asset-placeholder claim superseded by 0.11.8; remaining wins done here.
+
+- Narrow 390px: every visible button/input/select is a 44px touch
+  target (measured 0 undersized across all 11 panels), comparison
+  table no longer forces 625px overflow, head no longer clipped,
+  page overflow-x clipped. No horizontal overflow at 390 or 1366.
+- First-run banner on the command center, plain copy: WebView2 if
+  blank, Install Voice.cmd if silent, identity created on first
+  launch + private backup, first chat, first render, approvals ask.
+  Hides itself once identity is present and voice is on.
+- Presence coherence tests: speaking only from real media playback,
+  waveform null/flat when silent, alert > speaking > thinking > idle,
+  music ducks under voice and never forces speaking, reduced motion.
+- All 11 panels screenshot-verified at 1366 and 390 (fixture-labelled,
+  no desktop bridge): zero broken images, zero overflow.
+
 ## 0.11.8 preview (2026-12-27) — UI images fixed
 
 Jero flagged the 0.11.7 screenshot: broken alt-text boxes where Mya's
