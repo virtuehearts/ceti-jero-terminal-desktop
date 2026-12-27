@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.30 preview
++ Android lite branch · darknet.ca Labs · 0.11.31 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -33,17 +33,17 @@ unsafe fails the system).
 
 ## Download
 
-**Latest packaged release: v0.11.28** (2026-12-27) —
-[GitHub release](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28)
-· [release zip on Google Drive](https://drive.google.com/file/d/1MCFAQi_kKcQYfcGn60edEGo-2FX0Sw6e/view?usp=drivesdk)
-(125,561,025 bytes, sha256
-`b3af4e8a584b4448c3e672c31ef66444c44cedbb598cb398e7fb67dd9623bd46`;
-JT pixel LoRA inside, hash-verified; no identity/session/credential
-files in the package).
+**Latest packaged release: v0.11.30** (2026-12-27) —
+[GitHub release](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30)
+· [release zip on Google Drive](https://drive.google.com/file/d/1YNleLY2qGLJ0BgKpJj6hvdsIdRip4kLn/view?usp=drivesdk)
+(125,580,504 bytes, sha256
+`fcb9d6ec4b9d54610f4337aee7e0897eb9175cb6b4e56fcbc7823faabb7b46ae`;
+JT pixel LoRA inside the packaged zip, hash-verified; no
+identity/session/credential files in the package).
 
-Main is ahead of the packaged release (0.11.30 preview: capabilities
-+ WYSIWYG editor). Clone main for the newest code, or take the zip
-for the tagged, packaged build. First run on the laptop:
+Main is ahead of the packaged release (0.11.31 preview: Neon
+conditional-hold UI fixes). Clone main for the newest code, or take
+the zip for the tagged, packaged build. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
 ## Two branches, one identity
@@ -57,8 +57,8 @@ for the tagged, packaged build. First run on the laptop:
 ## Install on Windows (easy path)
 
 1. **Download** the
-   [release zip from Google Drive](https://drive.google.com/file/d/1MCFAQi_kKcQYfcGn60edEGo-2FX0Sw6e/view?usp=drivesdk)
-   (v0.11.28) — or clone this repo for main. **Unzip** it somewhere
+   [release zip from Google Drive](https://drive.google.com/file/d/1YNleLY2qGLJ0BgKpJj6hvdsIdRip4kLn/view?usp=drivesdk)
+   (v0.11.30) — or clone this repo for main. **Unzip** it somewhere
    you own, e.g. `C:\Users\<you>\CETI-Jero-Terminal`. Keep the folder
    together; do not run it from inside the zip.
 2. **WebView2:** the app window needs Microsoft Edge WebView2
@@ -227,7 +227,7 @@ run converts them to numbers.
 
 ## Screenshots
 
-Fixture-labelled captures (real UI, fixture profile data), 0.11.30
+Fixture-labelled captures (real UI, fixture profile data), 0.11.31
 set at 1366×768 and 390×844, zero overflow/broken images.
 Artwork produced with a custom model via MGPU.
 
@@ -255,9 +255,15 @@ headroom, MOSS render/swap timing, WhatsApp QR scan, tunnel + PWA
 pairing on Pixel, native Android 3B/TTS numbers, live relay,
 multi-day soak, same-model head-to-head vs NanoClaw/Hermes.
 JT pixel LoRA training completed 2026-12-27 (2000 steps, loss
-0.7198, no eval grids — laptop render proof owed); the 148MB GGUF
-is fetched on first use from private Drive and sha256-verified
-against `loras/manifest.json` before use (`tools/fetch_lora.py`).
+0.7198, no eval grids — laptop render proof owed). The packaged
+release zip includes the 148MB GGUF, hash-verified at packaging;
+a git clone instead fetches it on first use via the
+`google-drive-private` route in `loras/manifest.json`
+(`tools/fetch_lora.py`), sha256
+`cb0f41d62b0e801311f45e11f6b0c8a5634e7758add5102118253911658ebb3b`
+verified before use — the loader refuses a mismatch. LoRA licence:
+"darknet.ca Labs — Jero Terminal artwork style; all rights
+reserved, not for redistribution".
 
 ### Proofs owed (explicit)
 
@@ -277,7 +283,8 @@ Docs: [CHANGELOG.md](CHANGELOG.md) · [COMPARISON.md](COMPARISON.md) ·
 
 Credits: Astra (review, installer, speech, UI audit, regression
 gates, queue recovery, benchmark evidence, laptop trials), Grok
-(adversarial review + build rounds) and Neon/Gemini (code audits)
+(adversarial review + build rounds) and Neon/Gemini (code audits,
+UI verification, README review)
 — merged work
 credited in the changelog. Built by Jero / darknet.ca Labs with
 Mya. Sister project: [ceti-node](https://github.com/virtuehearts/ceti-node).
