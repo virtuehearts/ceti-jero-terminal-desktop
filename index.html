@@ -1569,7 +1569,65 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         b.onclick = fn;
         return b;
       }
+      // Context belongs to the existing destination, never to the command parser.
+      let projectSelection = null;
+      const context = el("div", "", "block");
+      context.id = "destinationContext";
+      context.style.overflowWrap = "anywhere";
+      context.setAttribute("role", "region");
+      function cardFor(id) {
+        const i = ccState.panels.findIndex(p => p.id === id);
+        return $("ccPanels").children[i];
+      }
+      function land(panel) {
+        go(panel.target);
+        const title = el("h2", panel.id === "dev" ? "Dev · Project" : "Skills · Installed");
+        title.tabIndex = -1;
+        title.id = "destinationTitle";
+        context.setAttribute("aria-labelledby", title.id);
+        context.replaceChildren(title, button("← Return to " + panel.title, () => {
+          go("home");
+          const card = cardFor(panel.id) || $("nhome");
+          card.focus();
+          card.scrollIntoView({block:"center"});
+        }));
+        if (panel.id === "skills") {
+          const skills = ccState.skills || [];
+          context.append(el("p", skills.length + " installed"));
+          for (const skill of skills)
+            context.append(el("p", skill.name + " · v" + skill.version + " — " + skill.description));
+        } else {
+          const projects = ccState.projects || [];
+          const pick = el("select");
+          pick.setAttribute("aria-label", "Selected project");
+          const details = el("p");
+          for (const p of projects) pick.add(new Option(p.name,p.id));
+          const selected = projects.find(p => p.id === projectSelection)
+            || projects.find(p => p.status === "active") || projects[0];
+          if(selected) pick.value = selected.id;
+          pick.disabled = !selected;
+          pick.onchange = () => {
+            projectSelection = pick.value;
+            const p = projects.find(p => p.id === projectSelection);
+            details.textContent = p ? [p.status,p.workspace,...(p.work || [])].join(" · ") : "No project selected";
+          };
+          pick.onchange();
+          context.append(pick, details, el("p", ccState.dev_label || "Repository not paired"));
+        }
+        $(panel.target).prepend(context);
+        $(panel.target).scrollTop = 0;
+        title.focus({preventScroll:true});
+      }
+      $("ccPanels").addEventListener("click", e => {
+        const card = e.target.closest(".cc-panel");
+        const panel = ccState?.panels?.[[...$("ccPanels").children].indexOf(card)];
+        if (panel && ["dev","skills"].includes(panel.id)) {
+          e.stopPropagation();
+          land(panel);
+        }
+      }, true);
       function go(id) {
+        context.remove();
         for (const x in tabs) {
           $(x).hidden = x !== id;
           $("n" + x).classList.toggle("active", x === id);
@@ -1590,6 +1648,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
 
       let ccState = null;
       function renderHome(cc) {
+        const active = document.activeElement;
+        const origin = active.closest("#ccPanels .cc-panel") &&
+          ccState?.panels?.[[...$("ccPanels").children].indexOf(active)]?.id;
+        if (origin) queueMicrotask(() => {
+          if (!active.isConnected && document.activeElement === document.body)
+            cardFor(origin)?.focus({preventScroll:true});
+        });
         if (!cc) return;
         ccState = cc;
         $("ccBrief").replaceChildren(

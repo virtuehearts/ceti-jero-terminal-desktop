@@ -1255,7 +1255,7 @@ STATE = RUN / "desktop.json"
 def command_center_state():
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
-    from node import command_center, hardware, heartbeat as hb, loras
+    from node import command_center, hardware, heartbeat as hb, loras, skills
     from node.identity import identity_status
     from node.ledger import Ledger
     from node.projects import list_projects
@@ -1332,7 +1332,8 @@ def command_center_state():
             1 for p in images if p.with_suffix(".json").exists()),
         "workers": [],
         "projects": list_projects(),
-        "skills_count": len(__import__("node.skills", fromlist=["skills"]).list_skills(ROOT / "skills")),
+        "skills": [{k: skill[k] for k in ("name", "version", "description")}
+                   for skill in skills.list_skills(ROOT / "skills")],
         "github_label": "GitHub: not paired",
         "dev_label": "Jero Terminal repo: point me at it in Missions",
         "links": {"whatsapp": whatsapp_bridge().label(),
@@ -1341,6 +1342,7 @@ def command_center_state():
             f"{decisions[-1].get('verdict', '?')} by "
             f"{decisions[-1].get('role', '?')}" if decisions else ""),
     }
+    state["skills_count"] = len(state["skills"])
     state["briefing"] = command_center.briefing_lines(state)
     state["suggestions"] = command_center.suggestions(state)
     state["panels"] = command_center.panels(state)
