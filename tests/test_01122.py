@@ -41,7 +41,7 @@ class Improvement7(unittest.TestCase):
         self.assertEqual((len(acc), len(ref)), (1, 1))
         self.assertTrue(comparison.validate_results({"score": 9}))
         self.assertEqual(comparison.validate_results(
-            {a: 0 for a in comparison.AXES}), [])
+            {a: 0 for a in comparison.RESULT_AXES}), [])
         self.assertIn("Laptop execution owed", comparison.PRESENTATION_TEMPLATE)
 if __name__ == "__main__":
     unittest.main()

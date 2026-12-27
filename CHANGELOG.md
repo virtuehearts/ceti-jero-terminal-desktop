@@ -1,3 +1,17 @@
+## 0.11.22 preview (2026-12-27) — Grok improvement round 7
+
+Grok's improvement notes implemented and credited: planner plain
+"why" per step, protected steps need Jero escalation, resume-from-
+step re-proposes only later steps; presence stale-heartbeat static
+label, music never overrides speaking, briefing max 3 or "quiet";
+creation summaries (batch/seed, adult escalation, dev branch),
+gallery keep/archive curation (hash recorded, no auto-delete),
+second LoRA refused unless hash-pinned; remote "from phone, needs
+desktop approval" label and offline nonce dedupe; proof results
+validator rejects blended scores/missing unsafe axis, presentation
+template and operator checklist. Tests: tests/test_01122.py (5 new).
+535 passed / 7 Windows-skipped. Laptop proof still owed.
+
 # Changelog
 
 ## 0.11.22 preview (2026-12-27) — Astra #4 UI polish + screenshots

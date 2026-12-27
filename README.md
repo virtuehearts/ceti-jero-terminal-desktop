@@ -17,9 +17,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **525 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **535 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (506 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (516 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains twenty-six protected requests. Neither set measures a model,
