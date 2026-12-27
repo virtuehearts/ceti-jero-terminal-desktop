@@ -1,3 +1,19 @@
+## 0.11.23 preview (2026-12-27) — Neon UI audit + morning screen
+
+Neon (high) UI audit verified and implemented, credited: helper
+already rail-resident on every screen, duplicate home chips removed;
+global clickable plain-status pills (model/cloud keys/WhatsApp/
+waiting, severity levels); first-run 3-check card with dismiss, no
+blank-window instruction; route labels say Local/Cloud, GemmaVision
+is local in UI and app; voice copy structured, real mute toggle in
+Voice; remote/router/ops tucked into drawers, plain remote/create
+output; chat meta line, Add to Missions. Morning screen: calm
+full-height Command center at 1366x768 — status strip, one portrait,
+2-sentence briefing (detail tucked), suggestions, NODE prompt and
+quick-create in first viewport, diagnostics below. Screenshots
+fixture-labelled 1366x768 + 390. Tests: tests/test_01123.py (7 new).
+542 passed / 7 Windows-skipped. Laptop proof still owed.
+
 ## 0.11.22 preview (2026-12-27) — Grok improvement round 7
 
 Grok's improvement notes implemented and credited: planner plain

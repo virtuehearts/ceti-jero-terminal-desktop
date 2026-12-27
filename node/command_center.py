@@ -120,10 +120,13 @@ def briefing_lines(state, now=None):
         lines.append("Ledger not verified this session yet.")
     if state.get("last_decision"):
         lines.append(f"Last decision: {state['last_decision']}")
-    voice = "always on" if state.get("voice_on", True) else "off"
-    if state.get("voice_muted"):
-        voice += " (muted)"
-    lines.append(f"Voice {voice}. Talk to me below, or pick a panel.")
+    if not state.get("voice_on", True):
+        voice = "Voice is not installed yet — run Install Voice.cmd, or stay silent for now."
+    elif state.get("voice_muted"):
+        voice = "Voice output muted. Unmute anytime in Voice."
+    else:
+        voice = "Voice output enabled. Mute anytime in Voice."
+    lines.append(voice + " Talk to me below, or pick a panel.")
     return lines
 
 
@@ -140,6 +143,37 @@ def plain_status(state):
         f"WhatsApp: {wa} · cannot approve protected actions",
         ("Waiting for your approval: "
          + (str(pending) if pending is not None else "unknown")),
+    ]
+
+
+def plain_status_pills(state):
+    """Clickable global status pills (Neon UI): label/level/target."""
+    pending = _count(state, "pending")
+    links = state.get("links") or {}
+    wa = links.get("whatsapp") or "not paired"
+    model = state.get("model_label") or "Model: This laptop · not loaded yet"
+    if model.startswith("Running locally"):
+        model = "Model: This laptop · " + model[len("Running locally"):].strip(" ()")
+    vault = state.get("vault_label") or "Cloud keys: unknown"
+    vault = vault.replace("Vault: active (keys hidden from model)",
+                          "Cloud keys: laptop only")
+    vault = vault.replace("Vault: no keys set yet",
+                          "Cloud keys: none set (local only)")
+    vault = vault.replace("Vault:", "Cloud keys:")
+    return [
+        {"label": model, "level": "warn" if "Cloud" in model else "ok",
+         "target": "settings"},
+        {"label": vault,
+         "level": "muted" if ("none" in vault or "unknown" in vault) else "ok",
+         "target": "settings"},
+        {"label": ("WhatsApp: Not paired" if wa == "not paired" else
+                   f"WhatsApp: {wa} · cannot approve protected actions"),
+         "level": "muted" if wa == "not paired" else "ok",
+         "target": "settings"},
+        {"label": ("Waiting on you: Nothing pending" if pending == 0 else
+                   f"Waiting on you: {pending} approval(s)" if pending
+                   else "Waiting on you: unknown"),
+         "level": "warn" if pending else "ok", "target": "tasks"},
     ]
 
 

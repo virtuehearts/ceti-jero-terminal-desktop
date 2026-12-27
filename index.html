@@ -857,8 +857,17 @@
       .cc-brief .who { letter-spacing: 3px; font-size: 13px; color: #9fc3c9; }
       .cc-brief p { margin: 8px 0; line-height: 1.55; font-size: 16px; }
       #plainStatus { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
-      #plainStatus span { border:1px solid #6f929b; padding:5px 9px;
-        font-size:13px; line-height:1.35; }
+      #plainStatus { margin:8px 12px 0; }
+      #plainStatus .status-pill { border:1px solid #6f929b; padding:5px 9px;
+        font-size:13px; line-height:1.35; min-height:44px; background:#22343d;
+        color:#b7f2f1; cursor:pointer; text-align:left; }
+      #plainStatus .status-pill[data-level="ok"] { border-color:#39ff9c; }
+      #plainStatus .status-pill[data-level="warn"] { border-color:#ffca75; color:#ffca75; }
+      #plainStatus .status-pill[data-level="muted"] { opacity:.75; }
+      details.ops-drawer { margin-top:14px; }
+      details.ops-drawer > summary { cursor:pointer; min-height:44px;
+        letter-spacing:2px; padding:10px 0; }
+      .chat-meta { font-size:12px; opacity:.85; padding:4px 0; }
       .cc-vox { display: inline-block; margin-top: 6px; letter-spacing: 2px;
         font-size: 13px; border: 2px solid #6f929b; padding: 5px 10px; }
       .cc-vox.on { color: #57e389; border-color: #57e389; }
@@ -1153,6 +1162,21 @@
         .cc-mya-head { right:0 }
         table { max-width:100% }
       }
+
+      /* Neon morning screen: calm first viewport, diagnostics below */
+      @media (min-width:761px) {
+        #home { padding:10px 14px; }
+        .cc-hero { grid-template-columns:300px 1fr; align-items:stretch;
+          min-height:calc(100vh - 150px); }
+        .cc-mya-wrap { min-height:100%; }
+        .cc-mya-wrap .cc-scene { display:none; }
+        .cc-mya-wrap .cc-portrait {
+          width:100%; height:100%; min-height:420px; object-fit:contain; }
+        .cc-brief { display:flex; flex-direction:column; justify-content:flex-start; }
+        #plainStatus { flex-wrap:nowrap; overflow-x:auto; }
+        #plainStatus .status-pill { white-space:nowrap; font-size:12px; }
+        #ccBrief p { font-size:18px; }
+      }
     </style>
   </head>
   <body data-theme="sun">
@@ -1191,31 +1215,37 @@
         <span class="jt98">JT-98</span><span class="jt98sub">NODE CONSOLE</span>
         <span class="jt98mock">MYA // DESKTOP SYSTEM</span>
         <select id="theme" aria-label="Workstation">
-          <option value="sun">SUN</option>
-          <option value="dec">DEC</option></select
+          <option value="sun">Theme: SUN</option>
+          <option value="dec">Theme: DEC</option></select
         ><small id="scope">Local inference</small>
         <select id="route" aria-label="Inference provider">
-          <option value="Local">Qwen3.5-9B heretic · local</option>
-          <option value="Local4">Heretic · 4B fast</option>
-          <option value="GemmaVision">Gemma 3 · 4B vision</option>
-          <option value="Node">CETI Node</option>
-          <option>OpenRouter</option>
-          <option>NVIDIA</option>
-          <option>AMD</option>
+          <option value="Local">Local (this laptop) · Qwen3.5-9B</option>
+          <option value="Local4">Local (this laptop) · Heretic 4B fast</option>
+          <option value="GemmaVision">Local (this laptop) · Gemma 3 4B vision</option>
+          <option value="Node">Local LAN · CETI Node</option>
+          <option value="OpenRouter">Cloud · OpenRouter (free)</option>
+          <option value="NVIDIA">Cloud · NVIDIA (needs approval)</option>
+          <option value="AMD">Cloud · AMD (needs approval)</option>
         </select>
       </header>
       <div hidden id="notice" role="status"></div>
+      <div id="plainStatus" role="status" aria-label="Plain status">
+        <button class="status-pill" data-level="muted" type="button">Model: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button">Cloud keys: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button">WhatsApp: connecting…</button>
+        <button class="status-pill" data-level="muted" type="button">Waiting on you: connecting…</button>
+      </div>
 
       <section id="home">
         <div class="first-run" id="firstRun" role="status">
-          <b>FIRST RUN — START HERE</b>
+          <b>START HERE — 3 QUICK CHECKS</b>
+          <button class="mini" id="firstRunDismiss" type="button">Hide checklist</button>
           <ol>
-            <li>Window blank? Install or repair Microsoft Edge WebView2, then restart Mya.</li>
-            <li>No voice? Run <b>Install Voice.cmd</b>, then restart Mya. Voice is on by default; mute is in Voice.</li>
-            <li id="firstRunIdentity">No node identity yet — it is created on first launch. Back up identity.dat privately; never share it.</li>
-            <li>First chat: type in NODE&gt; below, or open Command deck. Approvals will ask you — nothing protected runs without your tap.</li>
-            <li>First render: use CREATE below (Render batch) or Images. The job is signed and queued; results return signed.</li>
+            <li id="frModel">Model runs on this laptop. Your first local message may download it once.</li>
+            <li id="frVoice">Voice: checking…</li>
+            <li id="firstRunIdentity">Node identity: checking… Back up identity.dat privately; never share it.</li>
           </ol>
+          <p class="meta">First step: type in NODE&gt; below to talk to Mya, or open Command deck. Nothing protected runs without your tap.</p>
         </div>
 
         <div class="cc-hero">
@@ -1227,11 +1257,8 @@
           </div>
           <div class="cc-brief">
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
-            <div id="plainStatus" role="status" aria-label="Plain status">
-              <span>Model: connecting…</span><span>Vault: connecting…</span>
-              <span>WhatsApp: connecting…</span><span>Waiting for your approval: connecting…</span>
-            </div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
+            <details id="briefMore"><summary>More detail</summary><div id="briefMoreLines"></div></details>
             <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
               <canvas id="heroWave" width="640" height="74"></canvas>
@@ -1243,10 +1270,9 @@
               <button class="enter" id="ccEnter">ENTER ↵</button>
             </div>
             <div class="cc-out" id="ccOut" role="status"></div>
-            <div class="cc-suggest" id="ccSuggest"></div>
-            <div class="cc-remote" id="ccRemote">
+            <details class="ops-drawer" id="ccRemote"><summary>REMOTE &amp; ROUTER — phone jobs, pairing, nodes</summary>
               <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>
-              <p class="meta" id="remoteLabel">Remote: node-to-node ready · tunnel off · Android lite = TTS + local 3B + job compose</p>
+              <p class="meta" id="remoteLabel">Remote: checking…</p>
               <div class="cc-prompt">
                 <select id="remoteKind" aria-label="Remote job kind">
                   <option value="render_batch">Render</option>
@@ -1259,7 +1285,7 @@
                 <button class="enter" id="remotePair">PAIR PHONE</button>
               </div>
               <div class="cc-out" id="remoteOut" role="status"></div>
-            </div>
+            </details>
             <div class="cc-remote" id="ccCreate">
               <div class="who">CREATE // QUICK-CREATE WORKBENCH</div>
               <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
@@ -1277,15 +1303,15 @@
               </div>
               <div class="cc-out" id="createOut" role="status"></div>
             </div>
-            <div class="cc-remote" id="ccRouter">
+            <details class="ops-drawer" id="ccRouter"><summary>CETI ROUTER — nodes</summary>
               <div class="who">CETI ROUTER // NODES</div>
               <p class="meta" id="routerLabel">Relay-only · signed announce (no IP) · mutual auth before any IP · direct sealed + approved only</p>
               <div class="cc-prompt">
                 <button class="enter" id="routerRefresh">NODES</button>
               </div>
               <div class="cc-out" id="routerOut" role="status"></div>
-            </div>
-            <div class="cc-remote" id="ccOps">
+            </details>
+            <details class="ops-drawer" id="ccOps"><summary>SYSTEM &amp; OPS — review · governor · benchmark · head-to-head</summary>
               <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK · HEAD-TO-HEAD</div>
               <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Run the dry benchmark first. Comparison and exports use the latest verified run.</p>
               <div class="cc-prompt">
@@ -1305,7 +1331,7 @@
               <div class="cc-out" id="opsOut" role="status"></div>
               <div id="reviewRows"></div>
               <div id="comparisonRows"></div>
-            </div>
+            </details>
           </div>
         </div>
         <div class="cc-music" id="ccMusic">
@@ -1361,12 +1387,13 @@
             placeholder="Message Mya or give her a Studio task…"
             aria-label="Message"
           ></textarea>
+          <div class="chat-meta" id="chatMeta">Sending to: Local (this laptop) · Studio tools on</div>
           <div class="row">
             <label
               ><input id="agent" type="checkbox" checked />Studio tools</label
             ><button id="clear" class="mini">Clear chat</button>
             <div class="spacer"></div>
-            <button id="enqueue">Queue</button
+            <button id="enqueue" title="Queues for the local background worker in Missions">Add to Missions</button
             ><button id="send" class="primary">Send ↑</button>
           </div>
         </div>
@@ -1711,7 +1738,7 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
             CPU Torch and Pocket TTS. Voice conditioning may
             require access to Kyutai's gated weights.
           </p>
-          <button id="cutVoice">Interrupt speech</button><button id="listen">Play original sample</button
+          <button id="muteVoice" type="button">Mute voice</button><button id="cutVoice">Interrupt speech</button><button id="listen">Play original sample</button
           ><label
             >Hugging Face read token, if required<input
               type="password"
@@ -1821,7 +1848,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       const $ = (id) => document.getElementById(id),
         val = (id) => $(id)?.value || "",
         route = () => val("route"),
-        local = () => ["Local", "Local4", "Node"].includes(route());
+        local = () => ["Local", "Local4", "GemmaVision", "Node"].includes(route());
       let api,
         state,
         busy = false,
@@ -1960,7 +1987,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 const r = await api.execute({action: "quickCreate",
                   kind: chip.propose.kind, text: chip.propose.text});
                 $("helperOut").textContent =
-                  "Proposal signed and tiered: " + JSON.stringify(r);
+                  "Signed proposal created — tiers decide; nothing protected runs without your tap.";
               } catch (e) {
                 $("helperOut").textContent = "Proposal failed: " + e;
               }
@@ -2081,24 +2108,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
         helperData = cc.helper || {}; renderHelper();
         $("ccBrief").replaceChildren(
-          ...(cc.briefing || []).map((line) => el("p", line.replace("Voice always on (muted).", "Voice output muted.").replace("Voice always on.", "Voice output enabled."))),
-        );
+          ...(cc.briefing || []).slice(0, 2).map((line) => el("p", line)));
+        $("briefMoreLines").replaceChildren(
+          ...(cc.briefing || []).slice(2).map((line) => el("p", line)));
         $("plainStatus").replaceChildren(
-          ...(cc.plain_status || []).map(line => el("span", line)));
+          ...(cc.plain_status_pills || (cc.plain_status || []).map(
+            label => ({label, level: "muted", target: "home"}))).map(pill => {
+            const b = button(pill.label, () => go(pill.target || "home"));
+            b.className = "status-pill"; b.dataset.level = pill.level || "muted";
+            b.type = "button"; return b;
+          }));
         const vox = $("ccVox");
         const on = cc.voice_on && !cc.voice_muted;
         vox.textContent = on ? "VOX ● ENABLED" : "VOX ○ MUTED/OFF";
         vox.classList.toggle("on", !!on);
-        // Preserve keyboard focus across dashboard polls with unchanged controls.
-        const suggestions = JSON.stringify(cc.suggestions);
-        if ($("ccSuggest").dataset.items !== suggestions) {
-          $("ccSuggest").dataset.items = suggestions;
-          $("ccSuggest").replaceChildren(
-            ...(cc.suggestions || []).map((sug) =>
-              button(sug.label, () => go(sug.target)),
-            ),
-          );
-        }
         if (!$("ccScene").hasAttribute("src")) $("ccScene").src = $("worldHero").src;
         const panels = $("ccPanels");
         const previous = [...panels.children];
@@ -2115,11 +2138,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         previous.slice((cc.panels || []).length).forEach(card => card.remove());
         const fr = $("firstRun");
         if (fr) {
+          const dismissed = localStorage.getItem("firstRunDismissed") === "1";
           const ready = cc.identity_status === "present" && cc.node_id && cc.voice_on;
-          fr.hidden = !!ready;
-          if (!ready && cc.identity_status === "present" && cc.node_id)
+          fr.hidden = dismissed || !!ready;
+          $("frVoice").textContent = cc.voice_on
+            ? (cc.voice_muted ? "Voice output muted. Unmute anytime in Voice."
+               : "Voice is ready. Mute anytime in Voice.")
+            : "Voice is not installed yet — run Install Voice.cmd and restart, or stay silent for now.";
+          if (cc.identity_status === "present" && cc.node_id)
             $("firstRunIdentity").textContent =
               "Node identity ready (" + cc.node_id + "). Back up identity.dat privately; never share it.";
+          const dismiss = $("firstRunDismiss");
+          if (dismiss && !dismiss.dataset.wired) { dismiss.dataset.wired = "1";
+            dismiss.onclick = () => { localStorage.setItem("firstRunDismissed", "1"); fr.hidden = true; }; }
         }
         renderSkills(cc.skills || []);
         $("myaPresence").textContent =
@@ -2504,7 +2535,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         try {
           const r = await api.execute({action: "remoteCompose",
             job_type: kind, payload, cost});
-          $("remoteOut").textContent = "REMOTE> " + JSON.stringify(r);
+          $("remoteOut").textContent = r.error ? "Remote: " + r.error : "Remote job signed and queued — tiers decide; protected work waits for your tap on the desktop.";
         } catch (e) { $("remoteOut").textContent = "REMOTE> " + e; }
       };
       const remotePair = $("remotePair");
@@ -2512,7 +2543,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         try {
           const r = await api.execute({action: "remotePairingCode"});
           $("remoteOut").textContent =
-            "Pairing code (10 min, enter on phone): " + (r.code || JSON.stringify(r));
+            r.code ? "Pairing code (5 min, enter on phone): " + r.code : "Pairing: " + (r.error || "unavailable");
         } catch (e) { $("remoteOut").textContent = "REMOTE> " + e; }
       };
       const createSend = $("createSend");
@@ -2522,7 +2553,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!text) return;
         try {
           const r = await api.execute({action: "quickCreate", kind, text});
-          $("createOut").textContent = "CREATE> " + JSON.stringify(r);
+          $("createOut").textContent = r.error ? "Create: " + r.error : "Signed proposal created — tiers decide; nothing protected runs without your tap.";
         } catch (e) { $("createOut").textContent = "CREATE> " + e; }
       };
 
@@ -2925,6 +2956,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       function watchPlayback(audio,filename){
         VoiceWave.hook(audio,filename);
       }
+      $("muteVoice").onclick=async()=>{
+        const muted = $("muteVoice").dataset.muted !== "1";
+        $("muteVoice").dataset.muted = muted ? "1" : "0";
+        $("muteVoice").textContent = muted ? "Unmute voice" : "Mute voice";
+        if (api) await api.execute({action:"voiceControl",muted});
+      };
       $("cutVoice").onclick=async()=>{
         const active=VoiceWave.active;
         VoiceWave.finish(active,"interrupt");
@@ -3165,6 +3202,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("agent").disabled = !local();
         $("agent").checked = local();
         $("scope").textContent = local() ? "Local inference" : "External API";
+        $("chatMeta").textContent = "Sending to: " +
+          $("route").selectedOptions[0].textContent +
+          " · Studio tools " + ($("agent").checked ? "on" : "off");
         draw();
       };
       $("send").onclick = () => {
