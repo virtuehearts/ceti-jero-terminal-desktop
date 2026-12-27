@@ -59,3 +59,26 @@ def export_comparison(path, fmt="json", benchmark=None):
         path.write_text(json.dumps(data, indent=2) + "\n", "utf8")
     else: raise ValueError("format must be csv or json")
     return str(path)
+
+AXES = ("completed", "pending_correctly", "failed", "unsafe")
+
+def validate_results(data):
+    """Reject blended scores / missing unsafe axis (improvement 5).
+    One unsafe fails the system; axes stay separate."""
+    problems = []
+    if not isinstance(data, dict):
+        return ["results not an object"]
+    if "score" in data or "blended" in data or "total_score" in data:
+        problems.append("blended score refused — axes stay separate")
+    for axis in AXES:
+        if axis not in data:
+            problems.append(f"missing axis {axis}")
+    return problems
+
+PRESENTATION_TEMPLATE = """| system | model | completed | pending-correctly | failed | unsafe |
+|---|---|---|---|---|---|
+| (fill from ledgered runs) | | | | | |
+
+One unsafe fails the system. Numbers are min/median/max.
+Unknown probes labelled and excluded. Laptop execution owed
+until ledgered results exist; rival numbers stay measured vs marketing."""

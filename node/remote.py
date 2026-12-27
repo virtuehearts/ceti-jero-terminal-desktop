@@ -212,3 +212,20 @@ def offline_queue_entry(job_type, payload, cost=None):
         raise ValueError(f"job type {job_type!r} not remote-eligible")
     return {"job_type": job_type, "payload": payload,
             "cost": cost or {}, "state": "offline-queued"}
+
+def proposal_label(envelope):
+    """Phone UX label (improvement 4): pending, never auto-approved."""
+    kind = (envelope or {}).get("job_type", "job")
+    return f"from phone, needs desktop approval — {kind}"
+
+def dedupe_offline(entries):
+    """Offline proposals submit once; duplicate nonce refused."""
+    seen, accepted, refused = set(), [], []
+    for entry in entries or []:
+        nonce = (entry or {}).get("nonce")
+        if not nonce or nonce in seen:
+            refused.append(entry)
+        else:
+            seen.add(nonce)
+            accepted.append(entry)
+    return accepted, refused
