@@ -94,6 +94,7 @@ class WhatsAppControl:
         self.sent_ids = set()
         self.seen_ids = set()
         self.pending_confirms = {}  # hash -> {sender, verdict, expires}
+        self.checkpoints = {}  # hash -> staged protected checkpoint
 
     # -- authorization -------------------------------------------------
     def authorized(self, sender):
@@ -302,13 +303,41 @@ class WhatsAppControl:
             return "Envelope invalid: " + "; ".join(problems)
         tier, _ = policy_mod.classify(envelope, self.policy)
         if verdict == "approve" and policy_mod.is_protected(envelope, tier):
-            # Owner-only: WhatsApp stages intent, never signs (Astra #2).
+            # Owner-only: WhatsApp stages a pause-and-resume
+            # checkpoint, never signs (Astra #2, Gemini #8). The
+            # exact envelope stays pending; desktop owner review
+            # resumes it, checkpoint expiry voids the staging.
+            expires = int(self.clock()) + CONFIRM_WINDOW_SECONDS
+            self.checkpoints[envelope["envelope_hash"]] = {
+                "envelope_hash": envelope["envelope_hash"],
+                "job_type": envelope["job_type"], "tier": tier,
+                "staged_by": mask_number(sender),
+                "expires_at": expires, "state": "waiting-desktop"}
             return (f"Protected {envelope['job_type']} "
                     f"{envelope['envelope_hash'][:16]}… tier={tier} "
-                    "stays pending for explicit local owner review on "
-                    "the laptop. WhatsApp cannot approve it; nothing "
-                    "was signed.")
+                    "checkpoint staged — stays pending for explicit "
+                    "local owner review on the laptop (staging "
+                    f"expires in {CONFIRM_WINDOW_SECONDS // 60} min). "
+                    "WhatsApp cannot approve it; nothing was signed.")
         return self._sign(envelope, verdict, reason, tier)
+
+    def resume_checkpoint(self, envelope_hash, *, owner_local=False,
+                          now=None):
+        """Desktop owner resumes a staged checkpoint. WhatsApp and
+        remote callers can never resume; expired staging is void.
+        Resuming does not sign — owner review still decides."""
+        if not owner_local:
+            return {"resumed": False,
+                    "reason": "checkpoint resume is local-owner only"}
+        cp = self.checkpoints.get(envelope_hash)
+        if cp is None:
+            return {"resumed": False, "reason": "no such checkpoint"}
+        now = int(self.clock() if now is None else now)
+        if now > cp["expires_at"]:
+            del self.checkpoints[envelope_hash]
+            return {"resumed": False, "reason": "checkpoint expired"}
+        cp["state"] = "resumed-for-owner-review"
+        return {"resumed": True, **cp}
 
     def _confirm(self, sender, prefix):
         # Confirm no longer signs anything (0.9.2): protected work

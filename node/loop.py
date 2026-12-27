@@ -102,7 +102,13 @@ class MemoryWriter:
             tz=timezone.utc).strftime("%Y-%m-%d")
         return self.root / "memory" / f"{day}.md"
 
-    def append(self, line, now=None):
+    def append(self, line, now=None, source="system"):
+        from . import trust
+        if not trust.may_write_memory(source):
+            # Untrusted content never writes memory directly
+            # (poisoning guard); it may only be suggested to Jero.
+            return self.suggest_promotion(
+                f"[untrusted:{source}] {line}", now=now)
         path = self.daily_path(now)
         path.parent.mkdir(parents=True, exist_ok=True)
         stamp = datetime.fromtimestamp(
@@ -182,6 +188,7 @@ class PersistentLoop:
         self._lock = threading.Lock()
         self.last_report = None
         self.ticks = 0
+        self._last_tick = None
 
     @classmethod
     def acquire(cls, loop):
@@ -262,6 +269,14 @@ class PersistentLoop:
             now = int(self.clock() if now is None else now)
             self.ticks += 1
             report = {"at": now, "dry_run": dry_run}
+            # Sleep/resume (Gemini #4): a long tick gap means the
+            # laptop slept or stalled — force a fresh heartbeat and
+            # say so, never report stale state as healthy.
+            gap = None if self._last_tick is None else now - self._last_tick
+            self._last_tick = now
+            if gap is not None and gap > max(300, self.heartbeat_interval):
+                report["resumed_after_gap_s"] = gap
+                force_beat = True
             # Scheduler first so heartbeat counts include due work.
             due = []
             if self.scheduler is not None:

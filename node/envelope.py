@@ -135,6 +135,28 @@ def verify_envelope(envelope, now=None):
     return not reasons, reasons
 
 
+def approval_card(envelope):
+    """Canonical approval rendering, built outside the model
+    (Gemini #2): exact action + payload + hashes + nonce + expiry.
+    A model-written summary in the payload is shown as data, never
+    as the description of what signing authorises."""
+    payload = envelope.get("payload") or {}
+    return {
+        "job_type": envelope.get("job_type"),
+        "payload_canonical": canonical(payload).decode("utf-8"),
+        "payload_hash": envelope.get("payload_hash"),
+        "envelope_hash": envelope.get("envelope_hash"),
+        "nonce": envelope.get("nonce"),
+        "proposer": envelope.get("proposer"),
+        "cost": envelope.get("cost") or {},
+        "created_at": envelope.get("created_at"),
+        "expires_at": envelope.get("expires_at"),
+        "signing_authorises": (
+            f"exactly this {envelope.get('job_type')} payload, "
+            "single-use nonce, until expiry"),
+    }
+
+
 def make_decision(approver, envelope, verdict, role, reason="", now=None):
     """Sign an approve/reject decision bound to the envelope hash.
 

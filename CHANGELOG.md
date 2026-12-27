@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.11.13 preview (2026-12-27) — Gemini neon top-10 gaps
+
+Gemini neon reviewed the architecture (could not fetch the repo);
+each top-10 item verified in code. Already present: vault proxy
+(never raw secrets, reflection refusal), approval binding
+(envelope hash + payload hash + single-use nonce + expiry),
+WhatsApp never signs protected, auth-before-IP router, bounded
+memory promotion owner-only. Gaps implemented, credited to
+Gemini neon:
+
+- GPU tenant lock on swap orchestrator + VRAM spill tripwire in
+  governor (pause renders within 192 MB of full — WDDM spill).
+- Canonical approval card rendered outside the model: exact
+  payload, hashes, nonce, expiry in review rows (argument
+  smuggling / TOCTOU tests added).
+- Loop sleep/resume gap detection forces a fresh heartbeat.
+- SQLite WAL + busy_timeout on queue, claims, memory FTS.
+- Worker HTTP Host/Origin guard (DNS rebinding) + POST rate
+  limit before any crypto.
+- Untrusted-content tagging (node/trust.py): WhatsApp/web/peer
+  content cannot write persistent memory or send externally
+  without owner approval.
+- WhatsApp pause-and-resume checkpoint for protected work:
+  staged with expiry, desktop owner resumes, never signs.
+- Plain status strip above the fold: model location, vault,
+  WhatsApp, approvals waiting.
+- 432 passed / 7 Windows-skipped. Laptop proofs still owed:
+  Windows/WebView2, RTX spill behaviour, sleep/resume, live
+  WhatsApp/relay, competitor runs.
+
 ## 0.11.12 preview (2026-12-27) — Neon audit fixes
 
 Neon (Gemini) audited the line-numbered bundles; bundle 1 truncated

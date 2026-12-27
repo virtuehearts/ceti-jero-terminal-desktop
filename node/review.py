@@ -25,7 +25,9 @@ def inspect_row(row):
     if row.get("attempt"):
         try:
             job, decision = json.loads(row["attempt"])
-            attempt = {"envelope_hash": job.get("envelope_hash"),
+            from . import envelope as _env
+            attempt = {"approval_card": _env.approval_card(job),
+                       "envelope_hash": job.get("envelope_hash"),
                        "job_type": job.get("job_type"),
                        "proposer": job.get("proposer"),
                        "nonce": job.get("nonce"),

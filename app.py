@@ -1766,6 +1766,22 @@ def command_center_state():
     state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
                           + command_center.briefing_lines(state))
     state["suggestions"] = command_center.suggestions(state)
+    state["model_label"] = (
+        f"Running locally ({loaded_model} · RTX 3060 · 6 GB)"
+        if swap_state == "chat-loaded" and loaded_model else
+        "Rendering locally (MOSS has the GPU; chat unloaded)"
+        if swap_state == "rendering" else
+        "Model: not loaded yet (local RTX 3060 · 6 GB when loaded)")
+    _vault_file = RUN / "vault" / "vault.json"
+    try:
+        _configured = len(json.loads(
+            _vault_file.read_text("utf8"))) if _vault_file.exists() else 0
+    except (ValueError, OSError):
+        _configured = 0
+    state["vault_label"] = (
+        "Vault: active (keys hidden from model)"
+        if _configured else "Vault: no keys set yet")
+    state["plain_status"] = command_center.plain_status(state)
     state["panels"] = command_center.panels(state)
     return state
 
@@ -1933,7 +1949,28 @@ def serve_worker_http():
         return None
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+    _hits = []  # POST timestamps, rate limit before any crypto
+
+    def _guard_ok(headers):
+        """DNS-rebinding / cross-origin guard (Gemini #6): local
+        Host only, browser Origin (if sent) must be local too."""
+        host = (headers.get("Host") or "").split(":")[0].lower()
+        if host not in ("127.0.0.1", "localhost", "[::1]"):
+            return False
+        origin = headers.get("Origin") or ""
+        if origin:
+            from urllib.parse import urlparse
+            if urlparse(origin).hostname not in (
+                    "127.0.0.1", "localhost", "::1"):
+                return False
+        return True
+
     class Handler(BaseHTTPRequestHandler):
+        def _guard(self):
+            if _guard_ok(self.headers):
+                return True
+            self._send(403, {"error": "local access only"})
+            return False
         def _send(self, code, body, ctype="application/json"):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body).encode()
@@ -1951,6 +1988,8 @@ def serve_worker_http():
             return remote_auth().check_session(token)
 
         def do_GET(self):
+            if not self._guard():
+                return
             # Android lite PWA shell (no secrets in shell; API auth'd).
             android_files = {
                 "/android/": ("index.html", "text/html; charset=utf-8"),
@@ -1979,6 +2018,14 @@ def serve_worker_http():
                 self._send(404, {"error": "not found"})
 
         def do_POST(self):
+            if not self._guard():
+                return
+            now = time.time()
+            _hits[:] = [t for t in _hits if now - t < 60]
+            if len(_hits) >= 60:
+                self._send(429, {"error": "rate limited"})
+                return
+            _hits.append(now)
             try:
                 length = min(int(self.headers.get("Content-Length", 0)),
                              65536)

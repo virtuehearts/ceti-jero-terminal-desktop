@@ -127,6 +127,22 @@ def briefing_lines(state, now=None):
     return lines
 
 
+def plain_status(state):
+    """Four plain answers above the fold (Gemini #10), real state
+    only: where the model runs, vault, WhatsApp, approvals."""
+    pending = _count(state, "pending")
+    links = state.get("links") or {}
+    wa = links.get("whatsapp") or "not paired"
+    return [
+        state.get("model_label")
+        or "Model: not loaded yet (local RTX 3060 · 6 GB when loaded)",
+        state.get("vault_label") or "Vault: unknown",
+        f"WhatsApp: {wa} · cannot approve protected actions",
+        ("Waiting for your approval: "
+         + (str(pending) if pending is not None else "unknown")),
+    ]
+
+
 def suggestions(state):
     """Next actions derived from state — never invented work."""
     out = []

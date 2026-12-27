@@ -856,6 +856,9 @@
         font-family: Consolas, monospace; }
       .cc-brief .who { letter-spacing: 3px; font-size: 13px; color: #9fc3c9; }
       .cc-brief p { margin: 8px 0; line-height: 1.55; font-size: 16px; }
+      #plainStatus { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+      #plainStatus span { border:1px solid #6f929b; padding:5px 9px;
+        font-size:13px; line-height:1.35; }
       .cc-vox { display: inline-block; margin-top: 6px; letter-spacing: 2px;
         font-size: 13px; border: 2px solid #6f929b; padding: 5px 10px; }
       .cc-vox.on { color: #57e389; border-color: #57e389; }
@@ -1200,6 +1203,10 @@
           </div>
           <div class="cc-brief">
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
+            <div id="plainStatus" role="status" aria-label="Plain status">
+              <span>Model: connecting…</span><span>Vault: connecting…</span>
+              <span>WhatsApp: connecting…</span><span>Waiting for your approval: connecting…</span>
+            </div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
@@ -1991,6 +1998,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("ccBrief").replaceChildren(
           ...(cc.briefing || []).map((line) => el("p", line.replace("Voice always on (muted).", "Voice output muted.").replace("Voice always on.", "Voice output enabled."))),
         );
+        $("plainStatus").replaceChildren(
+          ...(cc.plain_status || []).map(line => el("span", line)));
         const vox = $("ccVox");
         const on = cc.voice_on && !cc.voice_muted;
         vox.textContent = on ? "VOX ● ENABLED" : "VOX ○ MUTED/OFF";
@@ -2445,6 +2454,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const line = document.createElement("div"); line.className = "meta";
           line.textContent = `#${row.id} ${row.kind} [${row.state}] ${row.body} — ${row.note}`;
           box.appendChild(line);
+          const card = row.attempt && row.attempt.approval_card;
+          if (card) {
+            const detail = document.createElement("div");
+            detail.className = "meta";
+            detail.textContent =
+              "Signing authorises exactly: " + card.job_type + " " +
+              card.payload_canonical + " · payload " +
+              String(card.payload_hash).slice(0, 16) + "… · envelope " +
+              String(card.envelope_hash).slice(0, 16) + "… · nonce " +
+              String(card.nonce).slice(0, 8) + "… · expires " +
+              new Date(card.expires_at * 1000).toLocaleString();
+            box.appendChild(detail);
+          }
           const acts = row.state === "pending"
             ? [["approvePending", "APPROVE (OWNER)"]]
             : [["mark_done","MARK DONE"],["mark_failed","MARK FAILED"],

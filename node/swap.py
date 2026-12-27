@@ -15,6 +15,7 @@ cycle. A chat demand arriving between renders preempts the rest
 of the batch (remaining renders stay queued for the next cycle).
 """
 
+import threading
 import time
 
 STATES = ("chat-loaded", "unloading", "rendering", "reloading",
@@ -34,6 +35,7 @@ class SwapOrchestrator:
         self.loaded_model = None
         self.last_error = ""
         self.cycles = 0
+        self._gpu_lock = threading.RLock()  # one GPU tenant (Gemini #1)
         self.swaps = 0
 
     def status(self):
@@ -53,6 +55,10 @@ class SwapOrchestrator:
         return "no chat model loaded · GPU free"
 
     def ensure_chat(self, model):
+        with self._gpu_lock:
+            return self._ensure_chat(model)
+
+    def _ensure_chat(self, model):
         """Load `model` for chat if not already resident. Explicit
         selection only — switching models is the caller's choice."""
         if self.state == "chat-loaded" and self.loaded_model == model:
@@ -84,6 +90,10 @@ class SwapOrchestrator:
         self.swaps += 1
 
     def run_renders(self, render_fns, chat_model=None, chat_demand=None):
+        with self._gpu_lock:
+            return self._run_renders(render_fns, chat_model, chat_demand)
+
+    def _run_renders(self, render_fns, chat_model=None, chat_demand=None):
         """Run a batch of renders under one swap cycle.
 
         render_fns: list of callables, each returns a result.

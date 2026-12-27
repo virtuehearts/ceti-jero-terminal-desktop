@@ -23,6 +23,8 @@ def claim(root, job):
     path = root / "node-state" / "claims.sqlite"
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, timeout=15)) as db, db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA busy_timeout=15000")
         db.execute("""CREATE TABLE IF NOT EXISTS claims(
             proposer TEXT NOT NULL, nonce TEXT NOT NULL, ref TEXT UNIQUE,
             PRIMARY KEY(proposer,nonce))""")

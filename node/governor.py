@@ -12,6 +12,7 @@ import time
 TEMP_PAUSE_C = 85
 TEMP_RESUME_C = 78
 POWER_PAUSE_W = 115
+SPILL_HEADROOM_MB = 192  # WDDM spills silently near full VRAM
 
 
 def parse_nvidia_smi_full(text):
@@ -83,6 +84,14 @@ def decide(reading, *, hour=None, was_paused=False,
     if temp is not None and temp >= limit:
         pause = True
         reasons.append(f"GPU {temp:.0f}C >= {limit}C — render pause")
+    used, total = gpu.get("vram_used_mb"), gpu.get("vram_total_mb")
+    spill = bool(used is not None and total
+                 and used >= total - SPILL_HEADROOM_MB)
+    if spill:
+        pause = True
+        reasons.append(
+            f"VRAM {used}/{total} MB — spill tripwire, render pause "
+            "(Windows shared-memory spill stalls chat)")
     if power is not None and power >= power_pause:
         pause = True
         reasons.append(f"GPU power {power:.0f}W >= {power_pause}W — render pause")
@@ -102,7 +111,8 @@ def decide(reading, *, hour=None, was_paused=False,
     return {"preset": preset, "pause_renders": pause,
             "reasons": reasons, "temp_c": temp, "power_w": power,
             "on_battery": on_battery,
-            "battery_pct": reading.get("battery_pct")}
+            "battery_pct": reading.get("battery_pct"),
+            "spill_risk": spill}
 
 
 def status_lines(reading=None, decision=None):

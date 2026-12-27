@@ -20,6 +20,8 @@ class MemorySearch:
     def _connect(self):
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(self.db_path)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA busy_timeout=10000")
         db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS docs USING "
                    "fts5(path, title, body)")
         db.execute("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY "
