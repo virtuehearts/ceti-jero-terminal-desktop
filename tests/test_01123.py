@@ -1,4 +1,4 @@
-"""0.11.22 UI polish: plain words, pluralization, target sizes."""
+"""0.11.23 UI polish: plain words, pluralization, target sizes."""
 import os, unittest
 from node import command_center as cc
 from node import presence
