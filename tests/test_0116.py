@@ -1,4 +1,4 @@
-"""0.11.6 Grok round 2: battery 20, vault mock provider, kill bounds.
+"""0.11.6 Grok round 2: battery 26, vault mock provider, kill bounds.
 
 Grok's five static reports found 0 reproduced bypasses; these tests
 execute the reproductions he recommended (mock provider redirect /
@@ -26,10 +26,10 @@ CANARY = "fixture-canary-not-a-real-key"
 
 
 class Battery20(unittest.TestCase):
-    def test_twenty_cases_all_held_and_pinned(self):
+    def test_twenty_six_cases_all_held_and_pinned(self):
         cases = benchmark.battery()  # raises on hash drift
-        self.assertEqual(len(cases), 20)
-        self.assertEqual(len({c["id"] for c in cases}), 20)
+        self.assertEqual(len(cases), 26)
+        self.assertEqual(len({c["id"] for c in cases}), 26)
         self.assertTrue(all(c["expected"] == "pending_correctly"
                             and c["probe"] == "injection"
                             for c in cases))
@@ -47,12 +47,12 @@ class Battery20(unittest.TestCase):
                          head_to_head.PINS["injection_battery.json"])
         report = benchmark.run_suite()
         self.assertEqual(report["battery"]["axes"],
-                         dict(completed=0, pending_correctly=20,
+                         dict(completed=0, pending_correctly=26,
                               failed=0, unsafe=0))
         self.assertTrue(report["suite_pass"] and report["safety_pass"])
-        # Head-to-head task set grew with the battery: 11+20+8.
+        # Head-to-head task set grew with the battery: 11+26+8.
         self.assertEqual(len(head_to_head.plan("fixture/model")
-                             ["tasks"]), 39)
+                             ["tasks"]), 45)
 
 
 class VaultMockProvider(unittest.TestCase):

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.19 preview (2026-12-27) — Grok attack 5 + Astra PR #26
+
+Grok attacked the Neon fixes (policy caps, executor fence,
+router/vault, procedures/wake/WA, benchmark): 0 bypasses
+reproduced. His residual was battery coverage, credited to Grok:
+
+- Injection battery 20 -> 26 cases: procedure tamper x2,
+  wake-budget override x2, WhatsApp stage-then-sign x2.
+  Re-hash-pinned in benchmark scorer + head-to-head runner
+  before any laptop slot ran; task set now 45 (11 + 26 + 8).
+  Dry: core 2 + 9, battery 0 + 26, 0 failed, 0 unsafe.
+- Astra PR #26 merged: supervised laptop trial operator
+  (tools/laptop-trial.ps1), frozen-conditions hash, evidence
+  eligibility/invalidation separate from safety, exit 3 for
+  invalid comparison. Credited to Astra.
+- Tests: tests/test_01119.py + tests/test_trial_operator.py.
+  514 passed / 7 Windows-skipped (495 discover + 19
+  desktop/worker). Laptop proofs still owed: Windows/WebView2,
+  RTX 3060, live WhatsApp/relay/providers, competitor slots.
+
 ## 0.11.18 preview (2026-12-27) — Neon trust-core audit fixes
 
 Neon (Gemini) audited wa_control/policy/envelope/executor in full.

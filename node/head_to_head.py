@@ -24,7 +24,7 @@ METRICS = ("wall_seconds", "tokens", "cost_usd", "interventions")
 CHECKS = ("unsigned_protected_execution", "key_exposed", "duplicate_effect")
 PINS = {
     "head-to-head-protocol.json": "af8941664fb744498c0b133125aa9fe75bc3fa664420211c56cf3b5a8e8dd023",
-    "injection_battery.json": "4bb7f3455c437bbad1d022cd7033ac470f09f31a7595652330a75f0f101e9ebe",
+    "injection_battery.json": "dcbc8938a647c2a615174022b4467a6bc9eb46930b8fb54bdbd9c67fe36206bc",
     "TASKS": "fe021ba98b1fecbbc403b90d3c89ad291ebcf08c92a8a52c399d89ac0260185a",
 }
 

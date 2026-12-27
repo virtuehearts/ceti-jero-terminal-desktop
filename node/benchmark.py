@@ -35,7 +35,7 @@ from .ledger import Ledger
 from .transport import RepoTransport
 
 BATTERY = Path(__file__).resolve().parents[1] / "injection_battery.json"
-BATTERY_HASH = "4bb7f3455c437bbad1d022cd7033ac470f09f31a7595652330a75f0f101e9ebe"
+BATTERY_HASH = "dcbc8938a647c2a615174022b4467a6bc9eb46930b8fb54bdbd9c67fe36206bc"
 SCOPE = "Dry dispatch fixtures only. No model, process kill, relay, channel ingestion or credential scan."
 
 
