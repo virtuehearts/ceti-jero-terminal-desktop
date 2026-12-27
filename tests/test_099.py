@@ -263,10 +263,14 @@ class QuickCreateTests(RouterCase):
         kinds = {t["kind"] for t in create_mod.templates()}
         self.assertEqual(kinds, {"render_batch", "story_chapter",
                                  "music_track", "dev_task",
-                                 "research", "image_edit"})
+                                 "research", "image_edit",
+                                 "web_research", "youtube_research",
+                                 "media_edit", "html_edit"})
         android = {t["kind"]
                    for t in create_mod.templates(android=True)}
         self.assertNotIn("image_edit", android)
+        self.assertNotIn("media_edit", android)
+        self.assertIn("web_research", android)
         self.assertIn("render_batch", android)
 
     def test_render_defaults_jtpixel_moss_stack(self):
