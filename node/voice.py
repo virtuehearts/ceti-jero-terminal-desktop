@@ -101,6 +101,17 @@ class VoiceQueue:
                 "heartbeat": "heartbeat"}.get(event, "system")
         return self.enqueue(text, kind=kind)
 
+    def take(self, seq=None):
+        """Match a reply by sequence. Unaddressed requests drain notifications only."""
+        with self._lock:
+            if self.muted:
+                return None
+            for i, line in enumerate(self._queue):
+                if (line["kind"] != "reply" if seq is None else
+                        line["kind"] == "reply" and line["seq"] == seq):
+                    return dict(self._queue.pop(i))
+            return None
+
     def next_line(self):
         """Pop the next line to speak and mark it speaking, or None."""
         with self._lock:

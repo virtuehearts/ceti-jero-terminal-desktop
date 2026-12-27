@@ -46,12 +46,25 @@ def voice_clip(path):
     return dict(meta, src=inline(path, "audio/wav"))
 
 
-def _synthesize_voice(text):
+from node.speech import Resident
+import atexit
+
+
+def _voice_command():
+    python = RUN / "voice" / "Scripts" / "python.exe"
+    if not python.is_file():
+        raise RuntimeError("Voice not paired. Install Voice first.")
+    return [python, "-I", "-u", ROOT / "speak.py"]
+
+
+SPEECH = Resident(_voice_command)
+atexit.register(SPEECH.interrupt, close=True)
+
+
+def _synthesize_voice(text, env=None):
     WORK.mkdir(exist_ok=True)
-    out = WORK / voice_output.clip_filename(time.time() * 1000)
-    run([addon("voice"), "-I", ROOT / "speak.py", out],
-        "Synthesizing Mya-03", data=text[:700])
-    return voice_clip(out)
+    out = WORK / voice_output.clip_filename(time.time_ns() // 1000)
+    return voice_clip(SPEECH.submit(text, out, env).result())
 
 
 VOICE = VoiceQueue(synthesize=_synthesize_voice)
@@ -60,6 +73,11 @@ VOICE = VoiceQueue(synthesize=_synthesize_voice)
 # number. Supervisor owns the Baileys process; control handler signs
 # proposals/decisions only through policy tiers (fail closed).
 _WA = None
+
+
+def voice_status():
+    return dict(VOICE.status(), speaking=bool(SPEECH.playing),
+                playback=SPEECH.last_event)
 
 
 def whatsapp_bridge():
@@ -1060,10 +1078,16 @@ def handle(d):
     if a == "chat":
         reply = agent(d)
         if reply.get("text"):
-            VOICE.enqueue(reply["text"], kind="reply")
-        return dict(reply, voice=VOICE.status())
+            reply["voice_seq"] = VOICE.enqueue(reply["text"], kind="reply")["seq"]
+        return dict(reply, voice=voice_status())
+    if a == "voiceAck":
+        name = voice_output.safe_clip_path(WORK, d["filename"])
+        if not name.is_file():
+            raise ValueError("Unknown voice clip")
+        SPEECH.ack(name.name, d["event"])
+        return {"ok": True}
     if a == "voiceStatus":
-        return VOICE.status()
+        return voice_status()
     if a == "voiceControl":
         if "muted" in d:
             VOICE.set_muted(d["muted"])
@@ -1071,15 +1095,17 @@ def handle(d):
             VOICE.set_always_on(d["always_on"])
         if "volume" in d:
             VOICE.set_volume(d["volume"])
-        if d.get("interrupt"):
-            VOICE.interrupt()
-        return VOICE.status()
+        if d.get("interrupt") or VOICE.muted:
+            VOICE.interrupt(keep_urgent=False)
+            SPEECH.interrupt()
+        return voice_status()
     if a == "voiceNext":
-        line, audio = VOICE.speak_next()
+        line = VOICE.take(d.get("seq"))
+        audio = _synthesize_voice(line["text"]) if line else None
         clip = audio if isinstance(audio, dict) else (
             {"src": audio} if audio else None)
         return {"line": line, "clip": clip,
-                "src": (clip or {}).get("src"), "voice": VOICE.status()}
+                "src": (clip or {}).get("src"), "voice": voice_status()}
     if a == "voiceClip":
         path = voice_output.safe_clip_path(WORK, d.get("name", ""))
         if not path.is_file():
@@ -1103,18 +1129,10 @@ def handle(d):
     if a == "gallery":
         return gallery()
     if a == "voice":
-        WORK.mkdir(exist_ok=True)
-        out = WORK / voice_output.clip_filename(time.time() * 1000)
         env = os.environ.copy()
         if d.get("hf"):
             env["HF_TOKEN"] = d["hf"]
-        run(
-            [addon("voice"), "-I", ROOT / "speak.py", out],
-            "Synthesizing Mya-03",
-            env=env,
-            data=d["text"][:700],
-        )
-        clip = voice_clip(out)
+        clip = _synthesize_voice(d["text"], env)
         return dict(clip, clip=clip)
     if a == "save":
         with safe(d["name"]).open("x", encoding="utf8") as f:
@@ -1176,7 +1194,7 @@ def command_center_state():
     images = [p for p in WORK.iterdir()
               if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")] \
         if WORK.exists() else []
-    voice = VOICE.status()
+    voice = voice_status()
     state = {
         "pending": sum(1 for p in proposals
                        if p.get("envelope_hash") not in decided
@@ -1245,7 +1263,7 @@ class Bridge:
 
         ident = identity_status(station.home / "identity.dat")
         return dict(station.listing(), plan=lastplan,
-                    identity=ident, voice=VOICE.status(),
+                    identity=ident, voice=voice_status(),
                     command_center=command_center_state())
 
     def briefing(self):
@@ -1253,7 +1271,7 @@ class Bridge:
         by the voice queue). Returns the lines for display."""
         state = command_center_state()
         VOICE.enqueue(" ".join(state["briefing"]), kind="system")
-        return dict(lines=state["briefing"], voice=VOICE.status(),
+        return dict(lines=state["briefing"], voice=voice_status(),
                     command_center=state)
 
     def manage(self, d):
@@ -1322,7 +1340,7 @@ class Bridge:
             "musicPresetSave",
             "musicPresetList",
             "voiceClip",
-            "voiceStatus",
+            "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
         ):
             try:
                 return handle(d)
