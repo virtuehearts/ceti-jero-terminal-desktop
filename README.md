@@ -19,12 +19,14 @@ paired / not connected.
 
 | **317/317** | **2 + 9** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests passing (298 node/harness + 19 desktop/worker) | benchmark dry: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| 0.11.1 baseline tests (298 node/harness + 19 desktop/worker) | benchmark dry: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
-Honest claim today: **safer, and built for the RTX 6 GB / 16 GB
-bubble.** "Better general agent than Hermes/NanoClaw" is not
-claimed until the pre-registered same-model laptop head-to-head
-([HEAD-TO-HEAD-PROTOCOL.md](HEAD-TO-HEAD-PROTOCOL.md)) is ledgered.
+The dry suite checks dispatch with fixture handlers. The separate frozen
+battery contains eight protected requests. Neither set measures a model,
+a relay, a process kill, channel ingestion or credential exposure. Run
+**Benchmark (dry)** before opening the comparison or exporting the latest
+ledger-verified report. Comparative safety and performance remain unmeasured
+under the [frozen protocol](HEAD-TO-HEAD-PROTOCOL.md).
 
 ## Two branches, one identity
 

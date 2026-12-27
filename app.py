@@ -312,25 +312,42 @@ def governor_status():
             "lines": governor.status_lines(reading, verdict)}
 
 
+_bench_lock = threading.Lock()
+
+
+def _benchmark_ledger():
+    from node.ledger import Ledger
+    return Ledger(NODE_ROOT / "node-state" / "ledger.jsonl")
+
+
 def benchmark_run(mode="dry"):
+    from node import benchmark as bench, policy
+    with _bench_lock:
+        report = bench.run_suite(mode=mode, ledger=_benchmark_ledger(),
+                                 policy=policy.load_policy(ROOT / "node" / "policy.json"))
+        bench.save_report(report, RUN / "benchmarks.jsonl")
+        return report
+
+
+def _last_benchmark():
     from node import benchmark as bench
-    if mode != "dry":
-        raise ValueError("live benchmark runs on the laptop with "
-                         "real handlers — dry suite here")
-    report = bench.run_suite(signed_dispatch(), mode="dry")
-    bench.save_report(report, RUN / "benchmarks.jsonl")
-    return report
+    return bench.latest(RUN / "benchmarks.jsonl", _benchmark_ledger())
 
 
 def comparison_data():
     from node import comparison as comp
-    report = benchmark_run("dry")
-    return comp.comparison(report)
+    with _bench_lock:
+        return comp.comparison(_last_benchmark())
 
 
 def benchmark_export(fmt="json"):
+    with _bench_lock:
+        return _export_last(fmt)
+
+
+def _export_last(fmt):
     from node import benchmark as bench, comparison as comp
-    report = benchmark_run("dry")
+    report = _last_benchmark()
     out = RUN / f"benchmark-011.{fmt}"
     bench.export_report(report, out, fmt)
     comp_out = RUN / f"head-to-head-011.{fmt}"
