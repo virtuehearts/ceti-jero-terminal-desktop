@@ -1424,8 +1424,8 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <b>Pocket TTS · CPU</b>
           <h1>Mya-03 voice</h1>
           <p>
-            The original CETI voice reference is included. Synthesis installs
-            CPU Torch and Pocket TTS on first use. Voice conditioning may
+            The original CETI voice reference is included. Run Install Voice.cmd for
+            CPU Torch and Pocket TTS. Voice conditioning may
             require access to Kyutai's gated weights.
           </p>
           <button id="listen">Play original sample</button
@@ -2194,7 +2194,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if(!api||busy)return;
         try{
           const r=await api.execute({action:"voiceNext"});
-          if(r.error||!r.clip||!msgs[index])return;
+          if(r.error)return notice(r.error); if(!r.clip||!msgs[index])return;
           msgs[index].voice=clipMeta(r.clip);
           if(r.clip.src)msgs[index].voice.src=r.clip.src;
           draw();await persist();

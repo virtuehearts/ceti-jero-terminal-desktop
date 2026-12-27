@@ -21,8 +21,8 @@ Artwork produced with a custom model via MGPU.
 Windows release: double-click `Start CETI - Jero-terminal.cmd`
 (or `Background worker.cmd`); `setup.ps1` creates the private
 `runtime/env` venv and installs the pinned `requirements.txt`
-into it — no global installs. Existing installs re-run setup
-automatically (ready marker `ready091`).
+into it — no global installs. Launchers validate installed packages
+and repair stale installations automatically. See [Windows setup](WINDOWS-SETUP.md) for the separate Voice, Kaggle and WhatsApp installers.
 
 Linux/macOS/headless (e.g. a Codespace), exact steps:
 
@@ -33,8 +33,8 @@ python3 -m venv .venv
 ```
 
 `requirements.txt` pins `cryptography` + `segno` (and `pywebview`
-on Windows only, for the desktop window). Voice/Kaggle addons
-(torch, pocket-tts, kaggle) install on first use into their own
+on Windows only, for the desktop window). Optional Voice and Kaggle components
+are installed separately into their own
 private envs under `runtime/` — they are not base requirements.
 
 Serving: desktop mode renders in a pywebview window and serves
@@ -391,7 +391,7 @@ Route picked by Jero (2026-12-26): **linked-device bridge, QR scan,
 his number** — wired in 0.5.1. `bridge/whatsapp/bridge.mjs` runs
 Baileys 6.7.18 (pinned, lockfile committed; pure WebSocket protocol,
 no headless Chrome — whatsapp-web.js was rejected for the Chromium
-download/RAM/brittleness) under a private Node 22.14.0 that setup
+download/RAM/brittleness) under a private Node 22.14.0 that Install WhatsApp.cmd
 installs hash-verified into `runtime/node` — no global installs.
 `node/wa_bridge.py` supervises it (pairing states, reconnect/backoff,
 logout/unpair); `node/wa_control.py` handles messages (allowlist =
