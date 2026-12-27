@@ -15,6 +15,7 @@ from pathlib import Path
 from . import heartbeat as hb
 from . import envelope as envelope_mod
 from . import planner
+from . import policy as policy_mod
 
 # Allowlisted tools: name -> job type + tier note. Handlers are the
 # executor's allowlist interfaces; drive_sync/whatsapp_notify are
@@ -61,17 +62,33 @@ def run_once(root, identity, transport, ledger=None, goal=None,
     proposals = transport.proposals()
     decisions = transport.decisions()
     decided = {d["envelope_hash"] for d in decisions}
-    pending = sum(1 for p in proposals
-                  if p["envelope_hash"] not in decided)
-    due = scheduler.tick(now=now) if scheduler else []
-    ledger_ok = True
+    rejected = {d["envelope_hash"] for d in decisions
+                if d.get("verdict") == "reject"}
+    done = {r["envelope_hash"] for r in transport.results()
+            if r.get("status") == "done"
+            and not (r.get("detail") or {}).get("dry_run")}
+    # Pending approvals != queued work (Astra #11): approvals wait on
+    # a decision; queued work is auto/approved and not yet done.
+    pending = queued = 0
+    for prop in proposals:
+        h = prop["envelope_hash"]
+        if h in done or h in rejected:
+            continue
+        tier, _ = policy_mod.classify(prop)
+        if tier != "auto" and h not in decided:
+            pending += 1
+        else:
+            queued += 1
+    due = scheduler.tick(now=now, dry_run=dry_run) if scheduler else []
+    ledger_ok = None  # unknown until a ledger is supplied+verified
     if ledger is not None:
         ledger_ok, _ = ledger.verify()
-    record = hb.beat(pending=pending, queued=pending, due=len(due),
+    record = hb.beat(pending=pending, queued=queued, due=len(due),
                      ledger_ok=ledger_ok, disk_path=str(root), now=now)
     store = hb.HeartbeatStore(root / "node-state" / "heartbeat.json")
     previous = store.load()
-    store.save(record)
+    if not dry_run:
+        store.save(record)  # preview mutates nothing (Astra #4)
     report["heartbeat"] = record
     report["surface"] = hb.material_change(previous, record)
     report["due_schedules"] = due
@@ -84,7 +101,8 @@ def run_once(root, identity, transport, ledger=None, goal=None,
                 cost=spec["cost"], now=now,
                 depends_on=[hashes[step] for step in spec["depends_on"]])
             hashes[spec["step"]] = envelope["envelope_hash"]
-            transport.put_proposal(envelope)
+            if not dry_run:
+                transport.put_proposal(envelope)
             report["planned"].append({
                 "step": spec["step"],
                 "hash": envelope["envelope_hash"][:12] + "...",

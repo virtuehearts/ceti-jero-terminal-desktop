@@ -59,6 +59,10 @@ class RepoTransport:
         return matches[-1] if matches else None
 
     def pending(self):
-        """Proposals with no result yet."""
-        done = {r.get("envelope_hash") for r in self.results()}
+        """Proposals with no terminal live result yet. Dry-run
+        receipts (status dry-run, or legacy done+dry_run detail) do
+        not consume a job (Astra #4)."""
+        done = {r.get("envelope_hash") for r in self.results()
+                if r.get("status") in ("done", "failed", "rejected")
+                and not (r.get("detail") or {}).get("dry_run")}
         return [p for p in self.proposals() if p.get("envelope_hash") not in done]

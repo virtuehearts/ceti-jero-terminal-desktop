@@ -20,6 +20,9 @@ MODEL = MODEL_9B  # 0.9: 9B default, 4B fast fallback (explicit)
 LOCAL_MODELS = {"heretic-9b": MODEL_9B, "heretic": MODEL_4B}
 loaded_model = None
 swap_state = "idle-unloaded"
+last_load = None       # {cpu,gpu,model_key,residency} for recovery
+_pending_reload = None  # batch renders: reload once at the end
+NODE_ROOT = Path(os.environ.get("CETI_NODE_ROOT", str(ROOT)))
 MOSS = next(k for k in ASSETS if k.endswith("Q8_0.gguf") and k.startswith("MOSS"))
 ENC = next(k for k in ASSETS if k.startswith("Qwen3.5"))
 IMAGE = [MOSS, ENC, "tokenizer/tokenizer.json", "vae/flux2-vae.safetensors"]
@@ -113,6 +116,31 @@ def whatsapp_bridge():
         pause=set_pause(True), resume=set_pause(False))
     _WA = WhatsAppBridge(root=ROOT, control=control)
     return _WA
+def signed_dispatch():
+    """Unified signed execution path (0.9.2, Astra #1)."""
+    from node import policy as policy_mod
+    from node.dispatch import SignedDispatch
+    from node.identity import Identity
+    from node.ledger import Ledger
+    from node.transport import RepoTransport
+    if station is None:
+        raise ValueError("node identity unavailable; job not run unsigned")
+    identity = Identity.load(station.home / "identity.dat")
+    return SignedDispatch(
+        identity, RepoTransport(NODE_ROOT),
+        policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
+        ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"))
+
+
+def dispatch_job(job_type, payload, cost, handler, local_owner=True):
+    detail, envelope, result = signed_dispatch().run(
+        job_type, payload, cost, handler, local_owner=local_owner)
+    if isinstance(detail, dict):
+        detail = dict(detail, envelope_hash=envelope["envelope_hash"],
+                      result_hash=result["result_hash"])
+    return detail
+
+
 SYSTEM = (
     """You are Mya, living inside this desktop system on Jero's laptop at Darknet.ca Labs,
 Toronto — a version of Mya on his own iron, awake 24/7, his co-sysop. Speak warmly,
@@ -373,8 +401,8 @@ def research(query, opts):
 
 
 def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
-    global proc, port, auth, mode, loaded_model, swap_state
-    if proc and proc.poll() is None and mode == (cpu, gpu, model_key):
+    global proc, port, auth, mode, loaded_model, swap_state, last_load
+    if proc and proc.poll() is None and mode == (cpu, gpu, model_key, residency):
         return
     unload()
     swap_state = "reloading"
@@ -384,7 +412,9 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     auth = secrets.token_hex(24)
-    mode = (cpu, gpu, model_key)
+    mode = (cpu, gpu, model_key, residency)
+    last_load = {"cpu": cpu, "gpu": gpu, "model_key": model_key,
+                 "residency": residency}
     from node.models import launch_args
     extra = launch_args(model_key, residency, cpu=cpu,
                         device=None if cpu else f"Vulkan{adapter(exe, gpu)}")
@@ -693,6 +723,10 @@ def addon(name):
     python = env / "python.exe"
     uv = RUN / "uv.exe"
     marker = env / "ready"
+    # Stale marker repair (Astra #13): marker without executable
+    # means reinstall, not trust.
+    if marker.exists() and not python.exists():
+        marker.unlink()
     if not marker.exists():
         if not python.exists():
             run(
@@ -717,95 +751,129 @@ def stamp():
 
 
 def render(d):
-    global lastplan, swap_state
+    """One GPU lifecycle (0.9.2, Astra #5): cancellation/failure/
+    cold success all restore an honest swap_state and reload the
+    original chat configuration (cpu/gpu/model/residency). Batch
+    callers pass defer_reload=True; reload happens once at batch end
+    via _pending_reload."""
+    global lastplan, swap_state, _pending_reload
+    check()  # cancelled before start: GPU state untouched
     was_loaded = loaded_model
+    restore = dict(last_load) if (was_loaded and last_load) else (
+        dict(_pending_reload) if _pending_reload else None)
     if was_loaded:
         progress(f"Freeing GPU — unloading {was_loaded} for MOSS; "
                  "reloading after the render")
         VOICE.enqueue("Freeing the GPU for your render. "
                       "I'll reload my chat model after.", kind="system")
     swap_state = "rendering"
-    unload()
-    swap_state = "rendering"
-    if station:
-        station.vectors.close()
-    check()
-    exe = binary("image")
-    model, encoder, tok, vae = map(fetch, IMAGE)
-    out = WORK / (stamp() + ".png")
-    plan = placement(d, exe)
-    from node import loras as loras_mod
+    result = None
+    try:
+        unload()
+        swap_state = "rendering"
+        if station:
+            station.vectors.close()
+        check()
+        exe = binary("image")
+        model, encoder, tok, vae = map(fetch, IMAGE)
+        out = WORK / (stamp() + ".png")
+        plan = placement(d, exe)
+        from node import loras as loras_mod
 
-    stack = loras_mod.stack_for_render(
-        ROOT, project=d.get("project"),
-        use_jtpixel=d.get("jtpixel"), weight=d.get("jtpixel_weight"))
-    prompt = d["prompt"]
-    if stack["enabled"]:
-        if stack["trigger"] not in prompt:
-            prompt = stack["trigger"] + ", " + prompt
-        prompt = prompt + " " + stack["prompt_tag"]
-    seed = secrets.randbelow(2147483647)
-    lastplan = " ".join(plan[:6])
-    check()
-    run(
-        [
-            exe,
-            "--diffusion-model",
-            model,
-            "--llm",
-            encoder,
-            "--tokenizer",
-            tok,
-            "--vae",
-            vae,
-            *plan,
-            "-s",
-            str(seed),
-            "-p",
-            prompt,
-            "-W",
-            "512",
-            "-H",
-            "512",
-            "--steps",
-            "30",
-            "--cfg-scale",
-            "3",
-            "-o",
-            out,
-        ],
-        "Rendering MOSS · 512 × 512",
-        7200,
-    )
-    if not out.is_file() or out.stat().st_size < 16:
-        raise ValueError("No output image. Check runtime/job.log.")
-    sidecar = {
-        "schema": "ceti-image-sidecar/1",
-        "image": out.name,
-        "prompt": d["prompt"],
-        "negative_prompt": d.get("negative", ""),
-        "seed": seed,
-        "model": MOSS,
-        "model_sha256": ASSETS[MOSS][1],
-        "sampler": {"size": "512x512", "cfg": 3, "steps": 30},
-        "created_at": int(time.time()),
-        "machine": station.identity["node_id"] if station else "",
-        "envelope_hash": d.get("envelope_hash", ""),
-        "loras": loras_mod.sidecar_records(stack),
-    }
-    out.with_suffix(".json").write_text(
-        json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
-    result = dict(src=inline(out, "image/png"), name=out.name,
-                  sidecar=sidecar)
-    if was_loaded:
-        progress(f"Render done — reloading {was_loaded}")
+        stack = loras_mod.stack_for_render(
+            ROOT, project=d.get("project"),
+            use_jtpixel=d.get("jtpixel"), weight=d.get("jtpixel_weight"))
+        prompt = d["prompt"]
+        if stack["enabled"]:
+            if stack["trigger"] not in prompt:
+                prompt = stack["trigger"] + ", " + prompt
+            prompt = prompt + " " + stack["prompt_tag"]
+        seed = secrets.randbelow(2147483647)
+        lastplan = " ".join(plan[:6])
+        check()
+        run(
+            [
+                exe,
+                "--diffusion-model",
+                model,
+                "--llm",
+                encoder,
+                "--tokenizer",
+                tok,
+                "--vae",
+                vae,
+                *plan,
+                "-s",
+                str(seed),
+                "-p",
+                prompt,
+                "-W",
+                "512",
+                "-H",
+                "512",
+                "--steps",
+                "30",
+                "--cfg-scale",
+                "3",
+                "-o",
+                out,
+            ],
+            "Rendering MOSS · 512 × 512",
+            7200,
+        )
+        if not out.is_file() or out.stat().st_size < 16:
+            raise ValueError("No output image. Check runtime/job.log.")
+        sidecar = {
+            "schema": "ceti-image-sidecar/1",
+            "image": out.name,
+            "prompt": d["prompt"],
+            "negative_prompt": d.get("negative", ""),
+            "seed": seed,
+            "model": MOSS,
+            "model_sha256": ASSETS[MOSS][1],
+            "sampler": {"size": "512x512", "cfg": 3, "steps": 30},
+            "created_at": int(time.time()),
+            "machine": station.identity["node_id"] if station else "",
+            "envelope_hash": d.get("envelope_hash", ""),
+            "loras": loras_mod.sidecar_records(stack),
+        }
+        out.with_suffix(".json").write_text(
+            json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
+        result = dict(src=inline(out, "image/png"), name=out.name,
+                      sidecar=sidecar)
+    except BaseException:
+        # Recovery on cancel/failure too — never stuck "rendering".
+        _pending_reload = None
+        if restore:
+            swap_state = "reloading"
+            try:
+                start(restore["cpu"], restore["gpu"],
+                      model_key=restore["model_key"],
+                      residency=restore["residency"])
+            except Exception:
+                swap_state = "failed"
+        else:
+            swap_state = "idle-unloaded"
+        raise
+    if d.get("defer_reload") and restore:
+        _pending_reload = restore
+        swap_state = "rendering"  # batch continues, GPU still MOSS
+        result["swap_deferred"] = True
+        return result
+    _pending_reload = None
+    if restore:
+        progress(f"Render done — reloading {restore['model_key']}")
+        swap_state = "reloading"
         try:
-            start(False, d.get("gpu", "auto"), model_key=was_loaded)
+            start(restore["cpu"], restore["gpu"],
+                  model_key=restore["model_key"],
+                  residency=restore["residency"])
         except Exception as exc:  # surfaced, never silent
             swap_state = "failed"
             result["swap_warning"] = f"chat reload failed: {exc}"
+    else:
+        swap_state = "idle-unloaded"
     return result
-
 
 def gallery():
     """Studio images with their JSON sidecars; legacy = unknown."""
@@ -989,7 +1057,16 @@ def handle(d):
         i = int(d["i"]) % 10
         return dict(src=inline(ROOT / "World/assets" / f"new{i}.webp", "image/webp"))
     if a == "vm":
-        return chamber.execute(d, RUN, ASSETS, fetch, cancel, progress)
+        return dispatch_job(
+            "qemu_worker",
+            {"task": "chamber guest", "vcpus": 1, "ram_mb": 2048,
+             "time_budget_minutes": max(1, int(d.get("seconds", 300)) // 60),
+             "model": "heretic", "code_sha256":
+             __import__("hashlib").sha256(
+                 str(d.get("code", "")).encode()).hexdigest()},
+            {"minutes": max(1, int(d.get("seconds", 300)) // 60)},
+            lambda env: chamber.execute(d, RUN, ASSETS, fetch,
+                                        cancel, progress))
     if a == "installVM":
         try:
             return {"text": str(chamber.qemu())}
@@ -1059,9 +1136,13 @@ def handle(d):
         )
     if a == "chat":
         reply = agent(d)
+        voice_line = None
         if reply.get("text"):
-            VOICE.enqueue(reply["text"], kind="reply")
-        return dict(reply, voice=VOICE.status())
+            voice_line = VOICE.enqueue(
+                reply["text"], kind="reply",
+                message_id=d.get("message_id"))
+        return dict(reply, voice=VOICE.status(),
+                    voice_seq=(voice_line or {}).get("seq"))
     if a == "voiceStatus":
         return VOICE.status()
     if a == "voiceControl":
@@ -1075,7 +1156,11 @@ def handle(d):
             VOICE.interrupt()
         return VOICE.status()
     if a == "voiceNext":
-        line, audio = VOICE.speak_next()
+        # Bound consumption (Astra #9): reply clips only by seq/kind;
+        # notifications drain separately, never onto a chat reply.
+        line, audio = VOICE.speak_next(
+            kind=d.get("kind"), seq=d.get("seq"),
+            message_id=d.get("message_id"))
         clip = audio if isinstance(audio, dict) else (
             {"src": audio} if audio else None)
         return {"line": line, "clip": clip,
@@ -1099,7 +1184,13 @@ def handle(d):
         status.pop("qr", None)  # payload stays server-side; image only
         return status
     if a == "image":
-        return render(d)
+        return dispatch_job(
+            "render_batch",
+            {"prompt": d.get("prompt", ""), "images": 1,
+             "project": d.get("project", ""),
+             "jtpixel": bool(d.get("jtpixel"))},
+            {"images": 1, "gpu_hours": 0.1},
+            lambda env: render(dict(d, envelope_hash=env["envelope_hash"])))
     if a == "gallery":
         return gallery()
     if a == "voice":
@@ -1121,6 +1212,16 @@ def handle(d):
             f.write(d["content"])
         return dict(text="Saved to Studio")
     if a in ("launch", "status", "output"):
+        if a == "launch":
+            return dispatch_job(
+                "kaggle_launch",
+                {"kernel": "", "user": d.get("user", ""),
+                 "gpu": bool(d.get("gpu")),
+                 "internet": bool(d.get("internet")),
+                 "code_sha256": __import__("hashlib").sha256(
+                     str(d.get("code", "")).encode()).hexdigest()},
+                {"gpu_hours": 2.0},
+                lambda env: kaggle(d))
         return kaggle(d)
     if a == "unload":
         unload()

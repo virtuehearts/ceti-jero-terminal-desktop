@@ -108,6 +108,28 @@ class Executor:
         tier, reasons = policy_mod.classify(envelope, self.policy)
         if envelope["job_type"] not in self.handlers:
             raise Refused(f"no handler wired for {envelope['job_type']}")
+        # Trusted denial stops every tier, including auto (Astra #3).
+        if decision is not None and decision.get("verdict") == "reject":
+            ok, problems = envelope_mod.verify_decision(decision, envelope)
+            if ok and policy_mod.denial_satisfies(decision, self.policy):
+                raise Refused("rejected by trusted approver "
+                              f"{decision.get('approver')}")
+            if tier == "auto":
+                reasons.append("untrusted rejection ignored")
+                decision = None
+        # Unverified free-cloud claim never dispatches (Astra #10):
+        # checked BEFORE the handler runs, not after.
+        if envelope["job_type"] == "cloud_inference":
+            payload, cost = envelope["payload"], envelope.get("cost") or {}
+            if cost.get("free_tier") and not policy_mod.is_free_route(
+                    payload.get("provider"), payload.get("model", "")):
+                raise Refused(
+                    f"cloud route {payload.get('provider')}/"
+                    f"{payload.get('model')} is not a verified free "
+                    "route; refusing before dispatch")
+            if not cost.get("free_tier") and not cost.get("max_spend_usd"):
+                raise Refused("cloud job needs a verified free route or "
+                              "an explicit max_spend_usd budget")
         if tier != "auto":
             if decision is None:
                 raise Refused(f"{tier}-tier job has no decision")
@@ -123,16 +145,25 @@ class Executor:
                 )
         for dep in envelope.get("depends_on", []):
             result = self.transport.result_for(dep) if self.transport else None
-            if not result or result.get("status") != "done":
+            # A dry-run receipt never fulfills a live dependency (#4).
+            if (not result or result.get("status") != "done"
+                    or (result.get("detail") or {}).get("dry_run")):
                 raise Refused(f"dependency {dep[:12]}... not done")
         return tier, reasons
 
     def execute(self, envelope, decision=None, now=None, handler_override=None):
         tier, reasons = self.check(envelope, decision, now=now)
-        if self.seen is not None:
+        if self.seen is not None and not self.dry_run:
             self.seen.check_and_mark(envelope)
         handler = handler_override or self.handlers[envelope["job_type"]]
         detail = handler(envelope)
+        if not self.dry_run and isinstance(detail, dict) \
+                and detail.get("dry_run"):
+            # Live poll with only dry handlers wired: refuse plainly,
+            # leave the job pending (Astra #1/#4).
+            raise Refused(
+                f"no live handler wired for {envelope['job_type']} "
+                "(dry-run interface only); job left pending")
         # Provider-switch refusal: a cloud handler must report the exact
         # provider+model from the signed envelope. No silent fallback.
         if envelope["job_type"] == "cloud_inference" and isinstance(detail, dict):
@@ -148,10 +179,15 @@ class Executor:
         detail["policy_reasons"] = reasons
         detail["dry_run"] = bool(self.dry_run or detail.get("dry_run"))
         result = envelope_mod.make_result(
-            self.identity, envelope, "done",
-            f"{envelope['job_type']} {'dry-run ' if detail['dry_run'] else ''}complete",
+            self.identity, envelope,
+            "dry-run" if detail["dry_run"] else "done",
+            f"{envelope['job_type']} {'dry-run preview' if detail['dry_run'] else 'complete'}",
             detail, now=now,
         )
+        if self.dry_run:
+            # Preview isolation (Astra #4): no result, no ledger, no
+            # nonce consumption — the real job stays executable once.
+            return result
         if self.transport is not None:
             self.transport.put_result(result)
         if self.ledger is not None:
@@ -168,7 +204,8 @@ class Executor:
                 result = self.execute(envelope, decision, now=now)
                 outcomes.append({"envelope": envelope["envelope_hash"],
                                  "job_type": envelope["job_type"],
-                                 "outcome": "done", "result": result["result_hash"]})
+                                 "outcome": result["status"],
+                                 "result": result["result_hash"]})
             except Refused as exc:
                 outcomes.append({"envelope": envelope["envelope_hash"],
                                  "job_type": envelope.get("job_type"),

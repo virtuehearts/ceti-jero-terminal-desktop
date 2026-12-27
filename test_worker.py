@@ -9,7 +9,9 @@ class Worker(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         paths = patch.multiple(
-            app, RUN=self.root, WORK=self.root, station=None, proc=None
+            app, RUN=self.root, WORK=self.root, NODE_ROOT=self.root,
+            station=None, proc=None, loaded_model=None,
+            last_load=None, _pending_reload=None, swap_state="idle-unloaded"
         )
         paths.start()
         self.addCleanup(paths.stop)
@@ -73,6 +75,45 @@ class Worker(unittest.TestCase):
         ):
             app.render(dict(prompt="test", gpu="0"))
             self.assertEqual(events, ["wait", "release", "render"])
+
+    def _render_mocks(self, run_side):
+        return (
+            patch.object(app, "binary", return_value="sd-cli"),
+            patch.object(app, "fetch", side_effect=lambda k: k),
+            patch.object(app, "run", side_effect=run_side),
+            patch.object(app, "placement", return_value=[]),
+        )
+
+    def test_render_cancel_before_start_keeps_state(self):
+        # Astra #5: cancelled before check -> not stuck rendering.
+        app.cancel.set()
+        with self.assertRaises(ValueError):
+            app.render(dict(prompt="x"))
+        self.assertNotEqual(app.swap_state, "rendering")
+        app.cancel.clear()
+
+    def test_render_cold_success_idle_and_failure_recovers(self):
+        def ok(args, *a, **k):
+            args[-1].write_bytes(b"not-a-real-image" * 2)
+            return ""
+        mocks = self._render_mocks(ok)
+        for m in mocks:
+            m.start(); self.addCleanup(m.stop)
+        app.render(dict(prompt="x", gpu="0"))
+        self.assertEqual(app.swap_state, "idle-unloaded")
+        # Failure with chat loaded: original config reload attempted.
+        app.loaded_model = "heretic"
+        app.last_load = {"cpu": True, "gpu": "1",
+                         "model_key": "heretic", "residency": "hybrid"}
+        starts = []
+        with patch.object(app, "run", side_effect=ValueError("boom")), \
+                patch.object(app, "start",
+                             side_effect=lambda *a, **k: starts.append((a, k))):
+            with self.assertRaises(ValueError):
+                app.render(dict(prompt="x", gpu="0"))
+        self.assertEqual(starts[0][0], (True, "1"))
+        self.assertEqual(starts[0][1]["residency"], "hybrid")
+        self.assertNotEqual(app.swap_state, "rendering")
 
     def test_schedule(self):
         self.s.control(dict(cmd="add", kind="image", items=["a", "b"]))

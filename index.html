@@ -2189,12 +2189,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         return ok;
       }
       async function autoVoice(msgs,index){
-        /* TTS always on: consume the queued reply line, attach its
-           clip to the message, play it. Muted queue -> no clip. */
-        if(!api||busy)return;
+        /* TTS always on: consume THIS reply's queued line by seq
+           (Astra #9) — briefings/notifications drain separately and
+           can never attach to a chat reply. Errors surface. */
+        if(!api||busy||!msgs[index])return;
         try{
-          const r=await api.execute({action:"voiceNext"});
-          if(r.error||!r.clip||!msgs[index])return;
+          const seq=msgs[index].voice_seq;
+          if(seq==null)return;
+          const r=await api.execute({action:"voiceNext",kind:"reply",seq});
+          if(r.error){notice("Voice unavailable: "+r.error);return;}
+          if(!r.clip)return;
+          if(r.line&&r.line.seq!==seq){
+            notice("Voice line mismatch; clip not attached.");return;}
           msgs[index].voice=clipMeta(r.clip);
           if(r.clip.src)msgs[index].voice.src=r.clip.src;
           draw();await persist();
@@ -2336,6 +2342,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               draft: a.draft,
               kind: a.kind,
               name: a.name,
+              voice_seq: a.voice_seq,
               at: Date.now(),
             });
             draw();
@@ -3048,6 +3055,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         try {
           const brief = await api.briefing();
           renderHome(brief.command_center);
+          /* Drain the spoken briefing as a system notification,
+             separate from chat reply clips (Astra #9). */
+          try{
+            const v=await api.execute(
+              {action:"voiceNext",kind:"system"});
+            if(v&&v.error)notice("Voice unavailable: "+v.error);
+            else if(v&&v.clip&&v.clip.src){
+              const au=new Audio(v.clip.src);au.play().catch(()=>{});
+            }
+          }catch(e){notice("Voice: "+(e.message||e));}
         } catch {}
         setInterval(board, 1600);
         setInterval(meter, 3000);

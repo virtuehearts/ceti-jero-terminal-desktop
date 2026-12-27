@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.9.2 preview (2026-12-26) — trust + execution reliability
+
+Astra (ChatGPT) engineering review of 0.9.1 filed 13 issues
+(#1-#13) with reproductions; verified against the files here —
+essentially all confirmed. This release fixes them. Credit:
+Astra for the review, issue evidence, and roadmap; fixes and
+tests here. Her parallel PRs #14 (installer), #15 (persistent
+speech), #16 (regression tests) are NOT merged in this release;
+#14 overlaps the optional-WhatsApp setup below and needs review
+against this diff.
+
+- #1 Unified execution: `node/dispatch.py` SignedDispatch —
+  desktop image/Kaggle/VM and background image/research jobs go
+  proposal -> policy -> denial check -> approval (auto / trusted /
+  local-owner recorded signed decision) -> handler once -> signed
+  result + ledger. No more independent desktop queue path.
+- #2 WhatsApp owner-only: protected/Jero-tier approvals never
+  sign from WhatsApp; approve stages local-owner review, confirm
+  signs nothing.
+- #3 Rejection persistence: signed rejection decisions satisfy
+  denial checks and block execution, including auto-tier jobs.
+- #4 Dry-run isolation: preview stores no result/ledger/nonce,
+  harness dry wake writes no proposals/heartbeat, scheduler
+  peek_due does not advance schedules.
+- #5 Render lifecycle: cancel-before-start untouched;
+  failure/cancel reloads original cpu/gpu/model/residency;
+  cold success transitions to idle-unloaded; batch defer_reload.
+- #6 WhatsApp worker budget/model fields fixed (60-minute worker
+  no longer classified unlimited).
+- #7 WhatsApp music honest "not paired" instead of reporting
+  playback from a detached in-memory player.
+- #8/#13 Optional WhatsApp install: core setup.ps1 needs no
+  Node/npm; `setup-whatsapp.ps1` separate; ready092 marker,
+  import verification, launchers check python.exe exists,
+  addon stale-marker repair.
+- #9 Voice binding: sequence/message-bound reply consumption,
+  notifications separate, synthesis failure surfaced, briefing
+  drains as system audio, never attached to a reply.
+- #10 Cloud verification: only verified free routes auto/Mya
+  tier; unverified NVIDIA/AMD free claims escalate to Jero;
+  executor refuses unverified free claim before handler.
+- #11 Heartbeat honesty: missing ledger reports unknown, not
+  healthy; pending approvals vs queued jobs separated.
+- #12 Release packaging allowlist: explicit permitted files,
+  output outside source enforced, Studio/jobs/archive excluded,
+  LoRA artifacts allowed from loras/.
+- Tests: tests/test_092.py (16) + updated old-behavior tests;
+  178 node/harness + 19 app/worker = 197/197 OK.
+- Laptop proof remaining: Windows setup/optional-component
+  install, live WhatsApp scan, RTX render-cancel recovery,
+  PocketTTS live speech.
+
 ## 0.9.1 preview (2026-12-26) — fresh-install fix
 
 Codespace clean-room test (2-core, Python 3.14.2, 8e140be):

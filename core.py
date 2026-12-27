@@ -285,8 +285,25 @@ class Station:
             self.current = row["id"]
         options = json.loads(row["options"])
         try:
+            # Unified signed dispatch (0.9.2, Astra #1): background
+            # jobs produce proposal/decision/result records, same
+            # path as desktop actions. Batch image jobs defer chat
+            # reload until the queue tail (Astra #5).
             if row["kind"] == "image":
-                note = a.render(dict(options, prompt=row["body"]))["name"]
+                with self.lock, self.db() as db:
+                    more = db.execute(
+                        "select count(*) from jobs where state='queued' "
+                        "and kind='image' and due<=?",
+                        (time.time(),)).fetchone()[0]
+                note = a.dispatch_job(
+                    "render_batch",
+                    {"prompt": row["body"], "images": 1,
+                     "project": options.get("project", "")},
+                    {"images": 1, "gpu_hours": 0.1},
+                    lambda env: a.render(dict(
+                        options, prompt=row["body"],
+                        envelope_hash=env["envelope_hash"],
+                        defer_reload=bool(more))))["name"]
             elif row["kind"] == "vm":
                 r = a.handle(dict(options, action="vm", code=row["body"]))
                 note = "QEMU-" + a.stamp() + ".md"
@@ -294,7 +311,11 @@ class Station:
                     "Exit " + str(r["rc"]) + "\n\n" + r["text"], "utf8"
                 )
             else:
-                note = a.research(row["body"], options)
+                note = a.dispatch_job(
+                    "research", {"topic": row["body"]},
+                    {"minutes": 30},
+                    lambda env: {"name": a.research(row["body"], options)}
+                    )["name"]
             state = "done"
         except Exception as exc:
             state = "failed"

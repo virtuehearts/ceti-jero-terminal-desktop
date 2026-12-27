@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.1 preview** · darknet.ca Labs · private repository
+**0.9.2 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -22,7 +22,9 @@ Windows release: double-click `Start CETI - Jero-terminal.cmd`
 (or `Background worker.cmd`); `setup.ps1` creates the private
 `runtime/env` venv and installs the pinned `requirements.txt`
 into it — no global installs. Existing installs re-run setup
-automatically (ready marker `ready091`).
+automatically (ready marker `ready092`). Core install needs no
+Node/WhatsApp: the linked-device bridge is an optional component
+(`setup-whatsapp.ps1`), so local chat installs clean without it.
 
 Linux/macOS/headless (e.g. a Codespace), exact steps:
 
@@ -383,16 +385,21 @@ queue render|kaggle|cloud|worker|research, schedule, gallery,
 model switch, voice on/off (`help` lists everything). Only Jero's
 registered number may stage intents; strangers are refused. A
 WhatsApp message never signs or executes by itself — jobs become
-signed proposals, approvals signed decisions, tiers unchanged;
-publish/spend/destructive need the explicit confirm step naming
-hash and tier.
+signed proposals, approvals signed decisions, tiers unchanged.
+Protected/Jero-tier actions (publish/spend/destructive/merge)
+can never be signed from WhatsApp — approve stages a local-owner
+review and confirm signs nothing; final approval happens locally
+in the app. Rejections are recorded signed decisions and block
+execution.
 
 Route picked by Jero (2026-12-26): **linked-device bridge, QR scan,
 his number** — wired in 0.5.1. `bridge/whatsapp/bridge.mjs` runs
 Baileys 6.7.18 (pinned, lockfile committed; pure WebSocket protocol,
 no headless Chrome — whatsapp-web.js was rejected for the Chromium
-download/RAM/brittleness) under a private Node 22.14.0 that setup
-installs hash-verified into `runtime/node` — no global installs.
+download/RAM/brittleness) under a private Node 22.14.0 installed
+hash-verified into `runtime/node` by the optional
+`setup-whatsapp.ps1` — core setup does not require it, and a
+WhatsApp dependency failure can no longer block local chat.
 `node/wa_bridge.py` supervises it (pairing states, reconnect/backoff,
 logout/unpair); `node/wa_control.py` handles messages (allowlist =
 paired number self-chat + explicit allowlist, strangers silent by

@@ -137,23 +137,23 @@ class TestCommands(ControlFixture):
         ok, problems = envelope_mod.verify_decision(decisions[0], env)
         self.assertTrue(ok, problems)
 
-    def test_publish_needs_confirm_step(self):
+    def test_publish_never_signs_over_whatsapp(self):
         env = envelope_mod.make_envelope(
             self.identity, "publish", {"target": "itch.io"})
         self.transport.put_proposal(env)
         self.trust("jero")
         reply = self.control.handle(event(
             f"approve {env['envelope_hash'][:16]}"))
-        self.assertIn("never signs from one message", reply["text"])
+        self.assertIn("local owner review", reply["text"])
         self.assertEqual(self.transport.decisions(), [])
         reply = self.control.handle(event(
             f"confirm {env['envelope_hash'][:16]}", msg_id="m2"))
-        self.assertIn("signed decision", reply["text"])
-        self.assertEqual(len(self.transport.decisions()), 1)
+        self.assertIn("does not sign", reply["text"])
+        self.assertEqual(self.transport.decisions(), [])
 
     def test_confirm_without_stage_and_expiry(self):
         reply = self.control.handle(event("confirm abc123def456"))
-        self.assertIn("Nothing staged", reply["text"])
+        self.assertIn("does not sign", reply["text"])
 
     def test_gallery_returns_image(self):
         self.control.context["gallery"] = lambda: (
@@ -294,7 +294,7 @@ class TestSupervisor(unittest.TestCase):
             status = bridge.start()
         finally:
             wa_bridge.find_node = orig
-        self.assertIn("Node runtime not found", status["error"])
+        self.assertIn("setup-whatsapp.ps1", status["error"])
 
 
 class TestRepoHygiene(unittest.TestCase):

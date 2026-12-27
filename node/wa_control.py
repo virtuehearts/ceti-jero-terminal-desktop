@@ -7,9 +7,10 @@ Trust model, unchanged from node/whatsapp.py and enforced here:
   from the laptop node identity; approve/reject become signed
   decisions ONLY if that identity is registered in policy
   trusted_approvers for the role (fail closed, plain reply otherwise).
-- publish/spend/destructive need a second explicit step: approve
-  stages and echoes hash + tier, confirm <hash> from the same sender
-  within the window signs. One message never signs them.
+- Protected (Jero-tier) approvals NEVER sign over WhatsApp
+  (0.9.2, Astra #2; AGENT.md standing rule): approve/confirm leave
+  them pending for explicit local owner review. Rejection is the
+  safe direction and may sign from any trusted approver.
 - Mya's own replies carry a marker and their ids are tracked, so the
   self-chat never loops.
 """
@@ -212,11 +213,12 @@ class WhatsAppControl:
             fn = self.context.get("music")
             if fn:
                 return fn(text)
-            from . import music as music_mod
-            if not hasattr(self, "_player"):
-                self._player = music_mod.PlayerState()
-            return music_mod.music_command(self._player, text) or \
-                "Try: music play · music next · tracks"
+            # No desktop audio callback registered: say so plainly
+            # instead of reporting playback from a detached in-memory
+            # player (Astra #7).
+            return ("Music control is not paired to desktop audio yet "
+                    "— nothing is playing from this message. Use the "
+                    "app player.")
         if cmd in ("pause", "resume"):
             fn = self.context.get(cmd)
             return fn() if fn else f"{cmd} noted."
@@ -243,7 +245,7 @@ class WhatsAppControl:
             cost = {"estimated_tokens": 20000, "free_tier": True}
         elif job_type == "qemu_worker":
             payload = {"task": task, "vcpus": 2, "ram_mb": 2048,
-                       "minutes": 60, "model": "local",
+                       "time_budget_minutes": 60, "model": "heretic",
                        "queued_via": "whatsapp"}
             cost = {"minutes": 60, "vcpus": 2, "ram_mb": 2048}
         elif job_type == "schedule":
@@ -299,39 +301,31 @@ class WhatsAppControl:
         if not ok:
             return "Envelope invalid: " + "; ".join(problems)
         tier, _ = policy_mod.classify(envelope, self.policy)
-        if envelope["job_type"] in whatsapp.NEVER_WHATSAPP and not confirm:
-            self.pending_confirms[envelope["envelope_hash"]] = {
-                "sender": normalize_number(sender), "verdict": verdict,
-                "reason": reason,
-                "expires": self.clock() + CONFIRM_WINDOW_SECONDS}
-            return (f"Staged {verdict} for {envelope['job_type']} "
-                    f"{envelope['envelope_hash'][:16]}… tier={tier}. "
-                    "This class never signs from one message. Reply "
-                    f"confirm {envelope['envelope_hash'][:16]} within "
-                    "10 minutes to sign, or ignore.")
+        if verdict == "approve" and policy_mod.is_protected(envelope, tier):
+            # Owner-only: WhatsApp stages intent, never signs (Astra #2).
+            return (f"Protected {envelope['job_type']} "
+                    f"{envelope['envelope_hash'][:16]}… tier={tier} "
+                    "stays pending for explicit local owner review on "
+                    "the laptop. WhatsApp cannot approve it; nothing "
+                    "was signed.")
         return self._sign(envelope, verdict, reason, tier)
 
     def _confirm(self, sender, prefix):
-        now = self.clock()
-        self.pending_confirms = {
-            h: c for h, c in self.pending_confirms.items()
-            if c["expires"] > now}
-        matches = [h for h in self.pending_confirms
-                   if h.startswith(prefix)]
-        if len(matches) != 1:
-            return ("Nothing staged for that hash (or it expired). "
-                    "approve <hash> first.")
-        staged = self.pending_confirms.pop(matches[0])
-        if staged["sender"] != normalize_number(sender):
-            return "Confirmation must come from the sender who staged it."
-        return self._decide(sender, prefix, staged["verdict"],
-                            staged["reason"], confirm=True)
+        # Confirm no longer signs anything (0.9.2): protected work
+        # needs local owner review; unprotected work uses approve.
+        return ("Confirm does not sign over WhatsApp. Protected "
+                "(Jero-tier) work needs explicit local owner review "
+                "on the laptop; other work: approve <hash>.")
 
     def _sign(self, envelope, verdict, reason, tier):
         role = "jero" if tier == "jero" else "mya"
         decision = envelope_mod.make_decision(
             self.identity, envelope, verdict, role, reason=reason)
-        if not policy_mod.decision_satisfies(decision, tier, self.policy):
+        satisfied = (policy_mod.denial_satisfies(decision, self.policy)
+                     if verdict == "reject" else
+                     policy_mod.decision_satisfies(decision, tier,
+                                                   self.policy))
+        if not satisfied:
             return (f"Not signed: this laptop identity "
                     f"({self.identity.node_id}) is not registered in "
                     f"trusted_approvers.{role}. Register it on the "

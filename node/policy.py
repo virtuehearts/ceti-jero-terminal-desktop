@@ -33,13 +33,14 @@ DEFAULT_POLICY = {
     },
 }
 
-# Free routes Jero already has. A cloud job is free-tier only when the
-# envelope says so AND the model is on the provider's free route; the
-# app's route definitions are the source of truth on the laptop.
+# Verified free routes only (0.9.2, Astra #10). An empty tuple means
+# NO model on that provider is verified free here — an envelope
+# asserting free_tier is not evidence. NVIDIA/AMD routes classify
+# Jero-tier until a specific model is verified and pinned below.
 FREE_CLOUD_MODELS = {
     "openrouter": ("openrouter/free",),
-    "nvidia": (),  # free-tier hosted models; model id set per job
-    "amd": (),     # Jero's own AMD deployment; no per-token charge
+    "nvidia": (),
+    "amd": (),
 }
 
 
@@ -191,17 +192,31 @@ def classify(envelope, policy=None):
 
 def _is_free_route(provider, model):
     known = FREE_CLOUD_MODELS.get(provider)
-    if known is None:
+    if not known:
         return False
-    if known:
-        return model in known
-    # nvidia/amd: free-tier is asserted in the envelope and checked
-    # against the laptop's route config at execution time.
-    return True
+    return model in known
+
+
+def is_free_route(provider, model):
+    return _is_free_route(provider, model)
+
+
+def is_protected(envelope, tier):
+    """Owner-only actions: never approvable over WhatsApp (0.9.2).
+    Evaluated from the classified tier + payload, not job-type names
+    alone, so policy elevations (merge, paid/unverified cloud,
+    over-cap) are covered too."""
+    payload = envelope.get("payload") or {}
+    return bool(
+        tier == "jero"
+        or envelope.get("job_type") in ("publish", "spend", "destructive",
+                                        "github_upload")
+        or payload.get("external_publish") or payload.get("destructive")
+        or payload.get("merge") or payload.get("push"))
 
 
 def decision_satisfies(decision, required_tier, policy=None):
-    """True when a verified decision's role covers the tier and the
+    """True when a verified APPROVAL's role covers the tier and the
     approver node id is trusted for that role (fail closed)."""
     if decision.get("verdict") != "approve":
         return False
@@ -210,3 +225,17 @@ def decision_satisfies(decision, required_tier, policy=None):
         return False
     trusted = (policy or DEFAULT_POLICY).get("trusted_approvers", {})
     return decision.get("approver") in trusted.get(role, [])
+
+
+def denial_satisfies(decision, policy=None):
+    """True when a verified REJECTION comes from any trusted approver
+    (0.9.2, Astra #3). Denial is the safe direction: a trusted mya or
+    jero approver can stop any tier, including auto. Previously
+    decision_satisfies required verdict=approve, so rejections could
+    never be recorded or honored."""
+    if decision.get("verdict") != "reject":
+        return False
+    trusted = (policy or DEFAULT_POLICY).get("trusted_approvers", {})
+    approver = decision.get("approver")
+    return any(approver in trusted.get(role, [])
+               for role in ("mya", "jero"))

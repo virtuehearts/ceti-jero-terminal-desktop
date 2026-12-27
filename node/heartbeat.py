@@ -17,7 +17,7 @@ DEFAULT_INTERVAL = 1800
 DISK_LOW_GB = 10
 
 
-def beat(pending=0, queued=0, due=0, ledger_ok=True, disk_path=".",
+def beat(pending=0, queued=0, due=0, ledger_ok=None, disk_path=".",
          now=None):
     now = int(time.time() if now is None else now)
     try:
@@ -29,8 +29,10 @@ def beat(pending=0, queued=0, due=0, ledger_ok=True, disk_path=".",
         attention.append(f"{pending} approval(s) pending")
     if due:
         attention.append(f"{due} schedule(s) due")
-    if not ledger_ok:
+    if ledger_ok is False:
         attention.append("ledger verify FAILED")
+    # ledger_ok=None means unverified/unknown — never reported healthy
+    # (Astra #11), but also not a failure alarm by itself.
     if free_gb is not None and free_gb < DISK_LOW_GB:
         attention.append(f"disk low: {free_gb} GB free")
     return {
@@ -39,6 +41,8 @@ def beat(pending=0, queued=0, due=0, ledger_ok=True, disk_path=".",
         "queued": queued,
         "due": due,
         "ledger_ok": ledger_ok,
+        "ledger_state": ("verified" if ledger_ok else
+                         "failed" if ledger_ok is False else "unknown"),
         "disk_free_gb": free_gb,
         "status": "attention" if attention else "ok",
         "attention": attention,

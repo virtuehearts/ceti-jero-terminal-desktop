@@ -17,8 +17,8 @@ def plan(goal):
     if kind == "kaggle":
         return [
             _spec("draft", "cloud_inference",
-                  {"provider": goal.get("draft_provider", "nvidia"),
-                   "model": goal.get("draft_model", ""),
+                  {"provider": goal.get("draft_provider", "openrouter"),
+                   "model": goal.get("draft_model", "openrouter/free"),
                    "task": "draft_notebook", "topic": goal["topic"]},
                   {"estimated_tokens": goal.get("draft_tokens", 8000),
                    "free_tier": True}),
@@ -42,10 +42,16 @@ def plan(goal):
                    "gpu_hours": goal.get("gpu_hours", 1.0)}),
         ]
     if kind == "research":
-        return [
+        specs = [
             _spec("research", "research",
                   {"topic": goal["topic"], "minutes": goal.get("minutes", 30)},
                   {"minutes": goal.get("minutes", 30)}),
+        ]
+        if not goal.get("cloud_summary"):
+            # 0.9.2 (Astra #10): local research stays local unless a
+            # cloud step is explicitly enabled in the goal.
+            return specs
+        return specs + [
             _spec("summarize", "cloud_inference",
                   {"provider": goal.get("provider", "openrouter"),
                    "model": goal.get("model", "openrouter/free"),

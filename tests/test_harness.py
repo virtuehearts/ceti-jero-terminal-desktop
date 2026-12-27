@@ -127,7 +127,10 @@ class HarnessTests(unittest.TestCase):
             self.assertIn(report["heartbeat"]["status"], ("ok", "attention"))
             self.assertTrue(report["planned"])
             self.assertIn("drive_sync", report["tools"])
-            self.assertTrue((root / "node-state" / "heartbeat.json").exists())
+            # Dry wake mutates nothing: no heartbeat file, no proposals.
+            self.assertFalse((root / "node-state" / "heartbeat.json").exists())
+            self.assertEqual(transport.proposals(), [])
+            self.assertIsNone(report["heartbeat"]["ledger_ok"])
 
 
 if __name__ == "__main__":

@@ -163,9 +163,17 @@ class PolicyTests(unittest.TestCase):
 
     def test_cloud_free_over_auto_cap_needs_mya(self):
         e = self.make("cloud_inference",
-                      {"provider": "nvidia", "model": "free-model"},
+                      {"provider": "openrouter", "model": "openrouter/free"},
                       {"estimated_tokens": 100000, "free_tier": True})
         self.assertEqual(self.tier(e), "mya")
+
+    def test_unverified_cloud_route_is_jero(self):
+        # Astra #10: asserted free_tier is not evidence.
+        for provider in ("nvidia", "amd"):
+            e = self.make("cloud_inference",
+                          {"provider": provider, "model": "free-model"},
+                          {"estimated_tokens": 100, "free_tier": True})
+            self.assertEqual(self.tier(e), "jero", provider)
 
     def test_cloud_over_mya_cap_escalates_to_jero(self):
         e = self.make("cloud_inference",
@@ -221,8 +229,9 @@ class ExecutorTests(unittest.TestCase):
             {"provider": "openrouter", "model": "openrouter/free"},
             cost={"estimated_tokens": 5000, "free_tier": True}, now=NOW)
         result = self.executor.execute(e, now=NOW + 5)
-        self.assertEqual(result["status"], "done")
+        self.assertEqual(result["status"], "dry-run")
         self.assertTrue(result["detail"]["dry_run"])
+        self.assertEqual(self.transport.results(), [])  # preview only
         self.assertEqual(result["detail"]["provider"], "openrouter")
 
     def test_mya_tier_needs_trusted_decision(self):
@@ -246,9 +255,14 @@ class ExecutorTests(unittest.TestCase):
     def test_replay_refused(self):
         e = env.make_envelope(self.laptop, "research", {"topic": "x"},
                               cost={"minutes": 10}, now=NOW)
+        live = Executor(self.laptop, self.transport, policy=self.policy,
+                        seen_path=self.root / "seen.json", dry_run=False,
+                        handlers={"research": lambda env_: {"ok": True}})
+        # Dry preview does not consume the nonce (Astra #4).
         self.executor.execute(e, now=NOW + 5)
+        self.assertEqual(live.execute(e, now=NOW + 6)["status"], "done")
         with self.assertRaises(Refused):
-            self.executor.execute(e, now=NOW + 6)
+            live.execute(e, now=NOW + 7)
 
     def test_expired_refused(self):
         e = env.make_envelope(self.laptop, "research", {"topic": "x"},
@@ -277,11 +291,22 @@ class ExecutorTests(unittest.TestCase):
             {"provider": "openrouter", "model": "openrouter/free"},
             cost={"estimated_tokens": 1000, "free_tier": True},
             depends_on=[first["envelope_hash"]], now=NOW)
+        live = Executor(
+            self.laptop, self.transport, policy=self.policy,
+            dry_run=False,
+            handlers={"research": lambda e: {"ok": True},
+                      "cloud_inference": lambda e: {
+                          "provider": "openrouter",
+                          "model": "openrouter/free"}})
         with self.assertRaises(Refused):
-            self.executor.execute(second, now=NOW + 5)
+            live.execute(second, now=NOW + 5)
+        # Dry receipt does not fulfill the dependency (Astra #4).
         self.executor.execute(first, now=NOW + 5)
+        with self.assertRaises(Refused):
+            live.execute(second, now=NOW + 5)
+        live.execute(first, now=NOW + 5)
         self.assertEqual(
-            self.executor.execute(second, now=NOW + 6)["status"], "done")
+            live.execute(second, now=NOW + 6)["status"], "done")
 
     def test_poll_once(self):
         self.kaggle()
@@ -290,7 +315,8 @@ class ExecutorTests(unittest.TestCase):
         self.transport.put_proposal(auto)
         outcomes = {o["job_type"]: o["outcome"]
                     for o in self.executor.poll_once(now=NOW + 5)}
-        self.assertEqual(outcomes["research"], "done")
+        self.assertEqual(outcomes["research"], "dry-run")
+        self.assertEqual(self.transport.results(), [])
         self.assertEqual(outcomes["kaggle_launch"], "refused")
 
 
@@ -321,7 +347,7 @@ class PlannerTests(unittest.TestCase):
                          ["cloud_inference", "kaggle_launch", "cloud_inference"])
         self.assertEqual(specs[1]["depends_on"], ["draft"])
         self.assertEqual(specs[2]["depends_on"], ["launch"])
-        self.assertEqual(specs[0]["payload"]["provider"], "nvidia")
+        self.assertEqual(specs[0]["payload"]["provider"], "openrouter")
         self.assertEqual(specs[2]["payload"]["model"], "openrouter/free")
 
 

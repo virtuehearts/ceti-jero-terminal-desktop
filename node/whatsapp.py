@@ -32,7 +32,7 @@ HELP_TEXT = """Mya here. WhatsApp control:
 status / briefing — command center summary
 pending — approvals waiting
 approve <hash> [reason] / reject <hash> [reason]
-confirm <hash> — second step for publish/spend/destructive
+confirm — never signs; protected work needs local owner review
 queue render <prompt> · queue kaggle <goal> · queue cloud <task>
 queue worker <task> · queue research <topic>
 schedule <when> <goal>
@@ -113,9 +113,8 @@ def stage_intent(sender, text, registered_sender, job_type=None):
         "approve", "reject", "kill", "confirm")
     parsed["needs_signed_proposal"] = parsed["cmd"] in (
         "queue", "schedule")
-    # Publish/spend/destructive: explicit confirmation step, in
-    # person on the laptop or confirm <hash> after the echo naming
-    # hash + tier. A single message never signs them.
+    # Publish/spend/destructive: local owner review only (0.9.2).
+    # WhatsApp confirmation never signs them.
     parsed["needs_confirmation"] = (
         parsed["cmd"] in ("approve", "confirm")
         and job_type in NEVER_WHATSAPP)

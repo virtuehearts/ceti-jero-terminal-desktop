@@ -67,7 +67,7 @@ class VoiceQueue:
             return volume
 
     # -- queue ---------------------------------------------------------
-    def enqueue(self, text, kind="reply"):
+    def enqueue(self, text, kind="reply", message_id=None):
         """Queue a line to speak. Returns the line record.
 
         When muted / not always-on the line is still recorded (text is
@@ -87,6 +87,7 @@ class VoiceQueue:
                 "state": "muted" if self.muted else "queued",
                 "volume": self.config["volume"],
                 "voice": self.config["voice"],
+                "message_id": message_id,
                 "at": time.time(),
             }
             if line["state"] == "queued":
@@ -101,15 +102,26 @@ class VoiceQueue:
                 "heartbeat": "heartbeat"}.get(event, "system")
         return self.enqueue(text, kind=kind)
 
-    def next_line(self):
-        """Pop the next line to speak and mark it speaking, or None."""
+    def next_line(self, kind=None, seq=None, message_id=None):
+        """Pop the next matching line (Astra #9): a reply clip binds
+        to its originating message/seq; notifications drain
+        separately and can never attach to a chat reply."""
         with self._lock:
-            if self.muted or not self._queue:
+            if self.muted:
                 return None
-            line = self._queue.pop(0)
-            line["state"] = "speaking"
-            self._speaking = line
-            return dict(line)
+            for i, line in enumerate(self._queue):
+                if kind is not None and line["kind"] != kind:
+                    continue
+                if seq is not None and line["seq"] != seq:
+                    continue
+                if message_id is not None \
+                        and line.get("message_id") != message_id:
+                    continue
+                line = self._queue.pop(i)
+                line["state"] = "speaking"
+                self._speaking = line
+                return dict(line)
+            return None
 
     def finish_current(self):
         with self._lock:
@@ -137,24 +149,33 @@ class VoiceQueue:
             self._queue = kept
             return dropped
 
-    def speak_next(self):
+    def speak_next(self, kind=None, seq=None, message_id=None):
         """Synthesize the next queued line via the injected callable.
 
         Returns (line, audio_ref) or (None, None). Raises if no
         synthesizer is wired — voice is never faked.
         """
-        line = self.next_line()
+        line = self.next_line(kind=kind, seq=seq, message_id=message_id)
         if line is None:
             return None, None
         if self._synthesize is None:
-            self.finish_current()
+            self._fail_current("synthesizer not wired")
             raise RuntimeError(
                 "PocketTTS synthesizer not wired on this machine yet")
         try:
             audio = self._synthesize(line["text"])
-        finally:
-            self.finish_current()
+        except Exception as exc:
+            self._fail_current(str(exc))
+            raise
+        self.finish_current()
         return line, audio
+
+    def _fail_current(self, error):
+        with self._lock:
+            if self._speaking is not None:
+                self._speaking["state"] = "failed"
+                self._speaking["error"] = str(error)[:200]
+                self._speaking = None
 
     def status(self):
         with self._lock:

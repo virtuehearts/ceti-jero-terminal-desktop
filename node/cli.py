@@ -172,13 +172,17 @@ def cmd_queue(args):
                    "kernel": args.kernel or ""}
         cost = {"gpu_hours": args.gpu_hours}
     elif kind == "cloud":
-        payload = {"provider": args.provider, "model": args.model or "",
+        model = args.model or ("openrouter/free"
+                               if args.provider == "openrouter" else "")
+        payload = {"provider": args.provider, "model": model,
                    "task": args.task or ""}
-        cost = {"estimated_tokens": args.tokens, "free_tier": True}
+        cost = {"estimated_tokens": args.tokens,
+                "free_tier": policy_mod.is_free_route(args.provider, model)}
     elif kind == "worker":
         payload = {"task": args.task or "", "vcpus": args.vcpus,
-                   "ram_mb": args.ram_mb, "minutes": args.minutes,
-                   "model": args.model or "local"}
+                   "ram_mb": args.ram_mb,
+                   "time_budget_minutes": args.minutes,
+                   "model": args.model or "heretic"}
         cost = {"minutes": args.minutes, "vcpus": args.vcpus,
                 "ram_mb": args.ram_mb}
     elif kind == "schedule":
@@ -327,7 +331,7 @@ def main(argv=None):
     p.add_argument("--no-jtpixel", action="store_true")
     p.add_argument("--images", type=int, default=8)
     p.add_argument("--gpu-hours", type=float, default=2.0)
-    p.add_argument("--provider", default="nvidia",
+    p.add_argument("--provider", default="openrouter",
                    choices=("amd", "openrouter", "nvidia"))
     p.add_argument("--model", default="")
     p.add_argument("--tokens", type=int, default=8000)

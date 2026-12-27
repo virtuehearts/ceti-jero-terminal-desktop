@@ -391,8 +391,8 @@ class MyaSideQueueTests(unittest.TestCase):
                 ledger=Ledger(root / "node-state" / "ledger.jsonl"),
                 dry_run=True)
             outcomes = executor.poll_once()
-            self.assertTrue(any(o.get("status") in ("done", "dry-run",
-                                                    "executed")
-                                or "result" in o for o in outcomes),
-                            outcomes)
-            self.assertTrue(transport.results())
+            self.assertTrue(any(o.get("outcome") == "dry-run"
+                                for o in outcomes), outcomes)
+            # Dry preview stores no result and consumes nothing (#4).
+            self.assertEqual(transport.results(), [])
+            self.assertTrue(transport.pending())

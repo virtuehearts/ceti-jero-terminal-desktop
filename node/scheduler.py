@@ -97,12 +97,29 @@ class Scheduler:
             raise ValueError(f"no schedule {name!r}")
         self.save()
 
-    def tick(self, now=None):
+    def peek_due(self, now=None):
+        """Due runs without advancing/persisting anything (dry-run)."""
+        now = int(time.time() if now is None else now)
+        due = []
+        for spec in self.schedules:
+            if not spec.get("enabled", True) or spec["next_run"] > now:
+                continue
+            missed, nxt = 0, spec["next_run"]
+            while nxt <= now:
+                missed += 1
+                nxt = next_run_after(spec, nxt)
+            due.append({"schedule": spec["name"], "missed": missed,
+                        "job": spec["job"]})
+        return due
+
+    def tick(self, now=None, dry_run=False):
         """Return due runs, collapsing missed repetitions to one each.
 
         Each due entry: {schedule, missed, job}. Advances next_run past
         `now` and persists, so a sleeping laptop wakes to one catch-up
         per schedule, not a burst."""
+        if dry_run:
+            return self.peek_due(now=now)
         now = int(time.time() if now is None else now)
         due = []
         for spec in self.schedules:
