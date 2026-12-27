@@ -1156,7 +1156,7 @@
             <span class="cc-presence" id="ccPresence">● connecting</span>
           </div>
           <div class="cc-brief">
-            <div class="who">MYA // COMMAND CENTER FOR CETI</div>
+            <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
             <div class="voice-wave" aria-label="Mya-03 voice waveform">
@@ -1170,6 +1170,22 @@
             </div>
             <div class="cc-out" id="ccOut" role="status"></div>
             <div class="cc-suggest" id="ccSuggest"></div>
+            <div class="cc-remote" id="ccRemote">
+              <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>
+              <p class="meta" id="remoteLabel">Remote: node-to-node ready · tunnel off · Android lite = TTS + local 3B + job compose</p>
+              <div class="cc-prompt">
+                <select id="remoteKind" aria-label="Remote job kind">
+                  <option value="render_batch">Render</option>
+                  <option value="research">Research</option>
+                  <option value="dev_task">Dev task</option>
+                  <option value="schedule">Schedule</option>
+                </select>
+                <input id="remoteText" placeholder="Remote job for the laptop workbench" autocomplete="off" />
+                <button class="enter" id="remoteSend">QUEUE</button>
+                <button class="enter" id="remotePair">PAIR PHONE</button>
+              </div>
+              <div class="cc-out" id="remoteOut" role="status"></div>
+            </div>
           </div>
         </div>
         <div class="cc-music" id="ccMusic">
@@ -2273,6 +2289,28 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
       },400);
       $("ccEnter").onclick = ccRun;
+      const remoteSend = $("remoteSend");
+      if (remoteSend) remoteSend.onclick = async () => {
+        const kind = $("remoteKind").value;
+        const text = $("remoteText").value.trim();
+        if (!text) return;
+        const payload = {prompt: text, topic: text, task: text};
+        const cost = kind === "render_batch" ? {images: 1, gpu_hours: 0.5}
+          : kind === "research" ? {minutes: 15} : {};
+        try {
+          const r = await api.execute({action: "remoteCompose",
+            job_type: kind, payload, cost});
+          $("remoteOut").textContent = "REMOTE> " + JSON.stringify(r);
+        } catch (e) { $("remoteOut").textContent = "REMOTE> " + e; }
+      };
+      const remotePair = $("remotePair");
+      if (remotePair) remotePair.onclick = async () => {
+        try {
+          const r = await api.execute({action: "remotePairingCode"});
+          $("remoteOut").textContent =
+            "Pairing code (10 min, enter on phone): " + (r.code || JSON.stringify(r));
+        } catch (e) { $("remoteOut").textContent = "REMOTE> " + e; }
+      };
       $("ccCmd").addEventListener("keydown", (e) => {
         if (e.key === "Enter") ccRun();
       });

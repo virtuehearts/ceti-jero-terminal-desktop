@@ -235,6 +235,51 @@ def on_job_outcome(job_id, state, note=""):
         LOOP.job_outcome(job_id, state, note)
 
 
+# Remote workbench (0.9.8): ceti-node signed jobs primary,
+# Cloudflare Tunnel optional authenticated UI. Desktop full branch
+# is the host; Android lite composes jobs + TTS + local 3B.
+REMOTE_AUTH = None
+
+
+def remote_auth():
+    global REMOTE_AUTH
+    if REMOTE_AUTH is None:
+        from node.ledger import Ledger
+        from node.remote import PairingAuth
+        ledger = Ledger(NODE_ROOT / "node-state" / "ledger.jsonl")
+        REMOTE_AUTH = PairingAuth(
+            audit=lambda kind, detail: ledger.append(kind, "remote", detail))
+    return REMOTE_AUTH
+
+
+def remote_compose(job_type, payload, cost=None):
+    """Compose a signed proposal on the laptop for a paired phone
+    session (phone identity signing arrives with native build;
+    tiers still enforced, protected pending owner approval)."""
+    from node import envelope as envelope_mod
+    from node.identity import Identity
+    from node.remote import RemoteJobs
+    if station is None:
+        raise ValueError("node identity unavailable")
+    identity = Identity.load(station.home / "identity.dat")
+    envelope = envelope_mod.make_envelope(
+        identity, job_type, payload, cost=cost or {})
+    jobs = RemoteJobs(signed_dispatch())
+    return jobs.submit(envelope)
+
+
+def remote_status():
+    paired = whatsapp_bridge().label()
+    return {"branch": "Desktop full branch (workbench host)",
+            "android": "Android lite branch (TTS + local 3B + node jobs)",
+            "transport": "ceti-node signed envelopes (laptop polls, "
+                         "no inbound ports required)",
+            "tunnel": "Cloudflare Tunnel optional, authenticated only, "
+                      "off until Jero supplies hostname/token on laptop",
+            "whatsapp": paired,
+            "label": "Remote: node-to-node ready · tunnel off"}
+
+
 SYSTEM = (
     """You are Mya, living inside this desktop system on Jero's laptop at Darknet.ca Labs,
 Toronto — a version of Mya on his own iron, awake 24/7, his co-sysop. Speak warmly,
@@ -1106,6 +1151,15 @@ def handle(d):
         return {"text": path.read_text("utf8")[:18000]}
     if a in ("diff", "revise"):
         return revise(d)
+    if a == "remoteStatus":
+        return {"ok": True, **remote_status()}
+    if a == "remotePairingCode":
+        # Local owner action in desktop UI only.
+        return {"ok": True, "code": remote_auth().new_pairing_code(),
+                "note": "Enter on phone within 10 minutes."}
+    if a == "remoteCompose":
+        return {"ok": True, **remote_compose(
+            d["job_type"], d.get("payload") or {}, d.get("cost"))}
     if a in ("musicPresetSave", "musicPresetList"):
         from node import music as music_mod
         presets_file = RUN / "music-presets.json"
@@ -1122,7 +1176,8 @@ def handle(d):
             presets_file, d.get("preset") or {}, identity=identity)
         return {"preset": saved,
                 "signed": bool(saved.get("signature"))}
-    if a in ("skillList", "skillCreate", "skillDraft", "skillImport",
+    if a in ("remoteStatus", "remotePairingCode", "remoteCompose",
+            "skillList", "skillCreate", "skillDraft", "skillImport",
              "skillApprove", "skillTrial", "skillRollback", "skillExport"):
         from node import skills as skills_mod
         root = ROOT / "skills"
@@ -1415,6 +1470,8 @@ def command_center_state():
         "heartbeat_stale": hb.is_stale(record),
         "next_schedule": None,
         "loop_label": None,
+        "remote_label": "Remote: node-to-node ready · tunnel off",
+        "branch_label": "Desktop full branch · Android lite branch",
         "ledger_height": ledger_height,
         "ledger_ok": ledger_ok,
         "identity_status": ident.get("status", "missing"),
@@ -1570,6 +1627,7 @@ class Bridge:
             "musicPresetList",
             "voiceClip",
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
+            "remoteStatus", "remotePairingCode", "remoteCompose",
             "skillList", "skillCreate", "skillDraft", "skillImport",
             "skillApprove", "skillTrial", "skillRollback", "skillExport",
         ):
@@ -1639,24 +1697,94 @@ def serve_worker_http():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path == "/health":
-                body = json.dumps(
-                    {"ok": True, "mode": "worker", "status": status}
-                ).encode()
-                ctype = "application/json"
-            elif self.path in ("/", "/index.html"):
-                body = html().encode("utf8")
-                ctype = "text/html; charset=utf-8"
-            else:
-                self.send_response(404)
-                self.end_headers()
-                return
-            self.send_response(200)
+        def _send(self, code, body, ctype="application/json"):
+            if isinstance(body, (dict, list)):
+                body = json.dumps(body).encode()
+            elif isinstance(body, str):
+                body = body.encode("utf8")
+            self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _session(self):
+            auth = self.headers.get("Authorization", "")
+            token = auth[7:] if auth.startswith("Bearer ") else ""
+            return remote_auth().check_session(token)
+
+        def do_GET(self):
+            # Android lite PWA shell (no secrets in shell; API auth'd).
+            android_files = {
+                "/android/": ("index.html", "text/html; charset=utf-8"),
+                "/android/index.html": ("index.html", "text/html; charset=utf-8"),
+                "/android/manifest.webmanifest": (
+                    "manifest.webmanifest", "application/manifest+json"),
+                "/android/sw.js": ("sw.js", "text/javascript"),
+                "/android/icon.svg": ("icon.svg", "image/svg+xml"),
+            }
+            if self.path == "/health":
+                self._send(200, {"ok": True, "mode": "worker",
+                                 "status": status,
+                                 "branch": "Desktop full branch"})
+            elif self.path in ("/", "/index.html"):
+                self._send(200, html(), "text/html; charset=utf-8")
+            elif self.path in android_files:
+                name, ctype = android_files[self.path]
+                self._send(200, (ROOT / "android" / name).read_bytes(),
+                           ctype)
+            elif self.path == "/remote/status":
+                if not self._session():
+                    self._send(401, {"error": "pairing required"})
+                else:
+                    self._send(200, {"ok": True, **remote_status()})
+            else:
+                self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            try:
+                length = min(int(self.headers.get("Content-Length", 0)),
+                             65536)
+                data = json.loads(self.rfile.read(length) or b"{}")
+            except (ValueError, OSError):
+                self._send(400, {"error": "bad json"})
+                return
+            if self.path == "/remote/pair":
+                try:
+                    token = remote_auth().pair(
+                        data.get("code", ""),
+                        data.get("node_id", "android-lite"))
+                except Exception as exc:
+                    self._send(401, {"error": str(exc)})
+                    return
+                self._send(200, {"ok": True, "token": token})
+            elif self.path == "/remote/compose":
+                if not self._session():
+                    self._send(401, {"error": "pairing required"})
+                    return
+                try:
+                    result = remote_compose(
+                        data["job_type"], data.get("payload") or {},
+                        data.get("cost"))
+                except Exception as exc:
+                    self._send(400, {"error": str(exc)[:300]})
+                    return
+                self._send(200, {"ok": True, **result})
+            elif self.path == "/remote/submit":
+                # Signed envelope from another node (ceti-node path).
+                if not self._session():
+                    self._send(401, {"error": "pairing required"})
+                    return
+                try:
+                    from node.remote import RemoteJobs
+                    result = RemoteJobs(signed_dispatch()).submit(
+                        data["envelope"])
+                except Exception as exc:
+                    self._send(400, {"error": str(exc)[:300]})
+                    return
+                self._send(200, {"ok": True, **result})
+            else:
+                self._send(404, {"error": "not found"})
 
         def log_message(self, *args):
             pass

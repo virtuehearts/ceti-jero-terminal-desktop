@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.8 preview (2026-12-26) — workbench, remote, Android lite
+
+Jero: workbench + Android build via Cloudflare Tunnel or node
+system; ceti-node transport; barebone Android with 3B heretic +
+local TTS, laptop as remote host, test node-to-node jobs;
+Desktop full branch, Android lite branch.
+
+- Workbench framing: home labelled Desktop full branch, remote
+  job composer + pair-phone on the command center.
+- `node/remote.py`: pairing-code auth (expiry, attempt cap,
+  hashed sessions, identity challenge, ledger audit), node-to-node
+  signed job intake (allowlist, tiers, protected pending
+  owner-only, replay refusal, explicit cloud provider+model),
+  tunnel command builder (token env only), offline queue entries.
+- Worker HTTP: authenticated `/remote/pair|compose|submit|status`,
+  Android PWA shell at `/android/` (manifest, service worker,
+  lite composer, offline queue, Android TTS fallback).
+- Android native scaffold (`android/native/`): Capacitor/TWA +
+  downloadable GGUF llama.cpp route documented; APK and on-phone
+  3B/PocketTTS honestly not built/proven here.
+- `REMOTE.md` branch split + manual phone-laptop test;
+  `tunnel.ps1` optional authenticated tunnel.
+- Repo screenshot gallery `docs/screenshots/` (fixture-labelled,
+  optimized, excluded from release zip).
+- Node-to-node end-to-end tests in `tests/test_098.py`.
+- Tests: 244 node/harness + 19 desktop/worker = 263/263.
+
 ## 0.9.7 preview (2026-12-26) — persistent loop wired
 
 Jero: "Wire the loop — heartbeat, scheduler, proactive notify."

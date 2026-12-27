@@ -1,0 +1,13 @@
+{
+  "name": "Mya — CETI Android Lite",
+  "short_name": "Mya Lite",
+  "description": "Android lite branch: TTS + local 3B heretic chat, node-to-node jobs to the laptop workbench, explicit cloud routes, offline queue.",
+  "start_url": "/android/",
+  "scope": "/android/",
+  "display": "standalone",
+  "background_color": "#0c1117",
+  "theme_color": "#0c1117",
+  "icons": [
+    {"src": "/android/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

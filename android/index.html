@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1117">
+<link rel="manifest" href="/android/manifest.webmanifest">
+<title>Mya — Android Lite</title>
+<style>
+  body{margin:0;background:#0c1117;color:#d7f5e8;font:16px/1.45 system-ui,sans-serif}
+  main{max-width:430px;margin:0 auto;padding:16px}
+  h1{font-size:20px;letter-spacing:.06em} .meta{color:#8fb8a8;font-size:13px}
+  section{border:1px solid #1e3a34;border-radius:10px;padding:14px;margin:14px 0;background:#101922}
+  label{display:block;margin:10px 0 4px;font-size:13px;color:#8fb8a8}
+  input,select,textarea,button{width:100%;box-sizing:border-box;padding:12px;border-radius:8px;
+    border:1px solid #2a4a42;background:#0c1117;color:#d7f5e8;font:inherit}
+  button{background:#123b31;color:#7dffce;margin-top:12px}
+  #out{white-space:pre-wrap;font-family:monospace;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>MYA // ANDROID LITE</h1>
+  <p class="meta">Lite branch: TTS + local 3B heretic chat, node-to-node jobs
+  to your laptop workbench (Desktop full branch), explicit cloud routes,
+  offline queue. Protected work still needs owner-only local approval.</p>
+
+  <section>
+    <h2>Pair with laptop</h2>
+    <label>Pairing code (shown on laptop)</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code">
+    <button id="pair">Pair</button>
+    <p class="meta" id="pairState">Not paired.</p>
+  </section>
+
+  <section>
+    <h2>Remote job composer</h2>
+    <label>Job</label>
+    <select id="kind">
+      <option value="render_batch">Render (laptop GPU)</option>
+      <option value="research">Research</option>
+      <option value="dev_task">Dev task</option>
+      <option value="schedule">Schedule</option>
+      <option value="cloud_inference">Cloud inference (explicit route)</option>
+    </select>
+    <label>Prompt / topic / task</label>
+    <textarea id="text" rows="3"></textarea>
+    <label>Cloud provider + model (cloud jobs only, no silent switch)</label>
+    <input id="provider" placeholder="openrouter">
+    <input id="model" placeholder="openrouter/free" style="margin-top:8px">
+    <button id="send">Send signed job to laptop</button>
+    <button id="queueOffline">Queue offline</button>
+    <p class="meta" id="queueState"></p>
+  </section>
+
+  <section>
+    <h2>Local 3B + voice</h2>
+    <p class="meta">On-phone 3B heretic: downloadable GGUF + llama.cpp Android
+    route, first-use download hash-pinned — scaffold, not yet proven on
+    device (RAM/thermal limits apply). TTS: PocketTTS route or Android TTS
+    fallback. Until the native build is proven, chat routes to the laptop
+    or an explicit cloud provider you name.</p>
+    <button id="speak">Speak status (Android TTS fallback)</button>
+  </section>
+
+  <section><div id="out" role="status"></div></section>
+  <p class="meta">Artwork produced with a custom model via MGPU</p>
+</main>
+<script>
+const out = document.getElementById("out");
+const log = (s) => { out.textContent = s + "\n" + out.textContent; };
+let token = localStorage.getItem("myaLiteToken") || "";
+if (token) document.getElementById("pairState").textContent = "Paired (session stored on phone).";
+document.getElementById("pair").onclick = async () => {
+  const r = await fetch("/remote/pair", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({code: document.getElementById("code").value,
+                          node_id: "android-lite"})});
+  const d = await r.json();
+  if (d.token) { token = d.token; localStorage.setItem("myaLiteToken", token);
+    document.getElementById("pairState").textContent = "Paired."; }
+  log(JSON.stringify(d));
+};
+function entry() {
+  const kind = document.getElementById("kind").value;
+  const text = document.getElementById("text").value.trim();
+  const payload = kind === "cloud_inference"
+    ? {provider: document.getElementById("provider").value.trim(),
+       model: document.getElementById("model").value.trim(), task: text}
+    : {prompt: text, topic: text, task: text};
+  return {job_type: kind, payload, cost: kind === "render_batch"
+    ? {images: 1, gpu_hours: 0.5} : kind === "research" ? {minutes: 15} : {}};
+}
+document.getElementById("send").onclick = async () => {
+  const r = await fetch("/remote/compose", {method: "POST",
+    headers: {"Content-Type": "application/json",
+              "Authorization": "Bearer " + token},
+    body: JSON.stringify(entry())});
+  log(JSON.stringify(await r.json()));
+};
+document.getElementById("queueOffline").onclick = () => {
+  const q = JSON.parse(localStorage.getItem("myaLiteQueue") || "[]");
+  q.push({...entry(), state: "offline-queued", at: Date.now()});
+  localStorage.setItem("myaLiteQueue", JSON.stringify(q));
+  document.getElementById("queueState").textContent =
+    q.length + " job(s) queued offline; sync signs and sends when laptop reachable.";
+};
+document.getElementById("speak").onclick = () => {
+  const u = new SpeechSynthesisUtterance("Mya lite. Laptop workbench is the full branch.");
+  speechSynthesis.speak(u);
+};
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/android/sw.js");
+</script>
+</body>
+</html>

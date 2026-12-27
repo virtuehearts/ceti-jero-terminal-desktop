@@ -1,0 +1,7 @@
+{
+  "appId": "ca.darknet.ceti.myalite",
+  "appName": "Mya Lite",
+  "webDir": "..",
+  "server": {"androidScheme": "https"},
+  "_note": "Scaffold only. Point server.url at Jero's authenticated tunnel hostname on the laptop; never commit a token."
+}

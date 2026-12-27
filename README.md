@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.7 preview** · darknet.ca Labs · public repository
+**0.9.8 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -56,6 +56,40 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/   # 200
 HTML; interactive actions need the desktop window (Bridge js_api).
 Port override: `MYA_WORKER_PORT=<port>`; `MYA_WORKER_PORT=0`
 disables worker HTTP.
+
+## Workbench + remote + Android lite (0.9.8)
+
+Branch split: **Desktop = full branch** (workbench, renders, dev,
+skills, queue, music, WhatsApp, GPU — the laptop is the remote
+host). **Android = lite branch** (TTS + local 3B heretic chat,
+node-to-node job compose/status, explicit cloud routes, offline
+queue; no feature creep). Shared identity/ledger/skills subset.
+
+Remote jobs travel as signed ceti-node envelopes — laptop polls,
+no inbound ports required, tiers enforced, protected work
+owner-only local approval, replay refused, allowlisted proposers.
+Cloudflare Tunnel is an optional authenticated UI path
+(`tunnel.ps1`; hostname/token Jero-supplied on laptop, never in
+repo; pairing-code auth always). Android PWA (`android/`) is the
+usable phone build today; native APK + on-phone 3B are scaffold,
+not built/proven here. See [REMOTE.md](REMOTE.md).
+
+## Screenshots
+
+Fixture-labelled captures (real UI, fixture profile data).
+Artwork produced with a custom model via MGPU.
+
+| Workbench (Desktop full) | Workbench narrow | Android lite |
+|---|---|---|
+| ![Workbench desktop](docs/screenshots/workbench-desktop.png) | ![Workbench narrow](docs/screenshots/workbench-narrow.png) | ![Android lite](docs/screenshots/android-lite.png) |
+
+| Chat | Music synth | Voice |
+|---|---|---|
+| ![Chat](docs/screenshots/chat-desktop.png) | ![Music synth](docs/screenshots/music-synth.png) | ![Voice](docs/screenshots/voice-desktop.png) |
+
+| Skills | Dev context | Skills context |
+|---|---|---|
+| ![Skills](docs/screenshots/skills-desktop.png) | ![Dev context](docs/screenshots/dev-context.png) | ![Skills context](docs/screenshots/skills-context.png) |
 
 ## Persistent loop wired (0.9.7)
 

@@ -144,7 +144,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn('id="home"', index)
         self.assertIn('home: ["00", "Command center"]', index)
         self.assertIn('go("home")', index)
-        self.assertIn("MYA // COMMAND CENTER FOR CETI", index)
+        self.assertIn("MYA // WORKBENCH — DESKTOP FULL BRANCH", index)
         self.assertIn("renderHome", index)
         self.assertIn("api.briefing()", index)
 

@@ -29,15 +29,15 @@ RELEASE_FILES = {
     "requirements.txt", "setup.ps1", "speak.py",
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
     "WINDOWS-SETUP.md", "QUEUE-RECOVERY.md", "SKILLS.md", "runtime_check.py",
-    "autostart.ps1",
+    "autostart.ps1", "REMOTE.md", "tunnel.ps1",
     "test_desktop.py", "test_worker.py",
     "Studio/archive.md",
     "jobs/README.md", "jobs/decisions/.gitkeep",
     "jobs/proposals/.gitkeep", "jobs/results/.gitkeep",
 }
-RELEASE_DIRS = {"node", "World", "assets", "Previews", "skills",
+RELEASE_DIRS = {"node", "World", "assets", "Previews", "skills", "android",
                 "music", "tools", "bridge", "loras", "tests"}
-EXCLUDE_DIRS = {".git", "runtime", "__pycache__", "node-state",
+EXCLUDE_DIRS = {".git", "runtime", "__pycache__", "node-state", "docs",
                 "terminal", ".venv", "node_modules", "whatsapp-session"}
 EXCLUDE_SUFFIXES = (".sqlite", ".pyc", ".zip", ".dat", ".gguf",
                     ".safetensors", ".ed25519")
