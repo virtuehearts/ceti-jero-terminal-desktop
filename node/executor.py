@@ -153,9 +153,27 @@ class Executor:
 
     def execute(self, envelope, decision=None, now=None, handler_override=None):
         tier, reasons = self.check(envelope, decision, now=now)
-        if self.seen is not None and not self.dry_run:
-            self.seen.check_and_mark(envelope)
         handler = handler_override or self.handlers[envelope["job_type"]]
+        if not self.dry_run and handler not in DEFAULT_HANDLERS.values():
+            if self.transport is not None:
+                from .recovery import claim, ReviewRequired
+                ref = envelope["envelope_hash"]
+                for prior in self.transport.results():
+                    if (prior.get("envelope_hash") == ref
+                            and prior.get("status") in ("done", "failed", "rejected")
+                            and not prior.get("detail", {}).get("dry_run")):
+                        raise Refused("replayed envelope (terminal result)")
+                for veto in self.transport.decisions():
+                    if (veto.get("envelope_hash") == ref
+                            and policy_mod.denial_satisfies(veto, self.policy)
+                            and envelope_mod.verify_decision(veto, envelope)[0]):
+                        raise Refused("rejected by trusted approver")
+                try:
+                    claim(self.transport.root, envelope)
+                except ReviewRequired as exc:
+                    raise Refused(str(exc)) from exc
+            if self.seen is not None:
+                self.seen.check_and_mark(envelope)
         detail = handler(envelope)
         if not self.dry_run and isinstance(detail, dict) \
                 and detail.get("dry_run"):

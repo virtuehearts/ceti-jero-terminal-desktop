@@ -138,8 +138,14 @@ class Station:
             CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,body TEXT,options TEXT,due REAL,repeat INTEGER,state TEXT,note TEXT DEFAULT '');
             CREATE TABLE IF NOT EXISTS prefs(id INTEGER PRIMARY KEY,paused INTEGER);
             INSERT OR IGNORE INTO prefs VALUES(1,0);
-            UPDATE jobs SET state='queued',note='Restarted after interruption' WHERE state='running';
             """)
+            db.execute("BEGIN IMMEDIATE")
+            if "attempt" not in {r["name"] for r in db.execute("PRAGMA table_info(jobs)")}:
+                db.execute("ALTER TABLE jobs ADD COLUMN attempt TEXT")
+                db.execute("UPDATE jobs SET state='review',note='Check legacy job output' "
+                           "WHERE state='running'")
+            db.execute("UPDATE jobs SET state='queued',note='Checking interrupted job' "
+                       "WHERE state='running'")
         self.thread = threading.Thread(target=self.loop, daemon=True)
 
     @contextmanager
@@ -199,6 +205,13 @@ class Station:
                 progress=self.a.status,
             )
 
+    def _approve_vm(self, db, job_id):
+        from node import recovery
+        row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        if row["kind"] == "vm":
+            pair = recovery.prepare(self.a.signed_dispatch(), row, local_action=True)
+            db.execute("UPDATE jobs SET attempt=? WHERE id=?", (json.dumps(pair), job_id))
+
     def control(self, d):
         cmd = d["cmd"]
         with self.lock, self.db() as db:
@@ -236,10 +249,13 @@ class Station:
                         eco=bool(d.get("eco")),
                     )
                 )
-                db.executemany(
-                    "insert into jobs(kind,body,options,due,repeat,state) values(?,?,?,?,?,'queued')",
-                    [(kind, t.strip(), options, due, seconds) for t in texts],
-                )
+                for text in texts:
+                    job_id = db.execute(
+                        "insert into jobs(kind,body,options,due,repeat,state) "
+                        "values(?,?,?,?,?,'queued')",
+                        (kind, text.strip(), options, due, seconds)).lastrowid
+                    if kind == "vm":
+                        self._approve_vm(db, job_id)
             elif cmd == "forget":
                 db.execute("delete from memories where id=?", (int(d["id"]),))
             elif cmd == "pause":
@@ -257,22 +273,43 @@ class Station:
                     "update jobs set repeat=0 where id=? and state='failed'",
                     (int(d["id"]),),
                 )
-                db.execute(
-                    "update jobs set state='queued',due=?,note='' where id=? and state in ('failed','cancelled')",
+                changed = db.execute(
+                    "update jobs set state='queued',due=?,note='',attempt=NULL where id=? and state in ('failed','cancelled')",
                     (time.time(), int(d["id"])),
                 )
+                if changed.rowcount:
+                    self._approve_vm(db, int(d["id"]))
             elif cmd == "clear":
                 db.execute("delete from jobs where state in ('done','cancelled')")
             else:
                 raise ValueError("Invalid action")
 
+    def _execute(self, row, env):
+        a = self.a
+        options = json.loads(row["options"])
+        if row["kind"] == "image":
+            with self.db() as db:
+                more = db.execute(
+                    "select count(*) from jobs where state='queued' "
+                    "and kind='image' and due<=?", (time.time(),)).fetchone()[0]
+            return a.render(dict(options, prompt=row["body"],
+                                 envelope_hash=env["envelope_hash"],
+                                 defer_reload=bool(more)))
+        if row["kind"] == "vm":
+            data = dict(options, action="vm", code=row["body"])
+            result = a.chamber.execute(data, a.RUN, a.ASSETS, a.fetch, a.cancel, a.progress)
+            name = "QEMU-" + env["envelope_hash"] + ".md"
+            (a.WORK / name).write_text(
+                "Exit " + str(result["rc"]) + "\n\n" + result["text"], "utf8")
+            return {"name": name}
+        return {"name": a.research(row["body"], options)}
+
     def once(self):
+        from node import recovery
         a = self.a
         with self.lock, self.db() as db:
-            if (
-                self.quit.is_set()
-                or db.execute("select paused from prefs").fetchone()[0]
-            ):
+            db.execute("BEGIN IMMEDIATE")
+            if self.quit.is_set() or db.execute("select paused from prefs").fetchone()[0]:
                 return
             row = db.execute(
                 "select * from jobs where state='queued' and due<=? order by due,id limit 1",
@@ -280,50 +317,34 @@ class Station:
             ).fetchone()
             if not row:
                 return
-            db.execute("update jobs set state='running' where id=?", (row["id"],))
+            try:
+                dispatch = a.signed_dispatch()
+                attempt = recovery.prepare(dispatch, row)
+            except Exception as exc:
+                db.execute("UPDATE jobs SET state='review',note=? WHERE id=?",
+                           (str(exc)[:350], row["id"]))
+                return
+            db.execute("update jobs set state='running',attempt=? where id=?",
+                       (json.dumps(attempt), row["id"]))
             a.cancel.clear()
             self.current = row["id"]
-        options = json.loads(row["options"])
         try:
-            # Unified signed dispatch (0.9.2, Astra #1): background
-            # jobs produce proposal/decision/result records, same
-            # path as desktop actions. Batch image jobs defer chat
-            # reload until the queue tail (Astra #5).
-            if row["kind"] == "image":
-                with self.lock, self.db() as db:
-                    more = db.execute(
-                        "select count(*) from jobs where state='queued' "
-                        "and kind='image' and due<=?",
-                        (time.time(),)).fetchone()[0]
-                note = a.dispatch_job(
-                    "render_batch",
-                    {"prompt": row["body"], "images": 1,
-                     "project": options.get("project", "")},
-                    {"images": 1, "gpu_hours": 0.1},
-                    lambda env: a.render(dict(
-                        options, prompt=row["body"],
-                        envelope_hash=env["envelope_hash"],
-                        defer_reload=bool(more))))["name"]
-            elif row["kind"] == "vm":
-                r = a.handle(dict(options, action="vm", code=row["body"]))
-                note = "QEMU-" + a.stamp() + ".md"
-                (a.WORK / note).write_text(
-                    "Exit " + str(r["rc"]) + "\n\n" + r["text"], "utf8"
-                )
-            else:
-                note = a.dispatch_job(
-                    "research", {"topic": row["body"]},
-                    {"minutes": 30},
-                    lambda env: {"name": a.research(row["body"], options)}
-                    )["name"]
+            note = recovery.resume(dispatch, row, attempt,
+                                   lambda env: self._execute(row, env))
             state = "done"
         except Exception as exc:
-            state = "failed"
-            note = str(exc)[:350]
+            # Retry only a verified failure. Unknown effects need reconciliation.
+            state, note = "review", str(exc)[:350]
+            try:
+                result = dispatch.transport.result_for(attempt[0]["envelope_hash"])
+                if result and result.get("status") == "failed":
+                    recovery.verify_receipt(dispatch, attempt[0], result)
+                    if dispatch.ledger.verify()[0]:
+                        state = "failed"
+            except Exception:
+                pass
         with self.lock, self.db() as db:
             self.current = None
-            if self.quit.is_set() and state == "failed":
-                state = "queued"
             changed = db.execute(
                 "update jobs set state=?,note=? where id=? and state='running'",
                 (state, note, row["id"]),
