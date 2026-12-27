@@ -25,7 +25,7 @@ RELEASE_FILES = {
     "HEARTBEAT.md", "MEMORY.md", "READ ME FIRST.txt", "README.md",
     "Start CETI - Jero-terminal.cmd", "Terminal-pack-license.txt",
     "app.py", "assets.json", "chamber.py", "core.py", "index.html",
-    "mya-03.wav", "mya-mirror.webp", "persona.md",
+    "mya-03.wav", "mya-mirror.webp", "persona.md", "SPEECH.md",
     "requirements.txt", "setup.ps1", "speak.py",
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
     "WINDOWS-SETUP.md", "runtime_check.py",
