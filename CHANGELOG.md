@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.1 preview (2026-12-26) — outputted-audio waveform per message
+
+Jero (phone screenshot of the Hub as spec): "I also want the
+waveform view just for the outputted audio .. like this".
+
+- Cyan vertical-bar waveform per spoken clip, peaks from real
+  samples (`node/voice_output.py` WAV PCM decode, mono/stereo,
+  8/16/24/32-bit; frontend WebAudio decode fallback, CSP-safe
+  data-URI blob handling). Empty audio refused; no clip = GENERATE
+  VOICE action instead of fake bars.
+- PLAY/PAUSE, playhead progress, click-to-seek, Save voice
+  download, SHARE (Web Share file / clipboard fallback), filename
+  `voice-local-<epoch-ms>.wav`, elapsed/duration.
+- Chat actions COPY/DELETE/REGENERATE/GENERATE VOICE (+ Open in
+  Studio); model label + real trace/memories-used line; timestamps.
+- TTS-always-on queue now consumed in chat: reply clip attaches to
+  its message and plays; persisted state keeps filename+peaks only.
+- Green Mya04 presence waveform unchanged and labelled separately.
+- Headless proof: real Mya-03 sample (28.2s) bars rendered
+  (53,088 cyan px), PLAY -> PAUSE at 1.2s progress, seek 75% ->
+  21.5s, pause, share clipboard fallback, presence analyser live
+  (level 0.80), zero page errors. Fixture chat data labelled.
+- Tests: 152 node/harness + 17 app = 169/169 OK.
+- Laptop proof: live PocketTTS clip generation + share sheet on
+  Windows WebView.
+
 ## 0.8 preview (2026-12-26) — full synthesis view, unified presence, voice waveform
 
 Jero: "include the full synthesis system and display of the

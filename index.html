@@ -889,6 +889,32 @@
         50%{transform:translateY(-5px) scale(1.015)} }
       @keyframes mya-speak { 0%,100%{transform:translateY(0)}
         50%{transform:translateY(-3px)} }
+
+      /* 0.8.1 outputted-audio clip waveform (Hub style): cyan bars
+         from real samples, per message. Distinct from the green
+         Mya04 live-presence waveform above. */
+      .voice-output { margin:10px 0 6px; max-width:860px; }
+      .voice-output .vo-head { display:flex; gap:14px; flex-wrap:wrap;
+        font-family:Consolas,monospace; font-size:12px; letter-spacing:2px;
+        color:#8fa8ae; margin-bottom:6px; }
+      .voice-output .vo-head .vo-trace { color:#5f7d86; letter-spacing:1px; }
+      .voice-output canvas.vo-bars { display:block; width:100%; height:86px;
+        background:#02090d; border:1px solid #12333d; cursor:pointer; }
+      .voice-output .vo-row { display:flex; gap:10px; align-items:center;
+        flex-wrap:wrap; margin-top:8px; font-family:Consolas,monospace; }
+      .voice-output .vo-row button { letter-spacing:2px; padding:8px 16px; }
+      .voice-output .vo-save { color:#17cfff; text-decoration:underline;
+        cursor:pointer; background:none; border:0; font:inherit; padding:8px 2px; }
+      .voice-output .vo-file { color:#b7c9cd; overflow-wrap:anywhere; }
+      .voice-output .vo-time { color:#17cfff; }
+      .voice-output .vo-status { color:#8fa8ae; font-size:12px; }
+      .msg-actions { display:flex; gap:18px; flex-wrap:wrap; margin:8px 0 2px;
+        font-family:Consolas,monospace; }
+      .msg-actions button { background:none; border:0; box-shadow:none;
+        color:#8fa8ae; letter-spacing:2px; font-size:13px; padding:4px 0;
+        cursor:pointer; }
+      .msg-actions button:hover { color:#17cfff; }
+      .msg-trace { color:#5f7d86; display:block; margin-top:6px; }
       @media (prefers-reduced-motion: reduce) {
         .cc-mya-head { animation:none !important; } }
       body.reduced-motion .cc-mya-head { animation:none !important; }
@@ -1413,6 +1439,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             <canvas id="labWave" width="640" height="74"></canvas>
             <div class="vw-label" id="labWaveLabel">MYA-03 VOICE — IDLE · SILENT</div>
           </div>
+          <div id="voiceOutput"></div>
           <audio id="player" hidden controls></audio>
         </div>
       </section>
@@ -1941,6 +1968,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         state.desk = val("editor");
         state.deskName = val("filename");
         const copy = JSON.parse(JSON.stringify(state));
+        for (const list of Object.values(copy.messages || {}))
+          for (const m of list) if (m.voice) delete m.voice.src;
         chain = chain
           .then(() => api.persist(copy))
           .catch((e) => notice("Could not save state: " + e));
@@ -1968,6 +1997,208 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $("stop").hidden = true;
           $("status").textContent = "Ready";
         }
+      }
+
+      /* 0.8.1 outputted-audio waveform: cyan bars computed from the
+         actual clip samples (backend peaks, or WebAudio decode here).
+         No audio -> no waveform. The green VoiceWave above remains
+         the live-presence view; this is the generated-clip view. */
+      const OutputWave={
+        peaksFromBuffer(buffer,buckets=96){
+          const ch=buffer.getChannelData(0),out=[];
+          for(let i=0;i<buckets;i++){
+            const a=Math.floor(i*ch.length/buckets),
+                  b=Math.max(a+1,Math.floor((i+1)*ch.length/buckets));
+            let peak=0;for(let j=a;j<b;j++)peak=Math.max(peak,Math.abs(ch[j]));
+            out.push(Math.min(1,peak));
+          }
+          return out;
+        },
+        async blobFor(src){
+          /* CSP blocks fetch(data:) in the WebView; decode manually */
+          if(src.startsWith("data:")){
+            const [head,b64]=src.split(",",2);
+            const mime=(head.match(/data:([^;]+)/)||[])[1]||"audio/wav";
+            const bin=atob(b64),bytes=new Uint8Array(bin.length);
+            for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+            return new Blob([bytes],{type:mime});
+          }
+          return (await fetch(src)).blob();
+        },
+        async peaksFor(clip){
+          if(clip.peaks&&clip.peaks.length)return clip.peaks;
+          const src=await this.ensureSrc(clip);
+          const raw=await (await this.blobFor(src)).arrayBuffer();
+          const ctx=new (window.AudioContext||window.webkitAudioContext)();
+          const buffer=await ctx.decodeAudioData(raw);
+          clip.duration=clip.duration||buffer.duration;
+          clip.peaks=this.peaksFromBuffer(buffer);
+          return clip.peaks;
+        },
+        async ensureSrc(clip){
+          if(clip.src)return clip.src;
+          if(!api)throw Error("voice clip loads in the desktop app");
+          const r=await api.execute({action:"voiceClip",name:clip.filename});
+          if(r.error)throw Error(r.error);
+          Object.assign(clip,r.clip);return clip.src;
+        },
+        drawBars(canvas,peaks,progress=0){
+          const x=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
+          x.fillStyle="#02090d";x.fillRect(0,0,W,H);
+          const n=peaks.length,bw=W/n;
+          peaks.forEach((v,i)=>{
+            const h=Math.max(2,v*(H-8));
+            x.fillStyle=(i+0.5)/n<=progress?"#a8f4ff":"#17cfff";
+            x.fillRect(i*bw+1,(H-h)/2,Math.max(1,bw-2),h);
+          });
+          if(progress>0){x.fillStyle="#ffffff";
+            x.fillRect(progress*W-1,0,2,H);}
+          canvas.dataset.progress=String(progress);
+        },
+        fmt(sec){sec=Math.max(0,sec||0);const m=Math.floor(sec/60),
+          r=sec-m*60;return m?m+":"+(r<10?"0":"")+r.toFixed(1):r.toFixed(1)+"s";},
+        async save(clip){
+          const src=await this.ensureSrc(clip);
+          const a=document.createElement("a");a.href=src;
+          a.download=clip.filename||"voice-local.wav";a.click();
+          return a.download;
+        },
+        async share(clip,text,status){
+          const src=await this.ensureSrc(clip);
+          const blob=await this.blobFor(src);
+          const file=new File([blob],clip.filename||"voice-local.wav",
+            {type:clip.mime||"audio/wav"});
+          if(navigator.canShare&&navigator.canShare({files:[file]})){
+            await navigator.share({title:"Mya voice",
+              text:(text||clip.filename).slice(0,280),files:[file]});
+            if(status)status.textContent="shared "+file.name;
+            return "share-sheet";
+          }
+          const payload=(text?text.slice(0,200)+" ":"")+(clip.filename||"");
+          if(navigator.clipboard&&navigator.clipboard.writeText)
+            await navigator.clipboard.writeText(payload);
+          if(status)status.textContent="copied clip name — file is in Studio: "+clip.filename;
+          return "clipboard";
+        },
+        render(clip,opts={}){
+          const wrap=el("div","","voice-output");
+          wrap.dataset.filename=clip.filename||"";
+          wrap.dataset.state="ready";
+          const head=el("div","","vo-head");
+          head.append(el("span","GENERATE VOICE"),
+            el("span","OUTPUTTED AUDIO — MYA-03"));
+          if(opts.trace)head.append(el("span","▶ "+opts.trace,"vo-trace"));
+          const canvas=document.createElement("canvas");
+          canvas.className="vo-bars";canvas.width=960;canvas.height=110;
+          canvas.title="Click to seek";
+          const audio=document.createElement("audio");
+          audio.className="voice-clip-audio";audio.hidden=true;
+          audio.preload="metadata";
+          if(clip.src)audio.src=clip.src;
+          VoiceWave.hook(audio);
+          const row=el("div","","vo-row");
+          const play=button("PLAY",async()=>{
+            try{
+              if(!audio.src)audio.src=await this.ensureSrc(clip);
+              if(audio.paused){
+                document.querySelectorAll("audio.voice-clip-audio")
+                  .forEach(a=>{if(a!==audio)a.pause();});
+                await audio.play();
+              }else audio.pause();
+            }catch(e){status.textContent="play failed: "+e.message;}
+          });
+          play.className="vo-play";
+          const save=button("↓ Save voice",async()=>{
+            try{await this.save(clip);
+              status.textContent="saved "+clip.filename;}
+            catch(e){status.textContent="save failed: "+e.message;}
+          });
+          save.className="vo-save";
+          const share=button("SHARE",async()=>{
+            try{await this.share(clip,opts.text||"",status);}
+            catch(e){if(e.name!=="AbortError")
+              status.textContent="share failed: "+e.message;}
+          });
+          const time=el("span",this.fmt(clip.duration),"vo-time");
+          const file=el("span","("+(clip.filename||"voice clip")+")","vo-file");
+          const status=el("span","","vo-status");
+          row.append(play,save,share,file,time,status);
+          wrap.append(head,canvas,row,audio);
+          wrap._audio=audio;wrap._canvas=canvas;wrap._play=play;
+          let peaks=clip.peaks||[];
+          const redraw=()=>{
+            const dur=audio.duration||clip.duration||0;
+            const prog=dur?audio.currentTime/dur:0;
+            if(peaks.length)this.drawBars(canvas,peaks,prog);
+            time.textContent=this.fmt(audio.currentTime||0)+" / "+
+              this.fmt(dur);
+          };
+          if(peaks.length)redraw();
+          else this.peaksFor(clip).then(p=>{peaks=p;redraw();})
+            .catch(e=>{status.textContent="waveform unavailable: "+e.message;
+              wrap.dataset.state="no-waveform";});
+          canvas.onclick=async(e)=>{
+            const rect=canvas.getBoundingClientRect();
+            const frac=Math.max(0,Math.min(1,
+              (e.clientX-rect.left)/rect.width));
+            try{
+              if(!audio.src)audio.src=await this.ensureSrc(clip);
+              const seek=()=>{audio.currentTime=
+                frac*(audio.duration||clip.duration||0);redraw();};
+              if(audio.readyState>=1)seek();
+              else audio.addEventListener("loadedmetadata",seek,{once:true});
+            }catch(err){status.textContent="seek failed: "+err.message;}
+          };
+          audio.addEventListener("playing",()=>{
+            play.textContent="PAUSE";wrap.dataset.state="playing";});
+          audio.addEventListener("pause",()=>{
+            play.textContent="PLAY";wrap.dataset.state="paused";redraw();});
+          audio.addEventListener("timeupdate",redraw);
+          audio.addEventListener("ended",()=>{
+            play.textContent="PLAY";wrap.dataset.state="ended";
+            audio.currentTime=0;redraw();});
+          return wrap;
+        }
+      };
+      window.OutputWave=OutputWave;
+      async function copyText(text){
+        if(navigator.clipboard&&navigator.clipboard.writeText)
+          return navigator.clipboard.writeText(text);
+        const ta=document.createElement("textarea");ta.value=text;
+        document.body.append(ta);ta.select();
+        document.execCommand("copy");ta.remove();
+      }
+      function clipMeta(clip){
+        if(!clip)return null;
+        const {src,...meta}=clip;return meta;
+      }
+      async function generateVoice(m,autoplay=true){
+        const ok=await job("voice",{text:m.content,hf:val("hf")},async(r)=>{
+          m.voice=clipMeta(r.clip||r);
+          if(r.clip&&r.clip.src)m.voice.src=r.clip.src;
+          draw();await persist();
+        });
+        if(ok&&autoplay){
+          const node=document.querySelector(
+            '.voice-output[data-filename="'+(m.voice?.filename||"")+'"] .vo-play');
+          if(node)node.click();
+        }
+        return ok;
+      }
+      async function autoVoice(msgs,index){
+        /* TTS always on: consume the queued reply line, attach its
+           clip to the message, play it. Muted queue -> no clip. */
+        if(!api||busy)return;
+        try{
+          const r=await api.execute({action:"voiceNext"});
+          if(r.error||!r.clip||!msgs[index])return;
+          msgs[index].voice=clipMeta(r.clip);
+          if(r.clip.src)msgs[index].voice.src=r.clip.src;
+          draw();await persist();
+          const node=document.querySelector(
+            '.voice-output[data-filename="'+(r.clip.filename||"")+'"] .vo-play');
+          if(node)node.click();
+        }catch(e){notice("Voice: "+(e.message||e));}
       }
       function draw() {
         const t = $("thread");
@@ -2016,17 +2247,24 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           box.append(g);
           t.append(box);
         }
-        for (const m of msgs) {
+        msgs.forEach((m, index) => {
           const box = el("div", "", "message " + m.role);
+          const when = m.at ? "   " + new Date(m.at).toLocaleTimeString() : "";
           box.append(
             el(
               "div",
-              m.role === "user" ? "Jero" : "Mya04   /   " + route(),
+              (m.role === "user" ? "YOU" : (m.model || "Mya04   /   " + route())) + when,
               "role",
             ),
             el("div", m.content),
           );
-          if (m.trace?.length) box.append(el("small", m.trace.join(" → ")));
+          const traceText = m.trace?.length ? m.trace.join(" → ")
+            : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
+          if (traceText && !m.voice)
+            box.append(el("small", traceText, "msg-trace"));
+          if (m.voice)
+            box.append(OutputWave.render(m.voice,
+              { text: m.content, trace: traceText }));
           if (m.draft) {
             box.append(
               el("pre", m.draft.slice(0, 260)),
@@ -2047,30 +2285,31 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               }),
             );
           }
-          if (m.role === "assistant")
-            box.append(
-              button("Speak", () => speak(m.content, "audio")),
-              button("Open in Studio", () => {
+          const actions = el("div", "", "msg-actions");
+          actions.append(
+            button("COPY", async () => {
+              await copyText(m.content); notice("Copied."); }),
+            button("DELETE", async () => {
+              if (busy) return;
+              msgs.splice(index, 1); draw(); await persist(); }),
+          );
+          if (m.role === "assistant") {
+            actions.append(
+              button("REGENERATE", () => regenerate(index)),
+              button("GENERATE VOICE", () => generateVoice(m)),
+              button("OPEN IN STUDIO", () => {
                 $("editor").value = m.draft || m.content;
                 go("studio");
               }),
             );
+          }
+          box.append(actions);
           t.append(box);
-        }
+        });
         t.scrollTop = t.scrollHeight;
       }
-      async function ask(q, queued = false) {
-        if (!q.trim() || busy) return false;
-        const r = route(),
-          msgs = (state.messages[r] ??= []);
-        const user = { role: "user", content: q };
-        const turns = [...msgs, user].map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
-        msgs.push(user);
-        draw();
-        const ok = await job(
+      async function requestReply(r, msgs, turns, queued = false) {
+        return job(
           "chat",
           {
             turns,
@@ -2089,19 +2328,57 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               role: "assistant",
               content: a.text,
               trace: a.trace,
+              model: a.model,
+              memories_used: a.memories_used,
               draft: a.draft,
               kind: a.kind,
               name: a.name,
+              at: Date.now(),
             });
             draw();
             await persist();
           },
         );
+      }
+      async function ask(q, queued = false) {
+        if (!q.trim() || busy) return false;
+        const r = route(),
+          msgs = (state.messages[r] ??= []);
+        const user = { role: "user", content: q, at: Date.now() };
+        const turns = [...msgs, user].map((m) => ({
+          role: m.role,
+          content: m.content,
+        }));
+        msgs.push(user);
+        draw();
+        const ok = await requestReply(r, msgs, turns, queued);
         if (!ok) {
           msgs.pop();
           if (!queued) $("prompt").value = q;
           draw();
           await persist();
+        } else {
+          setTimeout(() => autoVoice(msgs, msgs.length - 1), 50);
+        }
+        return ok;
+      }
+      async function regenerate(index) {
+        if (busy) return false;
+        const r = route(), msgs = state.messages[r] || [];
+        let userIndex = index - 1;
+        while (userIndex >= 0 && msgs[userIndex].role !== "user") userIndex--;
+        if (userIndex < 0) return notice("Nothing to regenerate from.");
+        const backup = msgs.slice(userIndex + 1);
+        msgs.length = userIndex + 1;
+        const turns = msgs.map((m) => ({ role: m.role, content: m.content }));
+        draw();
+        const ok = await requestReply(r, msgs, turns);
+        if (!ok) {
+          msgs.push(...backup);
+          draw();
+          await persist();
+        } else {
+          setTimeout(() => autoVoice(msgs, msgs.length - 1), 50);
         }
         return ok;
       }
@@ -2540,9 +2817,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           .play()
           .catch(() => {});
       }
-      $("listen").onclick = async () => play("player", await api.preview());
+      $("listen").onclick = async () => {
+        const src = await api.preview();
+        const clip = { filename: "mya-03.wav", src, mime: "audio/wav" };
+        $("voiceOutput").replaceChildren(
+          OutputWave.render(clip, { text: "Mya-03 original sample" }));
+        document.querySelector("#voiceOutput .vo-play")?.click();
+      };
       function speak(text, id) {
-        job("voice", { text, hf: val("hf") }, (r) => play(id, r.src));
+        job("voice", { text, hf: val("hf") }, (r) => {
+          const clip = r.clip || r;
+          $("voiceOutput").replaceChildren(
+            OutputWave.render(clip, { text }));
+          document.querySelector("#voiceOutput .vo-play")?.click();
+        });
       }
       $("speak").onclick = () => speak(val("speech"), "player");
       function runs() {

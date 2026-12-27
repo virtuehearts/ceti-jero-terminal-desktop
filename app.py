@@ -31,13 +31,22 @@ persona = (ROOT / "persona.md").read_text(encoding="utf8")
 # Voice always on (0.4.1): PocketTTS Mya-03 queue. Synthesis runs
 # through the existing speak.py addon path; queue logic in node/voice.py.
 from node.voice import VoiceQueue
+from node import voice_output
+
+
+def voice_clip(path):
+    """Outputted-audio clip: data URI + real peaks/duration/filename
+    for the cyan per-message waveform (0.8.1)."""
+    meta = voice_output.wav_clip(path)
+    return dict(meta, src=inline(path, "audio/wav"))
 
 
 def _synthesize_voice(text):
-    out = WORK / (stamp() + "-voice.wav")
+    WORK.mkdir(exist_ok=True)
+    out = WORK / voice_output.clip_filename(time.time() * 1000)
     run([addon("voice"), "-I", ROOT / "speak.py", out],
         "Synthesizing Mya-03", data=text[:700])
-    return inline(out, "audio/wav")
+    return voice_clip(out)
 
 
 VOICE = VoiceQueue(synthesize=_synthesize_voice)
@@ -569,7 +578,10 @@ def agent(d):
         system += RULES
         if d["route"] == "Local":
             system += '\nAlways output just one object. For all ordinary answers use {"tool":"answer","content":"your words"}. For file tasks use the exact tool JSON above. After a read answer from the result.'
-    trace = [f"Gemma recalled {len(recalled)}"] if recalled else []
+    trace = [f"trace: {len(recalled)} memories used"] if recalled else []
+    model_label = (d.get("model") or "").strip() or {
+        "Local": "Heretic · 4B (local)", "Node": "CETI Node (local)",
+        "OpenRouter": "openrouter/free"}.get(d["route"], d["route"])
     turns = d["turns"][-12:]
     for i in range(5):
         check()
@@ -586,7 +598,8 @@ def agent(d):
         check()
         if not result:
             raise ValueError("Empty response. Try a shorter prompt.")
-        reply = {"text": result, "trace": trace}
+        reply = {"text": result, "trace": trace,
+                 "model": model_label, "memories_used": len(recalled)}
         if not d["agent"]:
             return reply
         try:
@@ -601,7 +614,8 @@ def agent(d):
         if cmd == "answer":
             if not t.get("content"):
                 raise ValueError("Incomplete answer. Try again with Studio tools off.")
-            return dict(text=t["content"], trace=trace)
+            return dict(text=t["content"], trace=trace,
+                        model=model_label, memories_used=len(recalled))
         trace.append(str(cmd) + " " + str(t.get("name", t.get("query", "")))[:90])
         if cmd in ("save", "notebook", "python", "shell"):
             return dict(
@@ -610,6 +624,8 @@ def agent(d):
                 name=t.get("name", "draft.md"),
                 kind=cmd,
                 trace=trace,
+                model=model_label,
+                memories_used=len(recalled),
             )
         try:
             value = tool(t)
@@ -1034,7 +1050,15 @@ def handle(d):
         return VOICE.status()
     if a == "voiceNext":
         line, audio = VOICE.speak_next()
-        return {"line": line, "src": audio, "voice": VOICE.status()}
+        clip = audio if isinstance(audio, dict) else (
+            {"src": audio} if audio else None)
+        return {"line": line, "clip": clip,
+                "src": (clip or {}).get("src"), "voice": VOICE.status()}
+    if a == "voiceClip":
+        path = voice_output.safe_clip_path(WORK, d.get("name", ""))
+        if not path.is_file():
+            raise ValueError("voice clip not found in Studio")
+        return {"clip": voice_clip(path)}
     if a in ("whatsappStatus", "whatsappStart", "whatsappStop",
              "whatsappUnpair"):
         bridge = whatsapp_bridge()
@@ -1053,7 +1077,8 @@ def handle(d):
     if a == "gallery":
         return gallery()
     if a == "voice":
-        out = WORK / (stamp() + ".wav")
+        WORK.mkdir(exist_ok=True)
+        out = WORK / voice_output.clip_filename(time.time() * 1000)
         env = os.environ.copy()
         if d.get("hf"):
             env["HF_TOKEN"] = d["hf"]
@@ -1063,7 +1088,8 @@ def handle(d):
             env=env,
             data=d["text"][:700],
         )
-        return dict(src=inline(out, "audio/wav"))
+        clip = voice_clip(out)
+        return dict(clip, clip=clip)
     if a == "save":
         with safe(d["name"]).open("x", encoding="utf8") as f:
             f.write(d["content"])
@@ -1263,6 +1289,8 @@ class Bridge:
             "whatsappUnpair",
             "musicPresetSave",
             "musicPresetList",
+            "voiceClip",
+            "voiceStatus",
         ):
             try:
                 return handle(d)

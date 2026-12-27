@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.8 preview** · darknet.ca Labs · private repository
+**0.8.1 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -15,6 +15,22 @@ approved through the signed node layer. PocketTTS voice (Mya-03) is
 always on by default.
 
 Artwork produced with a custom model via MGPU.
+
+## Outputted-audio waveform (0.8.1)
+
+Per-message voice clips render the Hub-style cyan bar waveform,
+computed from the actual generated samples (`node/voice_output.py`
+decodes WAV PCM peaks; the frontend decodes via WebAudio when peaks
+are not supplied) — no audio, no waveform, never decorative bars.
+PLAY/PAUSE with playhead progress, click-to-seek, Save voice
+(download), SHARE (Web Share file where supported, clipboard
+fallback), filename `voice-local-<epoch-ms>.wav`, duration. Chat
+actions COPY / DELETE / REGENERATE / GENERATE VOICE; trace line
+shows real memories-used count and model. TTS-always-on replies
+attach their clip to the message and play; clip data URIs are never
+persisted in desktop.json (filename + peaks only, reloaded from
+Studio via `voiceClip`). The phosphor-green Mya04 presence waveform
+remains the live-speaking view; cyan bars are the outputted clip.
 
 ## Synthesis system + unified command center (0.8)
 
