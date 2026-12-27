@@ -35,9 +35,9 @@ class BriefingTests(unittest.TestCase):
 
     def test_briefing_uses_fixture_state(self):
         text = "\n".join(cc.briefing_lines(FIXTURE))
-        self.assertIn("2 job(s) waiting on a decision", text)
-        self.assertIn("1 job(s) running", text)
-        self.assertIn("3 job(s) queued", text)
+        self.assertIn("2 jobs waiting on a decision", text)
+        self.assertIn("1 job running", text)
+        self.assertIn("3 jobs queued", text)
         self.assertIn("Heartbeat 4m ago", text)
         self.assertIn("hubabc123def456", text)
         self.assertIn("regula_core: OK", text)

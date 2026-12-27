@@ -1129,7 +1129,23 @@
         color:#def2f3; padding:10px 14px; margin:0 0 10px; line-height:1.55 }
       .first-run b { color:var(--jt-key-lit,#ffda75); letter-spacing:1px }
       .first-run ol { margin:6px 0 0; padding-left:22px }
+      /* 0.11.21 UI polish (Astra #4, local audit; cloud vision
+         unavailable): plain-status grid, larger targets, readable
+         small text. Desktop targets 36px, narrow stays 44px. */
+      #plainStatus { display:grid; grid-template-columns:1fr 1fr; }
+      #plainStatus span { display:flex; align-items:center; }
+      small, .voice-wave .vw-label, .synth-scopes .scope-label {
+        font-size:11px; }
+      .skip-link { min-height:44px; align-items:center; }
+      .skip-link:focus { display:flex; }
+      @media (min-width:761px) {
+        button, input, select, textarea, .mini, #nav button {
+          min-height:36px; }
+        #strip button { min-height:32px; }
+      }
       @media (max-width:760px) {
+        #plainStatus { grid-template-columns:1fr; }
+        .strip-label { display:none; }
         button, input, select, textarea, .mini, #nav button, #strip button {
           min-height:44px; }
         input[type="checkbox"], input[type="range"] { min-height:44px; min-width:24px }
@@ -1205,7 +1221,7 @@
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
             <div id="plainStatus" role="status" aria-label="Plain status">
               <span>Model: connecting…</span><span>Vault: connecting…</span>
-              <span>WhatsApp: connecting…</span><span>Waiting for your approval: connecting…</span>
+              <span>WhatsApp: connecting…</span><span>Approvals: connecting…</span>
             </div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <span class="cc-vox on" id="ccVox">VOX · CHECKING</span>
@@ -2386,8 +2402,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
           ccState.running?"thinking":"idle";
         const rail=$("presenceRail");
-        const description=st==="alert"?ccState.pending+" approval(s) waiting":
-          st==="speaking"?"speaking":st==="thinking"?ccState.running+" job(s) running":"idle";
+        const description=st==="alert"?ccState.pending+(ccState.pending===1?" approval waiting":" approvals waiting"):
+          st==="speaking"?"speaking":st==="thinking"?ccState.running+(ccState.running===1?" job running":" jobs running"):"idle";
         const message="● MYA — "+description;
         if ($("railState").textContent!==message) {
           $("railState").textContent=message;
@@ -3666,12 +3682,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         "voice",
         "settings",
       ];
+      const short = {chat:"Chat",tasks:"Missions",studio:"Files",
+        sandbox:"Bench",world:"World",canvas:"Images",
+        reference:"Skills",lab:"Research",voice:"Voice",
+        settings:"Links"};
       keys.forEach((id, i) => {
         const k = button("F" + (i + 1), () => go(id));
+        k.append(el("span", " " + short[id], "strip-label"));
         k.id = "key" + i;
         k.title = tabs[id][1];
         k.setAttribute("aria-label", k.textContent + " · " + k.title);
-        k.setAttribute("aria-keyshortcuts", k.textContent);
+        k.setAttribute("aria-keyshortcuts", "F" + (i + 1));
         $("strip").append(k);
       });
       addEventListener("keydown", (e) => {

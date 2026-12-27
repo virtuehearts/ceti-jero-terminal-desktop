@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.11.21 preview (2026-12-27) — Astra #4 UI polish + screenshots
+
+Cloud vision critique was attempted via the Api-doc loader (Nvidia VL
+503 content-safety-screening unavailable; OpenRouter free vision 429;
+legacy vision models 410) — no cloud critique was obtained, so this
+pass is a local audit verified in Chromium, fixture-labelled.
+All 11 panels captured at 1366x900 and 390x844 before/after:
+0 horizontal overflow, 0 broken images on every panel.
+Fixes: plain-status is a 2-column grid (1 column narrow) with plain
+approval wording ("1 approval waiting for you" / "No approvals
+waiting for you"); briefing and presence pluralize (no "job(s)");
+desktop buttons/nav/inputs min-height 36px (narrow stays 44px);
+10px small text raised to 11px; skip link 44px; F-key strip shows
+visible short labels (F1 Chat … F10 Links) with correct
+aria-keyshortcuts. Astra credited for assignment #4.
+
 ## 0.11.20 preview (2026-12-27) — Grok build round 6
 
 Grok's five build notes implemented and credited to Grok.
