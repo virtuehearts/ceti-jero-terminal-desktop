@@ -1463,7 +1463,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             she reloads warm. Heretic 4B stays the fast fallback.
           </p>
           <div class="row">
-            <button id="install">Install Heretic · 2.5 GB</button
+            <button id="install">Install Heretic 9B · 5.63 GB</button
             ><button id="release">Unload model</button
             ><label><input type="checkbox" id="cpu" />CPU only</label>
           </div>
@@ -2194,7 +2194,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if(!api||busy)return;
         try{
           const r=await api.execute({action:"voiceNext"});
-          if(r.error)return notice(r.error); if(!r.clip||!msgs[index])return;
+          if(r.error||!r.clip||!msgs[index])return;
           msgs[index].voice=clipMeta(r.clip);
           if(r.clip.src)msgs[index].voice.src=r.clip.src;
           draw();await persist();
