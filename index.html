@@ -1021,7 +1021,8 @@
           <option value="dec">DEC</option></select
         ><small id="scope">Local inference</small>
         <select id="route" aria-label="Inference provider">
-          <option value="Local">Heretic · 4B</option>
+          <option value="Local">Qwen3.5-9B heretic · local</option>
+          <option value="Local4">Heretic · 4B fast</option>
           <option value="GemmaVision">Gemma 3 · 4B vision</option>
           <option value="Node">CETI Node</option>
           <option>OpenRouter</option>
@@ -1456,8 +1457,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             privately from %LOCALAPPDATA%\Darknet.ca Labs\CETI-Jero-terminal.
           </p>
           <p>
-            Heretic downloads automatically on your first local message. The
-            4-bit model uses a 4,096-token context.
+            Qwen3.5-9B heretic (Q4_K_M, 5.6 GB) downloads on your first
+            local message — full-VRAM 8k context, or hybrid 32k with
+            layers in RAM. Renders unload her, MOSS takes the GPU, then
+            she reloads warm. Heretic 4B stays the fast fallback.
           </p>
           <div class="row">
             <button id="install">Install Heretic · 2.5 GB</button
@@ -1535,7 +1538,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       const $ = (id) => document.getElementById(id),
         val = (id) => $(id)?.value || "",
         route = () => val("route"),
-        local = () => ["Local", "Node"].includes(route());
+        local = () => ["Local", "Local4", "Node"].includes(route());
       let api,
         state,
         busy = false,

@@ -26,7 +26,7 @@ COMMANDS = ("help", "status", "briefing", "pending", "approve",
 QUEUE_KINDS = {"render": "render_batch", "kaggle": "kaggle_launch",
                "cloud": "cloud_inference", "worker": "qemu_worker",
                "research": "research"}
-MODELS = ("heretic", "gemma-vision", "moss", "embeddinggemma")
+MODELS = ("heretic-9b", "heretic", "gemma-vision", "moss", "embeddinggemma")
 
 HELP_TEXT = """Mya here. WhatsApp control:
 status / briefing — command center summary
@@ -37,7 +37,7 @@ queue render <prompt> · queue kaggle <goal> · queue cloud <task>
 queue worker <task> · queue research <topic>
 schedule <when> <goal>
 gallery — latest renders with JSON prompts
-model heretic|gemma-vision|moss|embeddinggemma
+model heretic-9b|heretic|gemma-vision|moss|embeddinggemma
 voice on|off
 music play|pause|next|prev · music play <n|title> · tracks
 pause / resume / kill <hash>

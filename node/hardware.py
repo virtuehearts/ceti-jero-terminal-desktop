@@ -17,8 +17,10 @@ RAM_HEADROOM_MB = 2560  # Windows + app + page cache breathing room
 # Estimated residency footprints (MB). Estimates, labelled as such;
 # real readings replace them when probes are available.
 WORKLOADS = {
-    "heretic": {"label": "Heretic 4B chat", "vram_mb": 2900,
-                "ram_mb": 1800, "device": "gpu"},
+    "heretic": {"label": "Heretic 4B chat (fast fallback)",
+                "vram_mb": 2900, "ram_mb": 1800, "device": "gpu"},
+    "heretic-9b": {"label": "Qwen3.5-9B heretic chat (default)",
+                   "vram_mb": 5900, "ram_mb": 1200, "device": "gpu"},
     "gemma-vision": {"label": "Gemma 3 4B vision", "vram_mb": 3400,
                      "ram_mb": 2000, "device": "gpu"},
     "moss": {"label": "MOSS uncensored render", "vram_mb": 5632,
@@ -29,22 +31,39 @@ WORKLOADS = {
                   "ram_mb": 900, "device": "cpu"},
 }
 
+# 9B residency modes (0.9). Weights 5,368 MiB (5,629,109,088 B).
+# Estimates until laptop probes replace them; tok/s unknown until
+# the RTX run — hybrid trades speed for context.
+RESIDENCY_MODES = {
+    "full-vram": {"model": "heretic-9b", "ngl": "all", "ctx": 8192,
+                  "kv": "q8_0", "vram_mb": 5900, "ram_mb": 1200,
+                  "note": "all layers on GPU, 8k ctx, quantized KV, "
+                          "flash attention; fastest, tightest"},
+    "hybrid": {"model": "heretic-9b", "ngl": 24, "ctx": 32768,
+               "kv": "q8_0", "vram_mb": 4400, "ram_mb": 2900,
+               "note": "24 layers GPU + rest in 16GB RAM, 32k ctx; "
+                       "slower per token, long memory"},
+}
+
 PRESETS = {
-    "balanced": {"resident": ["heretic", "embeddinggemma", "pockettts"],
+    "balanced": {"resident": ["heretic-9b", "embeddinggemma",
+                              "pockettts"],
                  "render_vram_target_mb": 5632,
-                 "note": "chat resident; render preempts with notice"},
+                 "note": "9B chat resident; render unloads her, "
+                         "reloads warm after the batch"},
     "render-max": {"resident": ["embeddinggemma", "pockettts"],
                    "render_vram_target_mb": 5888,
                    "note": "GPU given to MOSS; chat reloads on demand"},
-    "chat-max": {"resident": ["heretic", "gemma-vision",
-                              "embeddinggemma", "pockettts"],
+    "chat-max": {"resident": ["heretic-9b", "embeddinggemma",
+                              "pockettts"],
                  "render_vram_target_mb": 4352,
-                 "note": "both chat models warm; renders eco budget"},
+                 "note": "9B hybrid long-context; Gemma vision swaps "
+                         "in on demand; renders eco budget"},
 }
 
 # Eviction order when a workload needs room: biggest GPU tenant that
 # is not the requester goes first; CPU residents (voice/memory) stay.
-EVICT_ORDER = ["gemma-vision", "heretic", "moss"]
+EVICT_ORDER = ["heretic-9b", "gemma-vision", "heretic", "moss"]
 
 
 def budget(preset="balanced", resident=None):
@@ -52,8 +71,14 @@ def budget(preset="balanced", resident=None):
         raise ValueError(f"unknown preset {preset!r}")
     resident = list(resident if resident is not None
                     else PRESETS[preset]["resident"])
-    vram = sum(WORKLOADS[w]["vram_mb"] for w in resident)
-    ram = sum(WORKLOADS[w]["ram_mb"] for w in resident)
+    # chat-max runs the 9B hybrid: less VRAM, more RAM, 32k ctx.
+    mode = RESIDENCY_MODES["hybrid"] if preset == "chat-max" else None
+    def foot(w, key):
+        if mode and w == "heretic-9b":
+            return mode[key]
+        return WORKLOADS[w][key]
+    vram = sum(foot(w, "vram_mb") for w in resident)
+    ram = sum(foot(w, "ram_mb") for w in resident)
     return {
         "preset": preset,
         "resident": resident,
@@ -116,7 +141,7 @@ def pack_queue(jobs, preset="balanced"):
             f"{len(backfill)} cloud/CPU job(s) backfill while GPU renders")
     ordered.extend(j["id"] for j in chat)
     if chat:
-        rationale.append("chat after batch — Heretic reloads once")
+        rationale.append("chat after batch — 9B reloads once")
     return {"order": ordered, "rationale": rationale, "preset": preset}
 
 
@@ -181,4 +206,6 @@ def utilisation_lines(state=None, preset="balanced"):
             f"RAM budget {b['ram_used_mb']}/{b['ram_total_mb']} MB "
             "(estimate)")
     lines.append(f"preset {preset} · {PRESETS[preset]['note']}")
+    if state.get("swap_label"):
+        lines.append(state["swap_label"])
     return lines

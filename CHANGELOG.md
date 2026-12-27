@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9 preview (2026-12-26) — 9B local model + render/chat swapping
+
+Jero: "why not run a 9b model if we've got 6gb GPU and 16gb ram,
+remember when we image render we free up the local model for image
+renders. Then reload the local model".
+
+- Pick: Qwen3.5-9B heretic Q4_K_M, FadedRedStar GGUF @ df0a5cba,
+  Apache-2.0, 5,629,109,088 B, sha256 c3ec7fc0… (HF API verified
+  2026-12-26; coder3101 heretic, refusals 10/100, KL 0.1334
+  self-reported) + optional Q8 mmproj. Alternatives checked:
+  ridloabelian 9B heretic (5.68 GB, 2/100, KL 0.1522),
+  Ministral-3-8B heretic (5.20 GB, 4/100) — 9B Qwen smallest
+  true-9B file with vision path.
+- Residency: full-VRAM (all layers, 8k, q8 KV, flash attn,
+  ~5.9 GB est.) / hybrid (24 layers GPU + RAM, 32k, slower).
+  Heretic 4B explicit fast fallback; route selector names model.
+- Swap orchestrator (`node/swap.py`): batch renders under one
+  unload/reload cycle, announce, chat-demand preempt, timeouts,
+  failure recovery; app render path unloads + reloads warm;
+  status in command center / WhatsApp model list.
+- Presets revised: balanced = 9B resident, chat-max = 9B hybrid,
+  render-max = MOSS owns GPU.
+- Tests: 161 node/harness + 17 app = 178/178 OK.
+- Laptop proof: 9B load + tok/s both modes, swap cycle timing,
+  VRAM headroom full-VRAM (tight by design).
+
 ## 0.8.1 preview (2026-12-26) — outputted-audio waveform per message
 
 Jero (phone screenshot of the Hub as spec): "I also want the

@@ -14,7 +14,12 @@ lastplan = "RTX · 5.5 GiB target · adaptive RAM"
 RUN = ROOT / "runtime"
 WORK = ROOT / "Studio"
 ASSETS = json.loads((ROOT / "assets.json").read_text())
-MODEL = next(k for k in ASSETS if "heretic" in k)
+MODEL_9B = "Qwen3.5-9B-heretic-Q4_K_M.gguf"
+MODEL_4B = "Qwen3-4B-heretic-Q4_K_M.gguf"
+MODEL = MODEL_9B  # 0.9: 9B default, 4B fast fallback (explicit)
+LOCAL_MODELS = {"heretic-9b": MODEL_9B, "heretic": MODEL_4B}
+loaded_model = None
+swap_state = "idle-unloaded"
 MOSS = next(k for k in ASSETS if k.endswith("Q8_0.gguf") and k.startswith("MOSS"))
 ENC = next(k for k in ASSETS if k.startswith("Qwen3.5"))
 IMAGE = [MOSS, ENC, "tokenizer/tokenizer.json", "vae/flux2-vae.safetensors"]
@@ -207,7 +212,9 @@ def binary(k):
 
 
 def unload():
-    global proc
+    global proc, loaded_model, swap_state
+    loaded_model = None
+    swap_state = "idle-unloaded"
     if proc and proc.poll() is None:
         proc.terminate()
         try:
@@ -365,19 +372,23 @@ def research(query, opts):
     return dest.name
 
 
-def start(cpu, gpu="auto"):
-    global proc, port, auth, mode
-    if proc and proc.poll() is None and mode == (cpu, gpu):
+def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
+    global proc, port, auth, mode, loaded_model, swap_state
+    if proc and proc.poll() is None and mode == (cpu, gpu, model_key):
         return
     unload()
+    swap_state = "reloading"
     exe = binary("chat")
-    path = fetch(MODEL)
+    path = fetch(LOCAL_MODELS[model_key])
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     auth = secrets.token_hex(24)
-    mode = (cpu, gpu)
-    progress("Loading Heretic · " + ("CPU" if cpu else "Vulkan"))
+    mode = (cpu, gpu, model_key)
+    from node.models import launch_args
+    extra = launch_args(model_key, residency, cpu=cpu,
+                        device=None if cpu else f"Vulkan{adapter(exe, gpu)}")
+    progress(f"Loading {model_key} · " + ("CPU" if cpu else "Vulkan"))
     with (RUN / "engine.log").open("w") as f:
         proc = subprocess.Popen(
             [
@@ -390,14 +401,9 @@ def start(cpu, gpu="auto"):
                 str(port),
                 "--api-key",
                 auth,
-                "-c",
-                "4096",
                 "-np",
                 "1",
-                "-ngl",
-                "0" if cpu else "all",
-                "--device",
-                "none" if cpu else f"Vulkan{adapter(exe, gpu)}",
+                *extra,
                 "--alias",
                 "mya",
                 "--chat-template-kwargs",
@@ -413,6 +419,8 @@ def start(cpu, gpu="auto"):
             raise ValueError("Engine exited. Check runtime/engine.log or select CPU.")
         try:
             with request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2):
+                loaded_model = model_key
+                swap_state = "chat-loaded"
                 return
         except OSError:
             time.sleep(0.5)
@@ -424,8 +432,10 @@ def complete(d, messages):
     route = d["route"]
     key = d.get("key", "").strip()
     model = d.get("model", "").strip()
-    if route == "Local":
-        start(d.get("cpu", False), d.get("gpu", "auto"))
+    if route in ("Local", "Local4"):
+        start(d.get("cpu", False), d.get("gpu", "auto"),
+              model_key="heretic-9b" if route == "Local" else "heretic",
+              residency=d.get("residency", "full-vram"))
         base = f"http://127.0.0.1:{port}/v1"
         key, model = auth, "mya"
     elif route == "Node":
@@ -475,7 +485,7 @@ def complete(d, messages):
             temperature=0.4,
             **(
                 {"response_format": {"type": "json_object", "schema": SCHEMA}}
-                if route == "Local" and d["agent"]
+                if route in ("Local","Local4") and d["agent"]
                 else {}
             ),
         ),
@@ -556,7 +566,7 @@ SCHEMA = {
 
 
 def agent(d):
-    local = d["route"] in ("Local", "Node")
+    local = d["route"] in ("Local", "Local4", "Node")
     if not local and d.get("agent"):
         raise ValueError("Studio tools are local only.")
     system = SYSTEM + (
@@ -576,11 +586,11 @@ def agent(d):
             )
     if d["agent"]:
         system += RULES
-        if d["route"] == "Local":
+        if d["route"] in ("Local", "Local4"):
             system += '\nAlways output just one object. For all ordinary answers use {"tool":"answer","content":"your words"}. For file tasks use the exact tool JSON above. After a read answer from the result.'
     trace = [f"trace: {len(recalled)} memories used"] if recalled else []
     model_label = (d.get("model") or "").strip() or {
-        "Local": "Heretic · 4B (local)", "Node": "CETI Node (local)",
+        "Local": "Qwen3.5-9B heretic (local)", "Local4": "Heretic · 4B (local)", "Node": "CETI Node (local)",
         "OpenRouter": "openrouter/free"}.get(d["route"], d["route"])
     turns = d["turns"][-12:]
     for i in range(5):
@@ -707,8 +717,16 @@ def stamp():
 
 
 def render(d):
-    global lastplan
+    global lastplan, swap_state
+    was_loaded = loaded_model
+    if was_loaded:
+        progress(f"Freeing GPU — unloading {was_loaded} for MOSS; "
+                 "reloading after the render")
+        VOICE.enqueue("Freeing the GPU for your render. "
+                      "I'll reload my chat model after.", kind="system")
+    swap_state = "rendering"
     unload()
+    swap_state = "rendering"
     if station:
         station.vectors.close()
     check()
@@ -777,8 +795,16 @@ def render(d):
     }
     out.with_suffix(".json").write_text(
         json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
-    return dict(src=inline(out, "image/png"), name=out.name,
-                sidecar=sidecar)
+    result = dict(src=inline(out, "image/png"), name=out.name,
+                  sidecar=sidecar)
+    if was_loaded:
+        progress(f"Render done — reloading {was_loaded}")
+        try:
+            start(False, d.get("gpu", "auto"), model_key=was_loaded)
+        except Exception as exc:  # surfaced, never silent
+            swap_state = "failed"
+            result["swap_warning"] = f"chat reload failed: {exc}"
+    return result
 
 
 def gallery():
@@ -1106,8 +1132,8 @@ def handle(d):
         return {}
     if a == "setup":
         binary("chat")
-        fetch(MODEL)
-        return dict(text="Heretic ready")
+        fetch(MODEL_9B)
+        return dict(text="Qwen3.5-9B heretic ready")
     raise ValueError("Unknown action")
 
 
@@ -1173,8 +1199,14 @@ def command_center_state():
                        "node_id": ident.get("node_id", ""),
                        "status": "online"}]
                      if ident.get("node_id") else []),
+        "swap_label": (f"{loaded_model} loaded · GPU: chat"
+                       if swap_state == "chat-loaded" else
+                       "rendering · chat unloaded, MOSS has GPU"
+                       if swap_state == "rendering" else
+                       f"swap: {swap_state}"),
         "models_loaded": {
-            "heretic": bool(proc and proc.poll() is None),
+            "heretic-9b": loaded_model == "heretic-9b",
+            "heretic": loaded_model == "heretic",
             "gemma-vision": None,
             "moss": False,
             "embeddinggemma": None,

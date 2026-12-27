@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.8.1 preview** · darknet.ca Labs · private repository
+**0.9 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -209,10 +209,29 @@ without sidecars show as legacy/unknown — metadata is never invented.
 Next step: write the sidecar inside the app's render path (capture the
 seed, then record it beside the PNG) and surface the gallery in-app.
 
-## Models: Heretic chat + MOSS image
+## Models: 9B heretic chat + MOSS image, swapping on 6 GB
+
+Default local model is now **Qwen3.5-9B heretic Q4_K_M**
+(`FadedRedStar/Qwen3.5-9B-heretic-GGUF` @ df0a5cba, Apache-2.0,
+5,629,109,088 B, sha256 c3ec7fc0…; coder3101 heretic build,
+refusals 10/100 / KL 0.1334 self-reported; verified against the
+primary Hugging Face API 2026-12-26; optional Q8 mmproj for
+vision). Residency modes: **full-VRAM** (all layers, 8k ctx, q8
+KV, flash attention — fastest, tight) or **hybrid** (24 layers
+GPU + rest in 16 GB RAM, 32k ctx — slower per token, long
+memory). Speed is an estimate until the RTX laptop run measures
+tok/s. Heretic 4B stays the explicit fast fallback; no silent
+model switching — the route selector names the model.
+
+**Swap orchestration** (`node/swap.py`): render batch → Mya
+announces, chat model unloads, MOSS gets the full 6 GB, renders
+batch under one cycle, chat model reloads warm after (chat demand
+preempts the batch tail; failures surface and chat recovery is
+attempted). WhatsApp/NODE status and the command-center hardware
+panel show the loaded model and swapping state.
 
 Pinned in `assets.json` with revision-locked URLs, sizes, and SHA-256:
-Heretic chat `Qwen3-4B-heretic-Q4_K_M.gguf` (2.50 GB) and the
+Heretic 4B fallback `Qwen3-4B-heretic-Q4_K_M.gguf` (2.50 GB) and the
 MOSS-Image-Uncensored Q8 bundle (diffusion 5.63 GB + Qwen3.5-9B
 encoder 9.53 GB + tokenizer + VAE, ~15.5 GB; allow 25 GB free SSD).
 Downloads are resumable and checksum-verified before use. The 6 GB
@@ -373,7 +392,7 @@ envelopes. Not paired yet — sync refuses plainly until then.
 
 ## Gemma vision
 
-Model roster (`node/models.py`): Heretic 4B chat/code, **Gemma 3 4B
+Model roster (`node/models.py`): Qwen3.5-9B heretic default, Heretic 4B fallback, **Gemma 3 4B
 vision** chat + image input, MOSS images, EmbeddingGemma memory.
 Gemma pin verified 2026-12-26 against the primary Hugging Face API
 (ggml-org/gemma-3-4b-it-GGUF @ d0976223, license: gemma):

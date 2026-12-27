@@ -143,5 +143,15 @@
     "https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip",
     "55b639295920b219bb2acbcfa00f90393a2789095b7323f79475c9f34795f217",
     34906389
+  ],
+  "Qwen3.5-9B-heretic-Q4_K_M.gguf": [
+    "https://huggingface.co/FadedRedStar/Qwen3.5-9B-heretic-GGUF/resolve/df0a5cba190b86ef81cc804bb24f7d6ccee4e83e/Qwen3.5-9B-heretic-Q4_K_M.gguf",
+    "c3ec7fc02a230ce6aa6c2cd0cbac6c1ee26f2521c156655d9eeaa47b551f9346",
+    5629109088
+  ],
+  "mmproj-Qwen3.5-9B-heretic-Q8_0.gguf": [
+    "https://huggingface.co/FadedRedStar/Qwen3.5-9B-heretic-GGUF/resolve/df0a5cba190b86ef81cc804bb24f7d6ccee4e83e/mmproj-Qwen3.5-9B-heretic-Q8_0.gguf",
+    "190b029103304b0b5457a3b73e40a8438bb08aa302befa086315f6ef33c736e7",
+    624229696
   ]
 }

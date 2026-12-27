@@ -262,7 +262,9 @@ class HardwareTests(unittest.TestCase):
         self.assertTrue(b["fits_vram"])
         self.assertTrue(b["ram_headroom_ok"])
         chat = hardware.budget("chat-max")
-        self.assertGreater(chat["vram_used_mb"], b["vram_used_mb"])
+        # 0.9 chat-max = 9B hybrid: less VRAM, more RAM, 32k ctx
+        self.assertLess(chat["vram_used_mb"], b["vram_used_mb"])
+        self.assertGreater(chat["ram_used_mb"], b["ram_used_mb"])
 
     def test_render_preempts_chat_not_reverse(self):
         from node import hardware
