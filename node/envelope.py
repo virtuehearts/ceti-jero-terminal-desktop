@@ -45,6 +45,9 @@ JOB_TYPES = (
     "image_edit",
     "github_upload",
     "story_edit",
+    "web_research",
+    "media_edit",
+    "html_edit",
 )
 
 # Cloud routes the desktop app already knows (v0.3 online routes).

@@ -28,7 +28,7 @@ from . import identity as identity_mod
 from . import policy as policy_mod
 from .dispatch import DispatchRefused
 
-REMOTE_JOB_TYPES = ("render_batch", "research", "dev_task",
+REMOTE_JOB_TYPES = ("render_batch", "research", "web_research", "dev_task",
                     "schedule", "cloud_inference", "custom",
                     "publish", "spend", "destructive")
 CLOUD_PROVIDERS = ("openrouter", "nvidia", "amd")

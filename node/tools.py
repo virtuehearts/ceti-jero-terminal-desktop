@@ -25,6 +25,11 @@ TOOLS = {
     "research": {"tier": "auto<=60min", "scope": "signed research job"},
     "cloud_inference": {"tier": "free auto<=20k, mya<=200k", "scope": "explicit provider+model via vault"},
     "kaggle": {"tier": "mya<=4 GPU-h", "scope": "signed Kaggle job"},
+    "background_queue": {"tier": "mya", "scope": "loop/scheduler/workspace queue, signed jobs"},
+    "web_research": {"tier": "mya<=120min, jero login/download", "scope": "public https/YouTube, untrusted-tagged, VM guest owed"},
+    "ffmpeg_media": {"tier": "mya, jero overwrite", "scope": "allowlisted ffmpeg ops, scoped roots, no raw filters"},
+    "html_edit_preview": {"tier": "mya, jero publish", "scope": "scoped HTML edit, backup, preview/screenshot"},
+    "image_edit": {"tier": "mya", "scope": "signed MOSS image edit job"},
 }
 FORBIDDEN = {"publish", "spend", "destructive", "shell", "eval"}
 

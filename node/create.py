@@ -59,6 +59,29 @@ TEMPLATES = {
         "cost": {"minutes": 15},
         "text_field": "topic",
     },
+    "web_research": {
+        "label": "Web research (public, sourced)",
+        "job_type": "web_research", "android": True,
+        "defaults": {"mode": "search", "minutes": 30, "vm": False},
+        "cost": {"minutes": 30}, "text_field": "query",
+    },
+    "youtube_research": {
+        "label": "YouTube research (metadata/transcript)",
+        "job_type": "web_research", "android": True,
+        "defaults": {"mode": "youtube", "minutes": 30, "vm": False},
+        "cost": {"minutes": 30}, "text_field": "url",
+    },
+    "media_edit": {
+        "label": "Media edit (ffmpeg)",
+        "job_type": "media_edit", "android": False,
+        "defaults": {"op": "convert", "minutes": 30},
+        "cost": {"minutes": 30}, "text_field": "input",
+    },
+    "html_edit": {
+        "label": "HTML edit + preview",
+        "job_type": "html_edit", "android": False,
+        "defaults": {}, "cost": {}, "text_field": "path",
+    },
     "image_edit": {
         "label": "Image edit (MOSS)",
         "job_type": "image_edit", "android": False,

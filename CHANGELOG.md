@@ -1,3 +1,25 @@
+## 0.11.28 preview (2026-12-27) — Capabilities + WYSIWYG editor
+
+Capability audit + missing signed tools (CAPABILITIES.md): background
+tasks, image generation/edit already existed; research was
+Wikipedia-only and QEMU guest browsing unproven. New signed job
+types web_research (public https/YouTube oEmbed+yt-dlp transcript,
+SSRF guards, untrusted-tagged, VM mode fails loud until guest proof,
+login/purchase/download Jero-only), media_edit (allowlisted ffmpeg
+ops, scoped roots, raw filters refused, overwrite Jero), html_edit
+(scoped edit, backup, preview). Quick-create + planner + tool
+registry + remote web_research proposal wired. FrontPage-style
+WYSIWYG editor in Studio: preview/source split sync, formatting
+toolbar, line numbers, README.md markdown preview, sanitized
+preview (no scripts/handlers), signed save with backup/hashes —
+native lightweight editor instead of vendoring Monaco/CodeMirror
+offline. Studio filelist partial-reply map guard. Tests:
+tests/test_01128.py (11 new); 574 passed / 7 Windows-skipped
+(555 discover + 19 desktop/worker). Screenshots fixture-labelled
+1366x768 + 390x844 incl. Studio editor, zero overflow/errors.
+Laptop proofs owed: guest browsing, ffmpeg/yt-dlp binaries,
+Windows/RTX/WhatsApp/competitor gates.
+
 ## 0.11.27 preview (2026-12-27) — Astra PR #27 morning UI polish
 
 Astra's PR #27 (rebased on 0.11.23) merged over 0.11.24-0.11.26:

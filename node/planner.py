@@ -107,7 +107,10 @@ WHY = {"render_batch": "render the image batch", "research": "gather sourced res
        "cloud_inference": "run the named cloud model step", "kaggle_launch": "launch the private Kaggle kernel",
        "dev_task": "do the dev work on a mya/* branch", "schedule": "create the schedule",
        "custom": "run the custom job", "qemu_worker": "run the isolated worker",
-       "image_edit": "edit the image", "story_edit": "edit the story chapter"}
+       "image_edit": "edit the image", "story_edit": "edit the story chapter",
+       "web_research": "research public web/YouTube sources",
+       "media_edit": "edit media with allowlisted ffmpeg ops",
+       "html_edit": "edit HTML and preview it"}
 PROTECTED_TYPES = {"publish", "spend", "destructive"}
 
 def _spec(step, job_type, payload, cost, depends_on=None, why=None):
@@ -169,7 +172,8 @@ def resume_from_step(specs, completed_step):
 
 JOB_TYPES = {"render_batch", "research", "cloud_inference",
              "kaggle_launch", "dev_task", "schedule", "custom",
-             "qemu_worker", "image_edit", "story_edit"}
+             "qemu_worker", "image_edit", "story_edit",
+             "web_research", "media_edit", "html_edit"}
 MAX_STEPS = 8
 COST_CAPS = {"images": 128, "gpu_hours": 12, "minutes": 240,
              "estimated_tokens": 200000}
@@ -274,6 +278,8 @@ TOOL_FOR_JOB = {
     "dev_task": "test_runner", "schedule": "schedule_create",
     "image_edit": "render", "story_edit": "files_write",
     "qemu_worker": "test_runner", "custom": "router_send",
+    "web_research": "web_research", "media_edit": "ffmpeg_media",
+    "html_edit": "html_edit_preview",
 }
 
 def tool_for_step(spec):

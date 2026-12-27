@@ -222,7 +222,8 @@ def main(argv):
                         ("ntasks", "02-missions", "MISSIONS / QUEUE"),
                         ("nvoice", "03-voice", "VOICE"),
                         ("nsettings", "04-connections", "CONNECTIONS / REMOTE"),
-                        ("nreference", "05-skills-desk", "SKILLS & DESK")]:
+                        ("nreference", "05-skills-desk", "SKILLS & DESK"),
+                        ("nstudio", "06-studio-editor", "STUDIO / WYSIWYG EDITOR")]:
                     try:
                         page.evaluate(f"document.getElementById('{nav}').click()")
                         page.wait_for_timeout(700)
@@ -234,6 +235,9 @@ def main(argv):
                         broken = page.evaluate(BROKEN_JS)
                         if broken:
                             errors.append(f"{name} broken visible images: {broken}")
+                        if name == "06-studio-editor":
+                            page.evaluate("document.getElementById('wysiwyg').scrollIntoView()")
+                            page.wait_for_timeout(400)
                         shot(page, f"{tag}-{name}.png", base + text)
                     except Exception as e:
                         print("nav fail", nav, e)

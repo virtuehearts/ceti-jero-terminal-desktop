@@ -1741,6 +1741,28 @@ def handle(d):
         env = {"HF_TOKEN": d["hf"]} if d.get("hf") else None
         clip = _synthesize_voice(d["text"], env)
         return dict(clip, clip=clip)
+    if a == "wysiwygPreview":
+        from node import editor as editor_mod
+        return {"ok": True, "mode": editor_mod.mode_for(d.get("name", "")),
+                "preview": editor_mod.preview_html(
+                    d.get("name", ""), d.get("content", ""))}
+    if a == "wysiwygSave":
+        # Signed save (0.11.28): envelope carries hash/bytes only,
+        # content stays in the handler closure, never in receipts.
+        from node import editor as editor_mod
+        import hashlib as _hl
+        name = str(d.get("name") or "")
+        content = str(d.get("content") or "")
+        target = (ROOT / "README.md") if name == "README.md" else safe(name)
+        return dispatch_job(
+            "html_edit",
+            {"path": target.name, "mode": editor_mod.mode_for(name),
+             "bytes": len(content.encode()),
+             "sha256": _hl.sha256(content.encode()).hexdigest()},
+            {},
+            lambda env: editor_mod.save_document(
+                target, content, [WORK, ROOT],
+                backup_dir=WORK / "History"))
     if a == "save":
         with safe(d["name"]).open("x", encoding="utf8") as f:
             f.write(d["content"])
@@ -2030,6 +2052,7 @@ class Bridge:
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
             "remoteStatus", "remotePairingCode", "remoteCompose",
             "routerStatus", "quickCreate",
+            "wysiwygPreview", "wysiwygSave",
             "reviewList", "reviewResolve", "approvePending",
             "governorStatus", "benchmarkRun", "comparison",
             "benchmarkExport", "memorySearch", "vaultStatus",
