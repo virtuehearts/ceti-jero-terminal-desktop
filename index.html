@@ -862,6 +862,15 @@
       .cc-vox { display: inline-block; margin-top: 6px; letter-spacing: 2px;
         font-size: 13px; border: 2px solid #6f929b; padding: 5px 10px; }
       .cc-vox.on { color: #57e389; border-color: #57e389; }
+
+      .helper-card { margin:8px 10px; padding:8px; background:#0a1a21;
+        border:1px solid #33505c; border-left:4px solid #39ff9c; }
+      .helper-card h3 { margin:0 0 4px; font-size:12px; letter-spacing:1px; color:#39ff9c; }
+      .helper-card .why { font-size:12px; line-height:1.4; color:#cfe8ea; margin:2px 0 6px; }
+      .helper-chips { display:flex; flex-direction:column; gap:6px; }
+      .helper-chips button { min-height:44px; text-align:left; }
+      .helper-tools { display:flex; gap:6px; margin-top:6px; }
+      .helper-tools button { min-height:44px; flex:1; font-size:12px; }
       .cc-suggest { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
       .cc-suggest button, .cc-panel { text-align: left; }
       .cc-prompt { display: flex; gap: 12px; align-items: center;
@@ -1099,6 +1108,11 @@
         .compose textarea { min-height:48px; height:60px }
         .row, .cc-music-row { gap:6px }
         footer { min-height:28px; padding:3px 0 }
+        .helper-card { grid-column:1/-1; margin:2px; padding:6px }
+        .helper-chips { flex-direction:row; flex-wrap:wrap }
+        .helper-chips > div { flex:1 1 100px }
+        .helper-card .why { display:none }
+        .helper-tools button { min-height:36px }
       }
       @media(prefers-reduced-motion:reduce) {
         *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important }
@@ -1156,7 +1170,17 @@
           <div class="vw-label" id="railWaveLabel">VOICE — IDLE · SILENT</div>
         </div>
       </div>
-      <div class="jt-lights"><span class="on"><i></i>PWR</span><span><i></i>CPU</span><span><i></i>RX</span><span><i></i>ERR</span></div>
+              <div class="helper-card" id="helperCard" aria-label="Mya suggests">
+          <h3>MYA SUGGESTS</h3>
+          <div class="why" id="helperWhy">Reading the room…</div>
+          <div class="helper-chips" id="helperChips"></div>
+          <div class="helper-tools">
+            <button id="helperSay" type="button">Say it</button>
+            <button id="helperSnooze" type="button">Snooze</button>
+          </div>
+          <div class="why" id="helperOut" role="status"></div>
+        </div>
+        <div class="jt-lights"><span class="on"><i></i>PWR</span><span><i></i>CPU</span><span><i></i>RX</span><span><i></i>ERR</span></div>
         <p class="jt-mya" id="myaPresence">Mya: I live in this system. Voice always on. Type help to begin.</p>
         <button id="folder">Studio folder ↗</button>
     </aside>
@@ -1895,6 +1919,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $(x).tabIndex = 0;
         }
         $("title").textContent = tabs[id][1];
+        try { helperScreen = id; renderHelper(); } catch (e) {}
         $("n" + id).scrollIntoView({block:"nearest",inline:"nearest"});
         if (id === "world") scene(0);
         if (api) meter();
@@ -1909,6 +1934,65 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       go("home");
 
+
+      /* 0.11.21 Mya active helper: 2-3 StoryBlocks-style options
+         from real state, on every screen. Tap navigates or sends a
+         signed quick-create proposal; tiers decide, protected work
+         never auto-executes. Dismiss/snooze is local only. */
+      let helperScreen = "home", helperData = {}, helperSnoozedUntil = 0;
+      const helperDismissed = new Set(JSON.parse(
+        localStorage.getItem("helperDismissed") || "[]"));
+      function renderHelper() {
+        const card = $("helperCard"); if (!card) return;
+        const snoozed = Date.now() < helperSnoozedUntil;
+        card.hidden = snoozed;
+        if (snoozed) return;
+        const chips = (helperData[helperScreen] || [])
+          .filter(c => !helperDismissed.has(c.id)).slice(0, 3);
+        $("helperWhy").textContent = chips.length
+          ? "Pick one, or ignore me — nothing runs without the tiers."
+          : "All quiet. Nothing needs you.";
+        const box = $("helperChips"); box.replaceChildren();
+        for (const chip of chips) {
+          const b = button(chip.label, async () => {
+            if (chip.action === "propose" && chip.propose) {
+              try {
+                const r = await api.execute({action: "quickCreate",
+                  kind: chip.propose.kind, text: chip.propose.text});
+                $("helperOut").textContent =
+                  "Proposal signed and tiered: " + JSON.stringify(r);
+              } catch (e) {
+                $("helperOut").textContent = "Proposal failed: " + e;
+              }
+            }
+            go(chip.target);
+          });
+          b.title = chip.why + " " + chip.note;
+          const wrap = el("div");
+          const why = el("div", chip.why, "why");
+          const x = button("Dismiss: " + chip.label, () => {
+            helperDismissed.add(chip.id);
+            localStorage.setItem("helperDismissed",
+              JSON.stringify([...helperDismissed]));
+            renderHelper();
+          });
+          x.textContent = "×"; x.setAttribute("aria-label",
+            "Dismiss suggestion: " + chip.label);
+          wrap.append(b, why, x); box.append(wrap);
+        }
+      }
+      $("helperSnooze").onclick = () => {
+        helperSnoozedUntil = Date.now() + 30 * 60 * 1000;
+        renderHelper();
+        setTimeout(renderHelper, 30 * 60 * 1000);
+      };
+      $("helperSay").onclick = async () => {
+        const chips = (helperData[helperScreen] || []).slice(0, 3);
+        const line = "Mya suggests: " +
+          chips.map(c => c.label + ". " + c.why).join(" ");
+        try { await api.briefing(); } catch (e) {}
+        $("helperOut").textContent = line;
+      };
       let ccState = null;
       function renderSkills(skills) {
         const list = $("skillsList");
@@ -1995,6 +2079,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!cc) return;
         // The media element is authoritative even between dashboard polls.
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
+        helperData = cc.helper || {}; renderHelper();
         $("ccBrief").replaceChildren(
           ...(cc.briefing || []).map((line) => el("p", line.replace("Voice always on (muted).", "Voice output muted.").replace("Voice always on.", "Voice output enabled."))),
         );

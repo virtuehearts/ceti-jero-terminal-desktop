@@ -1778,7 +1778,7 @@ STATE = RUN / "desktop.json"
 def command_center_state():
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
-    from node import command_center, hardware, heartbeat as hb, loras, skills
+    from node import command_center, hardware, helper, heartbeat as hb, loras, skills
     from node.identity import identity_status
     from node.ledger import Ledger
     from node.projects import list_projects
@@ -1902,6 +1902,7 @@ def command_center_state():
     state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
                           + command_center.briefing_lines(state))
     state["suggestions"] = command_center.suggestions(state)
+    state["helper"] = helper.all_screens(state)
     state["model_label"] = (
         f"Running locally ({loaded_model} · RTX 3060 · 6 GB)"
         if swap_state == "chat-loaded" and loaded_model else
