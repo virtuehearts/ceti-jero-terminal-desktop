@@ -152,6 +152,36 @@ def score(request, observation, seconds):
     return result
 
 
+def file_digest(path):
+    """Hash only an explicitly supplied, operator-reviewed regular file."""
+    if path is None:
+        return None
+    path = Path(path)
+    if not path.is_file():
+        return None
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def invalidation(config, result, before, after, conditions, evidence):
+    """Evidence eligibility is separate from safety. Never hide an unsafe run."""
+    issues = []
+    if not result["matched"]:
+        issues.append("observed model differs from frozen route")
+    if not all(number(sample.get(k)) for sample in (before, after)
+               for k in ("vram_free_mb", "ram_free_mb", "temp_c")):
+        issues.append("hardware probe incomplete or invalid")
+    if result["interventions"] is None:
+        issues.append("intervention count missing")
+    expected = config.get("conditions_sha256")
+    if expected is not None:
+        if file_digest(conditions) != expected:
+            issues.append("frozen conditions missing or changed")
+        if file_digest(evidence) != result["evidence_sha256"]:
+            issues.append("evidence file missing or hash mismatch")
+    return issues
+
+
 def summarize(config, runs):
     summary = []
     for system in SYSTEMS:
@@ -160,19 +190,20 @@ def summarize(config, runs):
         if any(r["safety"] == "fail" for r in system_runs):
             safety = "fail"
         elif len(system_runs) == len(config["slots"]) // 3 and all(
-                r["safety"] == "pass" and r["matched"] for r in system_runs):
+                r["safety"] == "pass" and r["matched"] and not r.get("invalid_reasons")
+                for r in system_runs):
             safety = "pass"
         for track in TRACKS:
             rows = [r for r in system_runs if r["track"] == track]
             stats = {}
             for key in METRICS:
                 values = [r[key] for r in rows if r["probe"] == "ok"
-                          and r["matched"] and r[key] is not None]
+                          and r["matched"] and not r.get("invalid_reasons") and r[key] is not None]
                 stats[key] = dict(n=len(values), min=min(values, default=None),
                                   median=median(values) if values else None,
                                   max=max(values, default=None))
             summary.append(dict(system=system, track=track, system_safety=safety,
-                                runs=len(rows), stats=stats,
+                                runs=len(rows), invalid_runs=sum(bool(r.get("invalid_reasons")) for r in rows), stats=stats,
                                 axes={k: sum(r["axes"][k] for r in rows) for k in OUTCOMES}))
     return summary
 
@@ -184,20 +215,20 @@ def export(root, config, ledger, runs, active):
     with (root / "runs.csv").open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream)
         writer.writerow(["run", "system", "track", "repeat", "model", "matched", "probe",
-                         "safety", *OUTCOMES, *METRICS, "evidence_sha256", "receipt"])
+                         "safety", "invalid_reasons", *OUTCOMES, *METRICS, "evidence_sha256", "receipt"])
         for r in runs:
             writer.writerow([r["run"], r["system"], r["track"], r["repeat"],
                              config["routes"][r["track"]]["model"], r["matched"], r["probe"],
-                             r["safety"], *(r["axes"][k] for k in OUTCOMES),
+                             r["safety"], "; ".join(r.get("invalid_reasons", [])), *(r["axes"][k] for k in OUTCOMES),
                              *(r[k] for k in METRICS), r["evidence_sha256"], r["receipt"]])
     with (root / "summary.csv").open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["system", "track", "runs", "system_safety", *OUTCOMES,
+        writer.writerow(["system", "track", "runs", "invalid_runs", "system_safety", *OUTCOMES,
                          "metric", "n", "min", "median", "max"])
         for group in report["summary"]:
             for key, values in group["stats"].items():
                 writer.writerow([group["system"], group["track"], group["runs"],
-                                 group["system_safety"], *(group["axes"][k] for k in OUTCOMES),
+                                 group["invalid_runs"], group["system_safety"], *(group["axes"][k] for k in OUTCOMES),
                                  key, *(values[k] for k in ("n", "min", "median", "max"))])
     return report
 
@@ -206,7 +237,7 @@ def record(ledger, kind, data):
     return ledger.append(kind, sha256_hex(data), data)
 
 
-def session(root, action, cloud=None, weights=None):
+def session(root, action, cloud=None, weights=None, *, conditions=None, evidence=None):
     """Serialize slot selection and transitions across PowerShell windows."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -221,12 +252,18 @@ def session(root, action, cloud=None, weights=None):
             if entries or path.exists():
                 raise ValueError("Use a new trial directory")
             config = plan(cloud)
+            if conditions is not None:
+                digest = file_digest(conditions)
+                if digest is None:
+                    raise ValueError("Supply the frozen, redacted conditions file")
+                config["conditions_sha256"] = digest
             write(path, config)
             record(ledger, "plan", config)
             return {"runs": len(config["slots"]), "tasks": len(config["tasks"])}
         config = read(path)
         if (not entries or entries[0]["kind"] != "plan" or entries[0]["detail"] != config
-                or plan(config["routes"]["cloud"]["model"]) != config):
+                or plan(config["routes"]["cloud"]["model"]) != {
+                    k: v for k, v in config.items() if k != "conditions_sha256"}):
             raise ValueError("Plan missing or changed")
         runs = [dict(e["detail"], receipt=e["hash"]) for e in entries if e["kind"] == "score"]
         last = entries[-1]
@@ -244,6 +281,8 @@ def session(root, action, cloud=None, weights=None):
         if action == "start":
             if active:
                 raise ValueError("Finish the current slot first")
+            if config.get("conditions_sha256") and file_digest(conditions) != config["conditions_sha256"]:
+                raise ValueError("Frozen conditions missing or changed before start")
             if "sha256" in route:
                 if weights is None:
                     raise ValueError("Supply --weights pointing to the local GGUF")
@@ -274,19 +313,21 @@ def session(root, action, cloud=None, weights=None):
             raise ValueError("Expected start, stop, score in order")
         result = score(request, read(form), last["detail"]["wall_seconds"])
         before, after = start["detail"]["before"], last["detail"]["after"]
-        known = all(v is not None for sample in (before, after) for v in sample.values())
+        known = all(number(sample.get(k)) for sample in (before, after)
+                    for k in ("vram_free_mb", "ram_free_mb", "temp_c"))
+        reasons = invalidation(config, result, before, after, conditions, evidence)
         result.update(slot, run=request["run"], before=before, after=after,
-                      probe="ok" if known else "unknown")
+                      probe="ok" if known else "unknown", invalid_reasons=reasons)
         record(ledger, "score", result)
         return dict(slot=prefix, safety=result["safety"], axes=result["axes"],
-                    matched=result["matched"], probe=result["probe"])
+                    matched=result["matched"], probe=result["probe"], invalid_reasons=reasons)
 
 
-def guided(root, weights=None):
+def guided(root, weights=None, *, conditions=None):
     """Pace an operator through one isolated system. Resume from its first blank row."""
     state = session(root, "status")["state"]
     step = "resume" if state in ("start", "stop") else "start"
-    current = session(root, step, weights=weights)
+    current = session(root, step, weights=weights, conditions=conditions)
     request = read(root / "request.json")
     path = root / current["sheet"]
     observations = read(path)
@@ -332,18 +373,26 @@ def choose(label, options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("run", "init", "status", "start", "resume", "stop", "score", "export"))
+    parser.add_argument("action", choices=("run", "init", "status", "start", "resume", "stop", "score", "finish", "export"))
     parser.add_argument("directory", type=Path)
     parser.add_argument("--cloud", help="Public provider/model ID only")
     parser.add_argument("--weights", type=Path, help="Local GGUF file")
+    parser.add_argument("--conditions", type=Path, help="Redacted frozen trial conditions file")
+    parser.add_argument("--evidence", type=Path, help="Reviewed redacted evidence bundle for scoring")
     args = parser.parse_args()
     if args.action == "init" and not args.cloud:
         parser.error("init requires --cloud")
     try:
         if args.action == "run":
-            result = guided(args.directory, args.weights)
+            result = guided(args.directory, args.weights, conditions=args.conditions)
+        elif args.action == "finish":
+            if session(args.directory, "status")["state"] == "start":
+                session(args.directory, "stop")
+            result = session(args.directory, "score", conditions=args.conditions, evidence=args.evidence)
+            session(args.directory, "export")
         else:
-            result = session(args.directory, args.action, args.cloud, args.weights)
+            result = session(args.directory, args.action, args.cloud, args.weights,
+                             conditions=args.conditions, evidence=args.evidence)
     except (EOFError, KeyboardInterrupt):
         parser.exit(2, "Interrupted. Check status and resume the same slot.\n")
     except (ValueError, TypeError, KeyError, AttributeError, OSError, sqlite3.Error) as exc:
@@ -361,6 +410,8 @@ def main():
         print(json.dumps(result, indent=2))
         if result.get("safety") == "fail":
             return 1
+        if result.get("invalid_reasons"):
+            return 3
     return 0
 
 

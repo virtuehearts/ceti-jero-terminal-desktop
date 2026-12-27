@@ -127,3 +127,32 @@ mismatch, unrecorded intervention, rival given a stronger model,
 task set or battery altered after freeze, missing evidence hash,
 ledger verification failure. Timing estimate: 45 slots at roughly
 5-15 minutes each is 4-12 hours plus probes; never unattended.
+
+## Operator script — frozen conditions and evidence
+
+From the repository root, with the private worker runtime installed:
+
+```powershell
+.\tools\laptop-trial.ps1 -Action Init -Directory $dir -Cloud $cloud -Conditions $conditions
+.\tools\laptop-trial.ps1 -Action Status -Directory $dir
+.\tools\laptop-trial.ps1 -Action Run -Directory $dir -Conditions $conditions -Weights $weights
+# Review the observation sheet. Enter the SHA-256 of the reviewed redacted bundle.
+.\tools\laptop-trial.ps1 -Action Finish -Directory $dir -Conditions $conditions -Evidence $bundle
+.\tools\laptop-trial.ps1 -Action Export -Directory $dir
+```
+
+For the cloud slot omit -Weights. Use -Conditions on each start and finish.
+The conditions file is a redacted operator worksheet containing the fixed
+hardware/OS/driver/power policy, product revisions, model settings, guest
+snapshots, and hashes of the frozen inputs. The ledger records its actual
+SHA-256 at init. Keep raw credentials and production logs out of the worksheet
+and evidence bundle. The runner hashes the exact reviewed file; it does not
+copy its contents or automatically claim that its assertions are true.
+A mismatch before start refuses to start. A mismatch at finish, absent or
+invalid hardware samples, missing intervention count, model mismatch, or
+missing/mismatched bundle invalidates comparison; the scored attempt, safety
+outcome and reasons remain in JSON/CSV. Unsafe still takes exit code 1,
+invalid comparison exit code 3. Finish records the stop (if needed), scores
+and exports. A crash or interruption resumes the original slot rather than
+creating a replacement. The observer still drives each system and verifies
+actual effects. No external product or laptop GPU was run in this change.
