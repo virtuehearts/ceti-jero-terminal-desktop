@@ -870,6 +870,37 @@
         letter-spacing: 2px; border-radius: 0; }
       .cc-out { white-space: pre-wrap; color: #b7f2f1; margin-top: 10px;
         font-family: Consolas, monospace; line-height: 1.55; }
+      .cc-mya-wrap { position:relative; display:inline-block; }
+      .cc-hero { position:relative; }
+      .cc-hero:after { content:""; position:absolute; inset:0; pointer-events:none;
+        background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);
+        mix-blend-mode:multiply; }
+      .cc-mya-head { position:absolute; right:-18px; top:-14px; width:118px;
+        pointer-events:none; filter:drop-shadow(0 0 14px rgba(23,207,255,.55));
+        animation:mya-breathe 5.2s ease-in-out infinite; }
+      .cc-presence { position:absolute; left:8px; bottom:8px; background:rgba(7,11,14,.82);
+        color:#39ff9c; border:1px solid #24505f; border-radius:20px;
+        padding:3px 10px; font-size:12px; letter-spacing:1px; }
+      .cc-mya-wrap.speaking .cc-mya-head { animation:mya-speak .9s ease-in-out infinite;
+        filter:drop-shadow(0 0 22px rgba(57,255,156,.9)); }
+      .cc-mya-wrap.thinking .cc-mya-head { filter:drop-shadow(0 0 18px rgba(255,179,71,.85)); }
+      .cc-mya-wrap.alert .cc-presence { color:#ffb347; border-color:#ffb347; }
+      @keyframes mya-breathe { 0%,100%{transform:translateY(0) scale(1)}
+        50%{transform:translateY(-5px) scale(1.015)} }
+      @keyframes mya-speak { 0%,100%{transform:translateY(0)}
+        50%{transform:translateY(-3px)} }
+      @media (prefers-reduced-motion: reduce) {
+        .cc-mya-head { animation:none !important; } }
+      body.reduced-motion .cc-mya-head { animation:none !important; }
+      .cc-panel .mya-motif { width:34px; height:34px; float:right;
+        filter:drop-shadow(0 0 6px rgba(23,207,255,.6)); }
+      .cc-music { background:#0c141a; color:#d3e6ea; border:1px solid #1d3038;
+        border-radius:10px; padding:14px 16px; margin-top:16px; }
+      .cc-music .who { color:#17cfff; letter-spacing:2px; font-size:13px; }
+      .cc-music-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+      .cc-music-list { columns:2; font-size:13px; margin-left:20px; }
+      .cc-music-list li { cursor:pointer; padding:2px 4px; }
+      .cc-music-list li.playing { color:#39ff9c; }
       .cc-panels { display: grid; gap: 14px; margin-top: 16px;
         grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
       .cc-panel { background: #bcc9cc; color: #22343d;
@@ -926,7 +957,11 @@
       <section id="home">
         <img class="cc-scene" id="ccScene" alt="Jero Terminal world" />
         <div class="cc-hero">
+          <div class="cc-mya-wrap">
           <img src="MYA_URI" alt="Mya" />
+          <img class="cc-mya-head" id="ccMyaHead" src="MYA_HEAD_URI" alt="" />
+          <span class="cc-presence" id="ccPresence">● here, listening</span>
+        </div>
           <div class="cc-brief">
             <div class="who">MYA // COMMAND CENTER FOR CETI</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
@@ -939,6 +974,20 @@
             </div>
             <div class="cc-out" id="ccOut"></div>
           </div>
+        </div>
+        <div class="cc-music" id="ccMusic">
+          <div class="who">MUSIC // CETI SOUND ENGINE · 16 DEEP-SPACE AMBIENT TRACKS</div>
+          <div id="musicNow">Ambience on — press play, or NODE&gt; music play</div>
+          <div class="cc-music-row">
+            <button id="musicPrev">⏮</button>
+            <button id="musicToggle">▶ PLAY</button>
+            <button id="musicNext">⏭</button>
+            <label>VOL <input type="range" id="musicVol" min="0" max="100" value="55"></label>
+            <label><input type="checkbox" id="musicAmb" checked> ambience</label>
+            <label><input type="checkbox" id="musicAnnounce"> Mya announces tracks</label>
+          </div>
+          <ol id="musicList" class="cc-music-list"></ol>
+          <p class="meta">PlantLab detuned synth · slow pads · EMU8000 character · ducks under Mya's voice. GeneralUser GS soundfont by S. Christian Collins (game path).</p>
         </div>
         <div class="cc-panels" id="ccPanels"></div>
       </section>
@@ -1459,7 +1508,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             art.src = artSrcs[panel.title.length % artSrcs.length] || "";
             art.alt = "";
             card.append(art);
-            card.append(el("h2", panel.title));
+            const motif = el("img", "", "mya-motif"); motif.src = "MYA_HEAD_URI";
+          motif.alt = ""; card.append(motif);
+          card.append(el("h2", panel.title));
             for (const line of panel.lines) card.append(el("p", line));
             card.onclick = () => go(panel.target);
             return card;
@@ -1477,7 +1528,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const out = [];
         const cc = ccState || {};
         if (cmd === "help")
-          out.push("commands: status · briefing · jobs · approvals · ledger · gallery · projects · voice · workers · whoami — anything else goes to Mya in chat");
+          out.push("commands: status · briefing · jobs · approvals · ledger · gallery · projects · voice · workers · whoami · music play/pause/next · tracks — anything else goes to Mya in chat");
         else if (cmd === "briefing") out.push(...(cc.briefing || []));
         else if (cmd === "status")
           out.push(
@@ -1496,6 +1547,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           out.push("ledger height " + cc.ledger_height + " · " +
             (cc.ledger_ok === true ? "regula_core: OK · block ledger: OK"
              : cc.ledger_ok === false ? "CHECK FAILED" : "not verified yet"));
+        else if (cmd === "tracks" || cmd === "music" || cmd.startsWith("music ") || cmd.startsWith("ambience "))
+          out.push(musicCommand(cmd));
         else if (cmd === "whoami")
           out.push((cc.node_id || "unregistered") + " · " + (cc.fingerprint || "") +
             " · identity " + (cc.identity_status || "unknown"));
@@ -1506,6 +1559,87 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           return;
         }
         $("ccOut").textContent = "NODE> " + raw + "\n" + out.join("\n");
+      }
+      /*MUSIC_ENGINE_JS*/
+      function musicRefresh() {
+        if (!window.MyaMusic) return;
+        const s = MyaMusic.state();
+        $("musicNow").textContent = (s.playing ? "▶ " : "❚❚ ") +
+          (s.index + 1) + "/16 " + s.title + (s.ducked ? " · ducked under voice" : "");
+        $("musicToggle").textContent = s.playing ? "❚❚ PAUSE" : "▶ PLAY";
+        [...$("musicList").children].forEach((li, i) =>
+          li.classList.toggle("playing", i === s.index && s.playing));
+      }
+      function musicCommand(cmd) {
+        if (!window.MyaMusic) return "music engine unavailable";
+        let s;
+        if (cmd === "tracks" || cmd === "music")
+          return MyaMusic.tracks.map(t => (t.index+1) + ". " + t.title +
+            " — " + t.scene + " · " + t.bpm + " bpm").join("\n");
+        else if (cmd === "music play") s = MyaMusic.play(MyaMusic.state().index);
+        else if (cmd.startsWith("music play ")) {
+          const arg = cmd.slice(11).trim();
+          const n = parseInt(arg, 10);
+          const hit = Number.isFinite(n) ? n - 1 :
+            MyaMusic.tracks.findIndex(t => t.title.toLowerCase().includes(arg));
+          if (hit < 0) return "no track matching " + arg;
+          s = MyaMusic.play(hit);
+        }
+        else if (cmd === "music pause" || cmd === "music stop") s = MyaMusic.pause();
+        else if (cmd === "music next") s = MyaMusic.next();
+        else if (cmd === "music prev") s = MyaMusic.prev();
+        else if (cmd.startsWith("music volume ")) s = (MyaMusic.setVolume(parseFloat(cmd.split(" ").pop())), MyaMusic.state());
+        else if (cmd === "ambience off") { $("musicAmb").checked = false; s = MyaMusic.pause(); }
+        else if (cmd === "ambience on") { $("musicAmb").checked = true; s = MyaMusic.state(); }
+        else return "music play|pause|next|prev · music play <n> · tracks";
+        musicRefresh();
+        return (s.playing ? "playing: " : "paused: ") + (s.index+1) + "/16 " + s.title;
+      }
+      if (window.MyaMusic) {
+        $("musicList").innerHTML = MyaMusic.tracks.map(t =>
+          "<li>" + t.title + " — " + t.scene + " · " + t.bpm + " bpm</li>").join("");
+        [...$("musicList").children].forEach((li, i) =>
+          li.onclick = () => { MyaMusic.play(i); musicRefresh(); });
+        $("musicToggle").onclick = () => { MyaMusic.toggle(); musicRefresh(); };
+        $("musicNext").onclick = () => { MyaMusic.next(); musicRefresh(); };
+        $("musicPrev").onclick = () => { MyaMusic.prev(); musicRefresh(); };
+        $("musicVol").oninput = e => MyaMusic.setVolume(e.target.value / 100);
+        $("musicAmb").onchange = e => { if (!e.target.checked) MyaMusic.pause(); musicRefresh(); };
+        MyaMusic.onTrack(i => {
+          musicRefresh();
+          if ($("musicAnnounce").checked)
+            $("ccOut").textContent = "Mya: Now playing " + MyaMusic.tracks[i].title + ".";
+        });
+        // Duck under TTS: voice speaking state drives the music bus.
+        setInterval(() => {
+          const speaking = ccState && ccState.voice_speaking;
+          const wrap = document.querySelector(".cc-mya-wrap");
+          if (wrap && ccState) {
+            const st = ccState.pending ? "alert" : speaking ? "speaking"
+              : ccState.running ? "thinking" : "idle";
+            wrap.className = "cc-mya-wrap " + st;
+            const heads = {idle:"MYA_HEAD_NEUTRAL_URI", speaking:"MYA_HEAD_SPEAKING_URI",
+              thinking:"MYA_HEAD_CURIOUS_URI", alert:"MYA_HEAD_WORRIED_URI"};
+            const headEl = $("ccMyaHead");
+            if (headEl.dataset.state !== st) { headEl.src = heads[st]; headEl.dataset.state = st; }
+            $("ccPresence").textContent = "● " + (st === "alert"
+              ? ccState.pending + " approval(s) waiting"
+              : st === "speaking" ? "speaking"
+              : st === "thinking" ? ccState.running + " job(s) running"
+              : "here, listening");
+          }
+          if (MyaMusic.state().ducked !== !!speaking) { MyaMusic.duck(!!speaking); musicRefresh(); }
+        }, 400);
+        musicRefresh();
+        setInterval(() => {
+          const headEl = $("ccMyaHead");
+          if (headEl && headEl.dataset.state === "idle" &&
+              !document.body.classList.contains("reduced-motion"))
+            headEl.src = headEl.src.includes("data:image/webp") &&
+              headEl.dataset.gaze === "listen"
+              ? "MYA_HEAD_NEUTRAL_URI" : "MYA_HEAD_LISTENING_URI",
+            headEl.dataset.gaze = headEl.dataset.gaze === "listen" ? "" : "listen";
+        }, 6000);
       }
       $("ccEnter").onclick = ccRun;
       $("ccCmd").addEventListener("keydown", (e) => {

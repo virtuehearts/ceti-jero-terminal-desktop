@@ -1279,6 +1279,14 @@ def html():
         .replace(
             "GAME_URI", inline(ROOT / "World/assets/logo-banner.webp", "image/webp")
         )
+        .replace("MYA_HEAD_URI", inline(ROOT / "assets/heads/mya-neutral.webp", "image/webp"))
+        .replace("MYA_HEAD_NEUTRAL_URI", inline(ROOT / "assets/heads/mya-neutral.webp", "image/webp"))
+        .replace("MYA_HEAD_LISTENING_URI", inline(ROOT / "assets/heads/mya-listening.webp", "image/webp"))
+        .replace("MYA_HEAD_SPEAKING_URI", inline(ROOT / "assets/heads/mya-speaking.webp", "image/webp"))
+        .replace("MYA_HEAD_CURIOUS_URI", inline(ROOT / "assets/heads/mya-curious.webp", "image/webp"))
+        .replace("MYA_HEAD_WORRIED_URI", inline(ROOT / "assets/heads/mya-worried.webp", "image/webp"))
+        .replace("/*MUSIC_ENGINE_JS*/",
+                 (ROOT / "music/engine.js").read_text("utf8"))
     )
 
 

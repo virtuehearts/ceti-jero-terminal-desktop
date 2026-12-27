@@ -77,11 +77,11 @@ class PanelTests(unittest.TestCase):
             ["machines", "jobs", "models", "cloud", "renders",
              "scheduler", "workers", "projects", "ledger",
              "hardware", "dev", "skills", "edit",
-             "github", "links"])
+             "github", "music", "links"])
         for panel in panels:
             self.assertIn(panel["target"],
                           {"settings", "tasks", "lab", "canvas",
-                           "sandbox", "world", "reference"})
+                           "sandbox", "world", "reference", "home"})
             self.assertTrue(panel["lines"])
 
     def test_unknown_quota_stays_unknown(self):

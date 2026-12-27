@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7 preview (2026-12-26) — CETI sound engine, 16 tracks, Mya alive
+
+Jero: "Where's our sound engine from CETI plantlab? We should
+include it. And add more [deep-space] tracks... Like 16 total";
+"Make sure Mya feels alive, remember all the Jero-terminal UI
+and transparent heads"; mine The Source / HTML5 suites for UI
+elements and images.
+
+- Engine identified + vendored: CETI PlantLab music_engine.js
+  detuned synth (analog v3; engine v2 granular cloud as in
+  music-demo2 Bank B), EMU8000-style sends/voice character in
+  WebAudio. `music/engine.js` (21 KB, no soundfont binary;
+  GeneralUser GS by S. Christian Collins / GMGSx by Kenneth
+  Rundt credited for the game FluidSynth path).
+- 16 tracks: 10 curated Bank B + 6 new deep-space ambient
+  compositions (Deep Field Relay, Cold Orbit Lullaby, Nebula
+  Over The Node Room, Slow Light Returning, Docking Lights
+  Distant, The Quiet Between Stars). Manifest music/tracks.json
+  with mood/tempo/seed; hash signable by identity.dat.
+- Player in command center + MUSIC panel; ambience on default,
+  duck under TTS, optional track announcements, NODE> and
+  WhatsApp music commands.
+- Mya alive: transparent expression heads (heads22) + feathered
+  cutouts layered over scenes, presence state machine from real
+  state, CRT scanlines, panel head motif + v51 UI icons.
+  Inventory: assets/INVENTORY.md (~153 KB selected).
+- Tests: see suite count in commit; presence, manifest,
+  ducking, commands covered.
+
+
 ## 0.6 preview (2026-12-26) — dev, skills, editing, GitHub, story
 
 Jero: take over Jero Terminal game development, add skills, image

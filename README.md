@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.6 preview** · darknet.ca Labs · private repository
+**0.7 preview** · darknet.ca Labs · private repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -15,6 +15,27 @@ approved through the signed node layer. PocketTTS voice (Mya-03) is
 always on by default.
 
 Artwork produced with a custom model via MGPU.
+
+## Music + Mya alive (0.7)
+
+CETI sound engine vendored (`music/engine.js`): PlantLab
+detuned-synth lineage (analog synth v3, engine v2 granular
+cloud), EMU8000-style sends in WebAudio. 16 deep-space ambient
+tracks — slow synth pads, detuned EMU8000 character — 10 curated
+from Bank B plus 6 new compositions, deterministic seeds,
+manifest `music/tracks.json` (hash signed by identity.dat when
+present). Player in the command center: play/pause/next, track
+list, volume, ambience on by default, ducks under Mya's voice.
+NODE> `music play/pause/next`, `tracks`; WhatsApp same commands.
+Credits: GeneralUser GS soundfont by S. Christian Collins
+(License v2.0, game FluidSynth path); GMGSx by Kenneth Rundt.
+
+Mya alive: transparent expression heads from The Source
+(`assets/heads/`, inventory in `assets/INVENTORY.md`) layered
+over world scenes; presence state from real state only
+(idle/speaking/thinking/alert), breathing + speaking glow,
+reduced-motion respected. No fake lip-sync — speaking is a
+VOX/glow indicator synced to the voice queue.
 
 ```
 regula_core: OK

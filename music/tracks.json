@@ -1,0 +1,175 @@
+{
+  "engine": "CETI PlantLab detuned-synth (analog v3 / engine v2 granular cloud), EMU8000-style sends",
+  "credits": [
+    "GeneralUser GS soundfont by S. Christian Collins (License v2.0) \u2014 game FluidSynth path, not bundled",
+    "GMGSx soundfont by Kenneth Rundt \u2014 second console bank, not bundled",
+    "CETI sound engine: darknet.ca Labs"
+  ],
+  "ambience_default": true,
+  "duck_under_voice": true,
+  "tracks": [
+    {
+      "index": 0,
+      "title": "Slow Carrier Over The Lake",
+      "mood": "lakeside \u00b7 night",
+      "tempo_bpm": 64,
+      "key": "A minor",
+      "preset": "cloud_drift",
+      "seed": 9001,
+      "origin": "bank-b"
+    },
+    {
+      "index": 1,
+      "title": "Mya, Listening",
+      "mood": "first contact",
+      "tempo_bpm": 68,
+      "key": "D minor",
+      "preset": "shimmer_relay",
+      "seed": 113730,
+      "origin": "bank-b"
+    },
+    {
+      "index": 2,
+      "title": "Glasshouse Orbit",
+      "mood": "night garden \u00b7 high",
+      "tempo_bpm": 60,
+      "key": "F major",
+      "preset": "cloud_drift",
+      "seed": 218459,
+      "origin": "bank-b"
+    },
+    {
+      "index": 3,
+      "title": "Winter Node Garden",
+      "mood": "node room \u00b7 snow",
+      "tempo_bpm": 66,
+      "key": "E minor",
+      "preset": "tape_cathedral",
+      "seed": 323188,
+      "origin": "bank-b"
+    },
+    {
+      "index": 4,
+      "title": "Phosphor Rain",
+      "mood": "rain window \u00b7 deep",
+      "tempo_bpm": 78,
+      "key": "Bb major",
+      "preset": "shimmer_relay",
+      "seed": 427917,
+      "origin": "bank-b"
+    },
+    {
+      "index": 5,
+      "title": "East York Aurora",
+      "mood": "dawn \u00b7 east end",
+      "tempo_bpm": 80,
+      "key": "G major",
+      "preset": "granular_garden",
+      "seed": 532646,
+      "origin": "bank-b"
+    },
+    {
+      "index": 6,
+      "title": "Archive Of Warm Machines",
+      "mood": "archive \u00b7 dust",
+      "tempo_bpm": 62,
+      "key": "C major",
+      "preset": "bell_archive",
+      "seed": 637375,
+      "origin": "bank-b"
+    },
+    {
+      "index": 7,
+      "title": "Signal In The Snow",
+      "mood": "mesh \u00b7 winter",
+      "tempo_bpm": 74,
+      "key": "E minor",
+      "preset": "shimmer_relay",
+      "seed": 742104,
+      "origin": "bank-b"
+    },
+    {
+      "index": 8,
+      "title": "First Light Mesh",
+      "mood": "mesh \u00b7 dawn",
+      "tempo_bpm": 72,
+      "key": "D major",
+      "preset": "cloud_drift",
+      "seed": 846833,
+      "origin": "bank-b"
+    },
+    {
+      "index": 9,
+      "title": "Empty Terminal, Dawn",
+      "mood": "ending \u00b7 quiet",
+      "tempo_bpm": 58,
+      "key": "A minor",
+      "preset": "bell_archive",
+      "seed": 951562,
+      "origin": "bank-b"
+    },
+    {
+      "index": 10,
+      "title": "Deep Field Relay",
+      "mood": "deep space \u00b7 slow pads",
+      "tempo_bpm": 56,
+      "key": "C minor",
+      "preset": "cloud_drift",
+      "seed": 1056291,
+      "origin": "new-0.7"
+    },
+    {
+      "index": 11,
+      "title": "Cold Orbit Lullaby",
+      "mood": "orbit \u00b7 night side",
+      "tempo_bpm": 60,
+      "key": "G minor",
+      "preset": "tape_cathedral",
+      "seed": 1161020,
+      "origin": "new-0.7"
+    },
+    {
+      "index": 12,
+      "title": "Nebula Over The Node Room",
+      "mood": "node room \u00b7 starfield",
+      "tempo_bpm": 66,
+      "key": "A major",
+      "preset": "shimmer_relay",
+      "seed": 1265749,
+      "origin": "new-0.7"
+    },
+    {
+      "index": 13,
+      "title": "Slow Light Returning",
+      "mood": "dawn \u00b7 long return",
+      "tempo_bpm": 70,
+      "key": "E major",
+      "preset": "granular_garden",
+      "seed": 1370478,
+      "origin": "new-0.7"
+    },
+    {
+      "index": 14,
+      "title": "Docking Lights, Distant",
+      "mood": "approach \u00b7 held breath",
+      "tempo_bpm": 76,
+      "key": "D minor",
+      "preset": "drone_pulse",
+      "seed": 1475207,
+      "origin": "new-0.7"
+    },
+    {
+      "index": 15,
+      "title": "The Quiet Between Stars",
+      "mood": "deep space \u00b7 stillness",
+      "tempo_bpm": 54,
+      "key": "F minor",
+      "preset": "bell_archive",
+      "seed": 1579936,
+      "origin": "new-0.7"
+    }
+  ],
+  "manifest_sha256": "aa2d0ba95ae47c6b5acc6ff9ea755d773c068ee1e1baa360c91ecf5c14b6615d",
+  "signature": null,
+  "signature_note": "node/music.py sign_manifest() signs manifest_sha256 with identity.dat when present; unsigned until first laptop run"
+}

@@ -21,7 +21,8 @@ import re
 
 COMMANDS = ("help", "status", "briefing", "pending", "approve",
             "reject", "confirm", "pause", "resume", "kill", "queue",
-            "schedule", "gallery", "model", "voice")
+            "schedule", "gallery", "model", "voice", "music", "tracks",
+            "ambience")
 QUEUE_KINDS = {"render": "render_batch", "kaggle": "kaggle_launch",
                "cloud": "cloud_inference", "worker": "qemu_worker",
                "research": "research"}
@@ -38,6 +39,7 @@ schedule <when> <goal>
 gallery — latest renders with JSON prompts
 model heretic|gemma-vision|moss|embeddinggemma
 voice on|off
+music play|pause|next|prev · music play <n|title> · tracks
 pause / resume / kill <hash>
 make an image of X · plan X · or just talk to me.
 Nothing executes from a message alone: jobs are signed proposals,

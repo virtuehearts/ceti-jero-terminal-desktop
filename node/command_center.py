@@ -49,6 +49,7 @@ PANEL_TARGETS = {
     "skills": "reference",
     "edit": "canvas",
     "github": "settings",
+    "music": "home",
 }
 
 
@@ -248,6 +249,12 @@ def panels(state):
          "target": PANEL_TARGETS["github"],
          "lines": [state.get("github_label") or "GitHub: not paired",
                    "deploy key per repo · browser route · uploads Jero-tier"]},
+        {"id": "music", "title": "MUSIC // CETI SOUND ENGINE",
+         "target": PANEL_TARGETS["music"],
+         "lines": [state.get("music_label")
+                   or "16 deep-space ambient tracks · ambience on",
+                   "PlantLab detuned synth · EMU8000 character",
+                   "ducks under Mya's voice · NODE> music next"]},
         {"id": "links", "title": "LINKS // WHATSAPP · DRIVE",
          "target": PANEL_TARGETS["links"],
          "lines": [f"WhatsApp: {links.get('whatsapp', 'not paired')}",
@@ -276,6 +283,7 @@ PANEL_ART = {
     "skills": "World/assets/archive.webp",
     "edit": "World/assets/new4.webp",
     "github": "World/assets/signal.webp",
+    "music": "World/assets/new9.webp",
 }
 SCENE_ART = "World/assets/new0.webp"
 

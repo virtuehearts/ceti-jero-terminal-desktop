@@ -208,6 +208,15 @@ class WhatsAppControl:
             fn = self.context.get("set_voice")
             return fn(intent["on"]) if fn else (
                 f"Voice {'on' if intent['on'] else 'off'} noted.")
+        if cmd in ("music", "tracks", "ambience"):
+            fn = self.context.get("music")
+            if fn:
+                return fn(text)
+            from . import music as music_mod
+            if not hasattr(self, "_player"):
+                self._player = music_mod.PlayerState()
+            return music_mod.music_command(self._player, text) or \
+                "Try: music play · music next · tracks"
         if cmd in ("pause", "resume"):
             fn = self.context.get(cmd)
             return fn() if fn else f"{cmd} noted."
