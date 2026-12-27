@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.5 preview (2026-12-26) — Astra PRs #19/#18/#20 merged
+
+Merged in order #19 -> #18 -> #20 on Jero's "merge everything".
+Credit: Astra for all three PRs; merge fixes and tests here.
+
+- PR #19 Dev/Skills destination context: shared destinations
+  (Missions / Reference) now show the selected project /
+  installed skill summary with a return link. Closes the last
+  open item from the #17 UI audit.
+- PR #18 playback presence clip-ID sessions: briefing, reply,
+  and replay playback bind presence + acknowledgements to a
+  per-play clip ID; interrupt is reported, stale pause/end from
+  a superseded session cannot clear speaking. Merge fix: took
+  her session VoiceWave over the 0.9.4 element version and
+  removed the 0.9.4 `VoiceWave.hook(notificationAudio)` line —
+  briefing audio hooks once with its filename via
+  `watchPlayback`, keeping briefing acks bound. `tests/test_094.py`
+  updated to session semantics.
+- PR #20 signed queue crash recovery: durable proposer+nonce
+  claim before handler start; signed local result finishes an
+  interrupted row and repairs a missing ledger entry; crash
+  after claim and before signed result parks the job in review
+  with no automatic retry (the effect may or may not have
+  happened — manual reconciliation prevents duplicate side
+  effects). `QUEUE-RECOVERY.md` added to the release packaging
+  allowlist, with limits stated: no in-app review resolution
+  yet, stricter-policy recovered jobs park, executor without a
+  transport root has no claim fence, Windows SQLite unverified,
+  stop the old worker before upgrading, one desktop per profile.
+- Windows, physical GPU, live QEMU, and PocketTTS remain
+  unverified laptop proofs.
+
 ## 0.9.4 preview (2026-12-26) — Astra UI audit merged + voice presence fix
 
 - PR #17 (Astra) merged: UI/aliveness audit of the command

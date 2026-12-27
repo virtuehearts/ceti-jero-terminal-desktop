@@ -1,6 +1,6 @@
 # Mya — CETI Jero Terminal Release
 
-**0.9.4 preview** · darknet.ca Labs · public repository
+**0.9.5 preview** · darknet.ca Labs · public repository
 
 Mya runs inside the CETI Jero Terminal release — a desktop
 system she lives inside on Jero's laptop (RTX 3060, 6 GB
@@ -80,10 +80,35 @@ replaying clip A after B points the waveform back at A, and a
 stale pause from a non-active clip cannot clear the speaking
 state. Covered by `tests/test_094.py` (A -> B -> A sequence).
 
-Still open from the audit: Dev and Skills cards land on shared
-destinations (Missions / Reference) without a selected-project
-or installed-skill summary and return link. Windows WebView2,
-DPI scaling, and Narrator remain laptop proofs.
+## Destination context, playback sessions, queue recovery (0.9.5)
+
+Astra PRs #19, #18, #20 merged (in that order), credited:
+
+- #19 Dev/Skills destination context: opening Dev or Skills now
+  lands on the shared destination with the selected project /
+  installed skill summary and a return link, instead of losing
+  context (the last open item from the #17 audit).
+- #18 Playback presence sessions: every playback (briefing,
+  notification, reply clip, replay) is a clip-ID session;
+  playing/pause/ended/interrupt acknowledgements bind to that
+  session, so a stale event from a superseded clip cannot clear
+  speaking state or ack the wrong clip. Briefing audio hooks
+  once, with its filename, through `watchPlayback`. Interrupt
+  reports honestly. A -> B -> A replay mints a new clip ID and
+  reclaims its own analyser.
+- #20 Signed queue crash recovery: durable claim before a
+  handler starts, signed results reconcile interrupted rows and
+  repair missing ledger entries, and a crash between claim and
+  signed result parks the job in **review — never auto-retry**,
+  because the effect may or may not have happened. See
+  [QUEUE-RECOVERY.md](QUEUE-RECOVERY.md) for the review
+  procedure and limits: no in-app review resolution yet,
+  stricter-policy jobs park, no fence without a transport root,
+  Windows SQLite unverified, stop the old worker before
+  upgrading.
+
+Windows WebView2, DPI scaling, Narrator, live PocketTTS, and
+RTX render/swap remain laptop proofs.
 
 ## Outputted-audio waveform (0.8.1)
 

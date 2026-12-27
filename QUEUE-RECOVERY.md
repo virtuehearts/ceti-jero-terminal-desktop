@@ -16,6 +16,25 @@ Pause the queue. Keep the original data directory intact. Check the row number a
 
 Treat a damaged ledger or a signature mismatch as an integrity problem. Preserve the files and investigate before resuming. Never clear the claims database to force a retry. Ledger verification checks the available chain. It cannot establish that an entire suffix was never removed.
 
+## Limits, stated plainly
+
+- There is no in-app way to resolve a review row yet: no
+  mark-as-done, no retry button. Reconciliation is manual, per
+  "When a row says review" above; a fresh explicit submission is
+  the only re-run path.
+- If policy has become stricter since a job was approved, the
+  recovered job parks for review rather than executing under the
+  old approval.
+- The durable claim fence exists only when the executor has a
+  transport root. An executor constructed without transport takes
+  no claim and has no duplicate-execution fence.
+- Claims use a local SQLite database. That path is Linux-tested;
+  Windows SQLite behaviour (locking, crash durability) is
+  unverified until the laptop proof.
+- Stop the old worker before upgrading, and run only one desktop
+  per profile (see top). Two workers on one profile are outside
+  what this fence covers.
+
 ## Reproduce
 
 Run `python -m unittest discover tests -p test_queue_recovery.py -v` in a clean checkout. The tests use a temporary profile and a fixture guest writing one line to disk. Each interruption exits the child immediately. They do not emulate disk power loss or test a real guest.

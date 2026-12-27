@@ -28,7 +28,7 @@ RELEASE_FILES = {
     "mya-03.wav", "mya-mirror.webp", "persona.md", "SPEECH.md",
     "requirements.txt", "setup.ps1", "speak.py",
     "Install Kaggle.cmd", "Install Voice.cmd", "Install WhatsApp.cmd",
-    "WINDOWS-SETUP.md", "runtime_check.py",
+    "WINDOWS-SETUP.md", "QUEUE-RECOVERY.md", "runtime_check.py",
     "test_desktop.py", "test_worker.py",
     "Studio/archive.md",
     "jobs/README.md", "jobs/decisions/.gitkeep",
