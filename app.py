@@ -13,7 +13,14 @@ lastplan = "RTX · 5.5 GiB target · adaptive RAM"
 
 RUN = ROOT / "runtime"
 WORK = ROOT / "Studio"
-ASSETS = json.loads((ROOT / "assets.json").read_text())
+STARTUP_ERRORS = []  # plain notices, surfaced in UI instead of boot crash (Neon)
+try:
+    ASSETS = json.loads((ROOT / "assets.json").read_text())
+except Exception as exc:
+    ASSETS = {}
+    STARTUP_ERRORS.append(
+        f"assets.json unreadable ({exc}); model downloads unavailable "
+        "until it is restored.")
 MODEL_9B = "Qwen3.5-9B-heretic-Q4_K_M.gguf"
 MODEL_4B = "Qwen3-4B-heretic-Q4_K_M.gguf"
 MODEL = MODEL_9B  # 0.9: 9B default, 4B fast fallback (explicit)
@@ -23,8 +30,13 @@ swap_state = "idle-unloaded"
 last_load = None       # {cpu,gpu,model_key,residency} for recovery
 _pending_reload = None  # batch renders: reload once at the end
 NODE_ROOT = Path(os.environ.get("CETI_NODE_ROOT", str(ROOT)))
-MOSS = next(k for k in ASSETS if k.endswith("Q8_0.gguf") and k.startswith("MOSS"))
-ENC = next(k for k in ASSETS if k.startswith("Qwen3.5"))
+MOSS = next((k for k in ASSETS
+             if k.endswith("Q8_0.gguf") and k.startswith("MOSS")), None)
+ENC = next((k for k in ASSETS if k.startswith("Qwen3.5")), None)
+if MOSS is None or ENC is None:
+    STARTUP_ERRORS.append(
+        "MOSS image model pin missing from assets.json; renders "
+        "unavailable until assets.json is restored.")
 IMAGE = [MOSS, ENC, "tokenizer/tokenizer.json", "vae/flux2-vae.safetensors"]
 HIDE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GATE = threading.Lock()
@@ -34,7 +46,12 @@ port = None
 auth = None
 mode = None
 cancel = threading.Event()
-persona = (ROOT / "persona.md").read_text(encoding="utf8")
+try:
+    persona = (ROOT / "persona.md").read_text(encoding="utf8")
+except Exception as exc:
+    persona = ""
+    STARTUP_ERRORS.append(
+        f"persona.md unreadable ({exc}); running without persona text.")
 
 # Voice always on (0.4.1): PocketTTS Mya-03 queue. Synthesis runs
 # through the existing speak.py addon path; queue logic in node/voice.py.
@@ -140,6 +157,21 @@ def whatsapp_bridge():
         pause=set_pause(True), resume=set_pause(False))
     _WA = WhatsAppBridge(root=ROOT, control=control)
     return _WA
+def load_identity():
+    """Identity with a plain notice instead of a raw traceback (Neon)."""
+    from node.identity import Identity
+    if station is None:
+        raise ValueError("node identity unavailable; job not run unsigned")
+    try:
+        return Identity.load(station.home / "identity.dat")
+    except Exception as exc:
+        raise ValueError(
+            "identity.dat missing or unreadable "
+            f"({exc}); restore your saved identity backup, or delete "
+            "the broken file and relaunch to create a fresh node "
+            "identity. Nothing was run unsigned.") from exc
+
+
 def signed_dispatch():
     """Unified signed execution path (0.9.2, Astra #1)."""
     from node import policy as policy_mod
@@ -147,9 +179,7 @@ def signed_dispatch():
     from node.identity import Identity
     from node.ledger import Ledger
     from node.transport import RepoTransport
-    if station is None:
-        raise ValueError("node identity unavailable; job not run unsigned")
-    identity = Identity.load(station.home / "identity.dat")
+    identity = load_identity()
     return SignedDispatch(
         identity, RepoTransport(NODE_ROOT),
         policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
@@ -175,7 +205,7 @@ def _loop_whatsapp(text):
     bridge = whatsapp_bridge()
     if bridge.state != "paired" or not bridge.paired_number:
         return None  # honest not-paired
-    bridge._deliver({"to": bridge.paired_number, "text": text})
+    bridge.deliver({"to": bridge.paired_number, "text": text})
     return "sent via WhatsApp"
 
 
@@ -189,12 +219,15 @@ def start_persistent_loop(interval_s=60):
     from node.loop import MemoryWriter, Notifier, PersistentLoop
     from node.scheduler import Scheduler
     from node.transport import RepoTransport
-    identity = Identity.load(station.home / "identity.dat")
-    dispatch = signed_dispatch()
+    try:
+        identity = load_identity()
+        dispatch = signed_dispatch()
+    except ValueError as exc:
+        progress("Persistent loop not started: " + str(exc))
+        return None
 
     def embed_if_running(text):
-        proc = getattr(station.vectors, "proc", None)
-        if proc is None or proc.poll() is not None:
+        if not station.vectors.running():
             raise RuntimeError("embed server not running; queued")
         station.remember(text[:1100])
 
@@ -220,13 +253,13 @@ def start_persistent_loop(interval_s=60):
             try:
                 LOOP.tick()
             except Exception as exc:
-                progress("Loop tick error: " + str(exc)[:100])
+                progress(f"Loop tick error: {type(exc).__name__}: {exc}")
 
     threading.Thread(target=timer, daemon=True).start()
     try:
         LOOP.tick(force_beat=True)  # wake beat on startup
-    except Exception:
-        pass
+    except Exception as exc:
+        progress(f"Loop wake beat error: {type(exc).__name__}: {exc}")
     return LOOP
 
 
@@ -259,9 +292,13 @@ def remote_compose(job_type, payload, cost=None):
     from node import envelope as envelope_mod
     from node.identity import Identity
     from node.remote import RemoteJobs
-    if station is None:
-        raise ValueError("node identity unavailable")
-    identity = Identity.load(station.home / "identity.dat")
+    identity = load_identity()
+    # Provenance (Neon): phone has no signing key yet, so the laptop
+    # signs — say so in the signed payload itself, never blur it.
+    payload = dict(payload or {},
+                   composed_via="paired-phone-session",
+                   signed_by="laptop-node-identity",
+                   phone_signing="pending-native-build")
     envelope = envelope_mod.make_envelope(
         identity, job_type, payload, cost=cost or {})
     jobs = RemoteJobs(signed_dispatch())
@@ -298,10 +335,14 @@ def review_list():
     if station is None:
         return {"rows": []}
     with station.db() as db:
+        total = db.execute(
+            "SELECT COUNT(*) FROM jobs "
+            "WHERE state IN ('review','pending')").fetchone()[0]
         rows = db.execute(
             "SELECT * FROM jobs WHERE state IN ('review','pending') "
-            "ORDER BY id").fetchall()
-    return {"rows": [review_mod.inspect_row(dict(r)) for r in rows]}
+            "ORDER BY id LIMIT 50").fetchall()
+    return {"rows": [review_mod.inspect_row(dict(r)) for r in rows],
+            "total": total, "shown": len(rows)}
 
 
 def governor_status():
@@ -1721,7 +1762,9 @@ def command_center_state():
         state["loop"] = {"loop": "not started"}
         state["loop_label"] = "Persistent loop not started yet."
     state["skills_count"] = len(state["skills"])
-    state["briefing"] = command_center.briefing_lines(state)
+    state["startup_errors"] = list(STARTUP_ERRORS)
+    state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
+                          + command_center.briefing_lines(state))
     state["suggestions"] = command_center.suggestions(state)
     state["panels"] = command_center.panels(state)
     return state

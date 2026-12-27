@@ -34,6 +34,10 @@ class Vectors:
         self.app = app
         self.proc = None
 
+    def running(self):
+        """Public liveness hook (Neon: no reaching into .proc)."""
+        return bool(self.proc and self.proc.poll() is None)
+
     def close(self):
         p = self.proc
         if p and p.poll() is None:

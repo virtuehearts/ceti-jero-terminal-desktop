@@ -222,9 +222,10 @@ class WhatsAppBridge:
             self._save_state()
             reply = self.control.handle(event)
             if reply:
-                self._deliver(reply)
+                self.deliver(reply)
 
-    def _deliver(self, reply):
+    def deliver(self, reply):
+        """Public: send a reply through limiter + bridge (Neon)."""
         delay = self.limiter.delay_before_next()
         if not self.limiter.allow():
             return  # dropped, counted — never burst

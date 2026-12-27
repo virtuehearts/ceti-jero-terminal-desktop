@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.11.12 preview (2026-12-27) — Neon audit fixes
+
+Neon (Gemini) audited the line-numbered bundles; bundle 1 truncated
+at app.py:310, so findings covered app.py head + index.html. Every
+finding verified in code, all confirmed, all fixed, credited to Neon:
+
+- Skill Create/Draft/Import buttons were wired inside land()'s
+  Return handler — dead on the Reference tab until a Dev/Skills card
+  round-trip. Now wired at init; verified live in Chromium (Create
+  click responds with no card round-trip, zero page errors).
+- Import-time crashes: assets.json/persona.md reads and MOSS/ENC
+  next(...) are guarded; failures land in STARTUP_ERRORS and surface
+  as plain briefing notices instead of a boot traceback.
+- Identity.load() wrapped (load_identity): missing/corrupt
+  identity.dat gives a plain restore-or-relaunch notice; loop start
+  reports instead of throwing. Nothing runs unsigned.
+- CSP: 'unsafe-eval' dropped (no eval anywhere in the document or
+  injected music engine). 'unsafe-inline' stays — single-file
+  pywebview document, the inline script/style are the app itself;
+  default-src 'none' unchanged, no remote anything.
+- musicList innerHTML sink replaced with createElement/textContent.
+- remote_compose provenance: signed payload now tags
+  composed_via=paired-phone-session, signed_by=laptop-node-identity,
+  phone_signing=pending-native-build — laptop signing for the phone
+  is stated in the envelope, never blurred.
+- Loop tick/wake-beat errors surface via progress with type+message;
+  no more silent pass or 100-char truncation.
+- Private hooks public: WhatsAppBridge.deliver(),
+  Vectors.running(); app no longer reaches into _deliver/.proc.
+- renderHome active?.closest null guard; review_list LIMIT 50 with
+  total/shown counts; waveLoop skips hidden tabs and draws the idle
+  flat line once instead of redrawing three canvases every frame.
+- Tests: tests/test_01112.py (13 new). 401 discover passed
+  (7 Windows-only skipped) + 19 desktop/worker = 420 passed.
+- Screenshot: screenshots-0.11.12/1366-reference-skills.png
+  (fixture preview, no desktop bridge).
+
 ## 0.11.11 preview (2026-12-27) — Grok round 3 executed
 
 Grok's five round-3 reports were static (0 mock relay runs, 0

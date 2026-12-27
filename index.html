@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data: 'self' file:; font-src data:; media-src data:; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'"
+      content="default-src 'none'; img-src data: 'self' file:; font-src data:; media-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
     />
     <title>CETI - Jero-terminal</title>
     <style>
@@ -1839,17 +1839,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         context.setAttribute("aria-labelledby", title.id);
         context.replaceChildren(title, button("← Return to " + panel.title, () => {
           go("home");
-      $("skillCreateBtn").onclick = () =>
-        skillAction({action: "skillCreate", ...skillForm()});
-      $("skillDraftBtn").onclick = async () => {
-        if (!api) { $("skillStatus").textContent =
-          "Desktop bridge unavailable in preview."; return; }
-        const r = await api.execute({action: "skillDraft", ...skillForm()});
-        if (r.body) $("skillBody").value = r.body;
-        $("skillStatus").textContent = r.error || "Draft ready — edit, then Create.";
-      };
-      $("skillImportBtn").onclick = () => skillAction(
-        {action: "skillImport", path: $("skillImportPath").value.trim()});
           const card = cardFor(panel.id) || $("nhome");
           card.focus();
           card.scrollIntoView({block:"center"});
@@ -1975,9 +1964,22 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           body: $("skillBody").value.trim() || undefined,
         };
       }
+      // Skill buttons wire at init (Neon: they were trapped inside
+      // land()'s Return handler, dead until a card round-trip).
+      $("skillCreateBtn").onclick = () =>
+        skillAction({action: "skillCreate", ...skillForm()});
+      $("skillDraftBtn").onclick = async () => {
+        if (!api) { $("skillStatus").textContent =
+          "Desktop bridge unavailable in preview."; return; }
+        const r = await api.execute({action: "skillDraft", ...skillForm()});
+        if (r.body) $("skillBody").value = r.body;
+        $("skillStatus").textContent = r.error || "Draft ready — edit, then Create.";
+      };
+      $("skillImportBtn").onclick = () => skillAction(
+        {action: "skillImport", path: $("skillImportPath").value.trim()});
       function renderHome(cc) {
         const active = document.activeElement;
-        const origin = active.closest("#ccPanels .cc-panel") &&
+        const origin = active?.closest("#ccPanels .cc-panel") &&
           ccState?.panels?.[[...$("ccPanels").children].indexOf(active)]?.id;
         if (origin) queueMicrotask(() => {
           if (!active.isConnected && document.activeElement === document.body)
@@ -2107,8 +2109,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         return (s.playing ? "playing: " : "paused: ") + (s.index+1) + "/16 " + s.title;
       }
       if (window.MyaMusic) {
-        $("musicList").innerHTML = MyaMusic.tracks.map(t =>
-          "<li><button type=button>" + t.title + " — " + t.scene + " · " + t.bpm + " bpm</button></li>").join("");
+        $("musicList").replaceChildren(...MyaMusic.tracks.map(t => {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = t.title + " — " + t.scene + " · " + t.bpm + " bpm";
+          li.append(btn);
+          return li;
+        }));
         [...$("musicList").children].forEach((li, i) =>
           li.onclick = () => { MyaMusic.play(i); musicRefresh(); });
         $("musicToggle").onclick = () => { MyaMusic.toggle(); musicRefresh(); };
@@ -2346,13 +2354,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }};
       window.VoiceWave=VoiceWave;
       ["audio","player"].forEach(id=>VoiceWave.hook($(id)));
-      let lastWave = -Infinity;
+      let lastWave = -Infinity, waveIdleDrawn = false;
       (function waveLoop(t){
+        if (document.hidden) { requestAnimationFrame(waveLoop); return; }
+        if (!VoiceWave.speaking && waveIdleDrawn && !motionLimited()) {
+          requestAnimationFrame(waveLoop); return;  // idle: flat line drawn once
+        }
         if (motionLimited() && t-lastWave < 250) {
           requestAnimationFrame(waveLoop);
           return;
         }
         lastWave = t;
+        waveIdleDrawn = !VoiceWave.speaking;
         VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
         VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
         VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
