@@ -130,3 +130,15 @@ def status_lines(reading=None, decision=None):
                  + (" · RENDERS PAUSED" if decision["pause_renders"] else "")
                  + " · " + "; ".join(decision["reasons"]))
     return lines
+
+def simulate(readings, *, start_hour=12):
+    """Thermal simulation over a reading sequence (0.11.7): pause
+    state carries across readings so hysteresis (pause >=85C,
+    resume <78C) is exercised exactly as the live loop sees it."""
+    paused, out = False, []
+    for i, reading in enumerate(readings or []):
+        decision = decide(reading, hour=(start_hour + i) % 24,
+                          was_paused=paused)
+        paused = decision["pause_renders"]
+        out.append(decision)
+    return out

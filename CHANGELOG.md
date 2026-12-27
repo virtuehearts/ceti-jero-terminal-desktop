@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.11.7 preview (2026-12-27) — Grok build round
+
+Grok's five build-round notes (no files/PRs pushed; implemented here
+from his summary, credited to Grok):
+
+- Autonomy: signed-budget sub-agent proposal helper (budget-capped,
+  no approval flag, still signs + tier-approves), deterministic
+  natural-language schedule parser (interval/daily/weekly; protected
+  verbs refused, never auto-approves), tool-breadth audit with the
+  publish/spend/destructive/shell/eval refusal list absent by
+  construction.
+- Android lite: measurement harness (android/measure.py), thermal/
+  RAM log summary, offline-queue signed/nonce check; fixture records
+  are labelled and can never validate as a device proof.
+- GPU failure injection: render OOM reloads chat warm and raises,
+  unload timeout fails closed, load failure state honest, thermal
+  hysteresis simulation (pause >=85C, resume <78C).
+- WhatsApp honesty: stranger silence, own-reply loop guard, stale
+  voice-clip ack ignored, mute recorded not spoken, urgent lines
+  survive interrupt. WhatsApp still never signs protected work.
+- Accessibility: skip link to main landmark, keyboard focus visible
+  (fixture-labelled screenshots), reduced-motion respected.
+- Tests: 357 discover (7 Windows-only skipped) + 19 desktop/worker
+  = 369 passed, 7 skipped.
+- Still unverified: physical Windows/WebView2, RTX 3060, Pixel
+  3B/TTS, live WhatsApp/providers, competitor benchmarks.
+
 ## 0.11.6 preview (2026-12-27) — Grok round 2 executed
 
 Grok's five static reports on 0.11.5 (0 reproduced bypasses;

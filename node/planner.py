@@ -233,3 +233,59 @@ def tool_for_step(spec):
         raise ValueError(f"no allowlisted tool for {spec.get('job_type')}")
     return {"tool": name, "tier": tools_mod.tool_tier(name),
             "scope": tools_mod.TOOLS[name]["scope"]}
+
+# --- Grok build round (0.11.7): signed-budget sub-agents -----------
+# A sub-agent is a bounded proposal graph, not a new power: specs are
+# validated like model drafts, total cost is capped by an explicit
+# budget, and every spec still signs + tier-approves. No spec carries
+# an approval flag; a parent cannot approve its own children.
+
+def subagent_proposal(goal, budget, *, parent_step="parent"):
+    """Return (specs, problems). Budget caps summed cost per key."""
+    if not isinstance(budget, dict) or not budget:
+        return [], ["sub-agent needs an explicit budget"]
+    caps = {}
+    for key, value in budget.items():
+        if key not in COST_CAPS:
+            return [], [f"unknown budget key {key!r}"]
+        try:
+            caps[key] = min(float(value), COST_CAPS[key])
+        except (TypeError, ValueError):
+            return [], [f"bad budget {key}"]
+        if caps[key] <= 0:
+            return [], [f"budget {key} must be positive"]
+    try:
+        raw = plan(goal)
+    except (KeyError, ValueError) as exc:
+        return [], [f"goal not plannable: {exc}"]
+    specs, problems = validate_draft(raw)
+    if problems:
+        return [], problems
+    totals = {}
+    for spec in specs:
+        for key, value in spec["cost"].items():
+            if key in COST_CAPS:
+                totals[key] = totals.get(key, 0) + float(value)
+    over = [f"{k} {totals[k]:g} over budget {caps.get(k, 0):g}"
+            for k in totals if totals[k] > caps.get(k, 0)]
+    if over:
+        return [], over
+    for spec in specs:
+        spec["payload"] = {**spec["payload"], "subagent": True,
+                           "parent_step": parent_step}
+        spec["payload"].pop("approved", None)
+        spec["payload"].pop("tier", None)
+    return specs, []
+
+
+def natural_schedule_proposal(text, *, now=None):
+    """NL schedule text -> one unsigned schedule spec (never approved).
+
+    Parsing lives in scheduler.parse_natural; the result is a normal
+    proposal spec that still signs and tier-approves (schedule
+    creation is mya-tier, protected job kinds stay owner-only)."""
+    from . import scheduler as scheduler_mod
+    parsed = scheduler_mod.parse_natural(text)
+    return _spec("schedule", "schedule",
+                 {"schedule": parsed, "source": "natural-language"},
+                 {})

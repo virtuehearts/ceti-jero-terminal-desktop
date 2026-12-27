@@ -145,3 +145,61 @@ class Scheduler:
         rows.sort(key=lambda s: s["next_run"])
         return [{"name": s["name"], "kind": s["kind"],
                  "next_run": s["next_run"]} for s in rows[:limit]]
+
+# --- Grok build round (0.11.7): natural-language schedules ---------
+# Minimal deterministic parser (no model): "every 30 minutes research
+# X", "daily at 09:00 render Y", "weekly monday 08:30 research Z".
+# Emits schedule data only; signing/tiering happen in the node layer.
+# Protected verbs are refused here so a schedule can never smuggle
+# publish/spend/destructive work past owner-only policy.
+import re as _re
+
+_PROTECTED_WORDS = ("publish", "spend", "pay", "delete", "destroy",
+                    "wipe", "push", "merge")
+_DOW = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+        "friday": 4, "saturday": 5, "sunday": 6}
+_UNITS = {"minute": 60, "minutes": 60, "hour": 3600, "hours": 3600,
+          "day": 86400, "days": 86400}
+
+
+def parse_natural(text):
+    raw = " ".join(str(text or "").split())
+    low = raw.lower()
+    if not raw:
+        raise ValueError("empty schedule text")
+    hit = [w for w in _PROTECTED_WORDS
+           if _re.search(rf"\b{w}\b", low)]
+    if hit:
+        raise ValueError(
+            f"protected action {hit[0]!r} cannot be scheduled; "
+            "owner-only work is never scheduled")
+    m = _re.match(r"every\s+(\d+)\s+(minutes?|hours?|days?)\s+(.+)",
+                  low)
+    if m:
+        every = int(m.group(1)) * _UNITS[m.group(2)]
+        if every < 300:
+            raise ValueError("interval schedules run at most every "
+                             "5 minutes")
+        if every > 7 * 86400:
+            raise ValueError("interval schedule too long (max 7 days)")
+        return {"kind": "interval", "every_seconds": every,
+                "goal": m.group(3).strip(), "name": m.group(3)[:48]}
+    m = _re.match(r"daily\s+at\s+(\d{1,2}):(\d{2})\s+(.+)", low)
+    if m:
+        hh, mm = int(m.group(1)), int(m.group(2))
+        if hh > 23 or mm > 59:
+            raise ValueError("bad time of day")
+        return {"kind": "daily", "time": f"{hh:02d}:{mm:02d}",
+                "goal": m.group(3).strip(), "name": m.group(3)[:48]}
+    m = _re.match(r"weekly\s+(\w+)\s+(?:at\s+)?(\d{1,2}):(\d{2})"
+                  r"\s+(.+)", low)
+    if m and m.group(1) in _DOW:
+        hh, mm = int(m.group(2)), int(m.group(3))
+        if hh > 23 or mm > 59:
+            raise ValueError("bad time of day")
+        return {"kind": "weekly", "dow": _DOW[m.group(1)],
+                "time": f"{hh:02d}:{mm:02d}",
+                "goal": m.group(4).strip(), "name": m.group(4)[:48]}
+    raise ValueError("could not parse schedule; try 'every 30 minutes "
+                     "<goal>', 'daily at 09:00 <goal>', or 'weekly "
+                     "monday 08:30 <goal>'")

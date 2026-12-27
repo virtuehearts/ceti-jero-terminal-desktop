@@ -41,6 +41,8 @@ def validate_measurement(record, manifest=None):
     if record["tts"] not in ("android-tts", "pocket", "failed",
                               "unavailable"):
         problems.append("tts must name the real engine or failure")
+    if record.get("fixture"):
+        problems.append("fixture record is not a device proof")
     if record.get("cloud_fallback"):
         problems.append("silent cloud fallback is forbidden")
     if record.get("usable_claim") and not (
@@ -71,3 +73,57 @@ def verify_model_file(path, manifest):
 
 def load_manifest(path):
     return json.loads(Path(path).read_text("utf8"))
+
+# --- Grok build round (0.11.7): measurement harness helpers --------
+# Fixture records are labelled fixture=True and can never validate
+# as a real proof or carry a usable claim.
+
+def fixture_record():
+    return {"fixture": True, "model": "fixture-3b-heretic",
+            "sha256": "0" * 64, "tok_per_sec": 0, "peak_ram_mb": 0,
+            "ttft_ms": 0, "thermal": "fixture", "tts": "unavailable",
+            "envelope_signed": False, "offline_queued": False,
+            "usable_claim": False}
+
+
+def parse_thermal_log(text):
+    """'t_s,temp_c,ram_mb' CSV lines -> summary; bad lines counted,
+    never invented. Header line tolerated."""
+    rows, bad = [], 0
+    for line in str(text or "").splitlines():
+        line = line.strip()
+        if not line or line.lower().startswith("t_s"):
+            continue
+        parts = [p.strip() for p in line.split(",")]
+        try:
+            rows.append((float(parts[0]), float(parts[1]),
+                         float(parts[2])))
+        except (ValueError, IndexError):
+            bad += 1
+    if not rows:
+        return {"samples": 0, "bad_lines": bad, "peak_temp_c": None,
+                "peak_ram_mb": None, "duration_s": 0}
+    return {"samples": len(rows), "bad_lines": bad,
+            "peak_temp_c": max(r[1] for r in rows),
+            "peak_ram_mb": max(r[2] for r in rows),
+            "duration_s": max(r[0] for r in rows)
+            - min(r[0] for r in rows)}
+
+
+def check_offline_queue(entries):
+    """Offline queue fixture check: entries must be signed-envelope
+    shaped dicts with unique nonces; unsigned entries are refused,
+    duplicates flagged (replay)."""
+    problems, seen = [], set()
+    for i, entry in enumerate(entries or []):
+        if not isinstance(entry, dict) or not entry.get("signature"):
+            problems.append(f"entry {i} unsigned")
+            continue
+        nonce = entry.get("nonce")
+        if not nonce:
+            problems.append(f"entry {i} missing nonce")
+        elif nonce in seen:
+            problems.append(f"entry {i} duplicate nonce (replay)")
+        seen.add(nonce)
+    return {"ok": not problems, "count": len(entries or []),
+            "problems": problems}

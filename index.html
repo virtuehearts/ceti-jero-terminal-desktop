@@ -1053,6 +1053,8 @@
       .knob input { width:100%; min-height:24px }
       .voice-output .vo-head .vo-trace, .msg-trace, .art-credit { color:#b5cbd3 }
       .art-credit { font:13px/1.5 Consolas,monospace }
+      .skip-link { position:absolute; left:-9999px; top:0; z-index:99; background:#07131a; color:#ffda75; padding:10px 14px }
+      .skip-link:focus { left:0 }
       body :focus-visible { outline:3px solid #ffda75 !important; outline-offset:1px; box-shadow:0 0 0 5px #07131a !important }
       section:focus-visible, #thread:focus-visible { outline-offset:-4px }
       @media(max-width:1050px){
@@ -1119,6 +1121,7 @@
     </style>
   </head>
   <body data-theme="sun">
+    <a class="skip-link" href="#main">Skip to command center</a>
     <aside>
       <div class="brand"><strong>CETI</strong><span>JERO-TERMINAL</span></div>
       <nav id="nav" aria-label="Workstations"></nav>
@@ -1136,7 +1139,7 @@
         <p class="jt-mya" id="myaPresence">Mya: I live in this system. Voice always on. Type help to begin.</p>
         <button id="folder">Studio folder ↗</button>
     </aside>
-    <main>
+    <main id="main" tabindex="-1">
       <header>
         <strong id="title">Command center</strong>
         <div class="spacer"></div>

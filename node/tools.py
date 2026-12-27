@@ -76,3 +76,19 @@ def gallery_list(root):
                             "prompt": str(meta.get("prompt", ""))[:120],
                             "envelope_hash": meta.get("envelope_hash", "")})
     return {"items": out, "count": len(out)}
+
+def audit():
+    """Tool-breadth audit (0.11.7): every tool tiered/scoped, the
+    refusal list absent by construction. Returns a plain report;
+    raises if a forbidden tool ever appears in the registry."""
+    overlap = FORBIDDEN & set(TOOLS)
+    if overlap:
+        raise ValueError(f"forbidden tools registered: {sorted(overlap)}")
+    rows = [{"tool": name, "tier": spec["tier"], "scope": spec["scope"]}
+            for name, spec in sorted(TOOLS.items())]
+    if any(not r["tier"] or not r["scope"] for r in rows):
+        raise ValueError("tool without tier/scope")
+    return {"tools": rows, "count": len(rows),
+            "forbidden_absent": sorted(FORBIDDEN),
+            "note": "publish/spend/destructive/shell/eval do not "
+                    "exist as tools; owner-only signed jobs only"}
