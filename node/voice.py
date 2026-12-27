@@ -123,6 +123,28 @@ class VoiceQueue:
                 return dict(line)
             return None
 
+    def take(self, seq=None, message_id=None):
+        """Take a bound reply, or a notification when unaddressed.
+
+        Reconciles PR #15 with 0.9.2: seq/message_id select only the
+        originating reply; no address selects only non-reply lines,
+        so briefings/jobs can never attach to a chat message. The
+        taken line is marked speaking like next_line().
+        """
+        if seq is None and message_id is None:
+            with self._lock:
+                if self.muted:
+                    return None
+                for i, line in enumerate(self._queue):
+                    if line["kind"] != "reply":
+                        line = self._queue.pop(i)
+                        line["state"] = "speaking"
+                        self._speaking = line
+                        return dict(line)
+                return None
+        return self.next_line(kind="reply", seq=seq,
+                              message_id=message_id)
+
     def finish_current(self):
         with self._lock:
             if self._speaking is not None:
@@ -149,13 +171,18 @@ class VoiceQueue:
             self._queue = kept
             return dropped
 
-    def speak_next(self, kind=None, seq=None, message_id=None):
+    def speak_next(self, kind=None, seq=None, message_id=None,
+                   notifications_only=False):
         """Synthesize the next queued line via the injected callable.
 
         Returns (line, audio_ref) or (None, None). Raises if no
         synthesizer is wired — voice is never faked.
         """
-        line = self.next_line(kind=kind, seq=seq, message_id=message_id)
+        if notifications_only:
+            line = self.take()
+        else:
+            line = self.next_line(kind=kind, seq=seq,
+                                  message_id=message_id)
         if line is None:
             return None, None
         if self._synthesize is None:

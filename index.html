@@ -1424,11 +1424,11 @@ Pixel art of a Toronto server room in 1998, twin CRTs, one green cursor, late wi
           <b>Pocket TTS · CPU</b>
           <h1>Mya-03 voice</h1>
           <p>
-            The original CETI voice reference is included. Synthesis installs
-            CPU Torch and Pocket TTS on first use. Voice conditioning may
+            The original CETI voice reference is included. Install Voice for
+            CPU Torch and Pocket TTS. Voice conditioning may
             require access to Kyutai's gated weights.
           </p>
-          <button id="listen">Play original sample</button
+          <button id="cutVoice">Interrupt speech</button><button id="listen">Play original sample</button
           ><label
             >Hugging Face read token, if required<input
               type="password"
@@ -2099,6 +2099,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           audio.preload="metadata";
           if(clip.src)audio.src=clip.src;
           VoiceWave.hook(audio);
+          watchPlayback(audio,clip.filename);
           const row=el("div","","vo-row");
           const play=button("PLAY",async()=>{
             try{
@@ -2188,26 +2189,49 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         return ok;
       }
-      async function autoVoice(msgs,index){
-        /* TTS always on: consume THIS reply's queued line by seq
-           (Astra #9) — briefings/notifications drain separately and
-           can never attach to a chat reply. Errors surface. */
-        if(!api||busy||!msgs[index])return;
-        try{
-          const seq=msgs[index].voice_seq;
-          if(seq==null)return;
-          const r=await api.execute({action:"voiceNext",kind:"reply",seq});
-          if(r.error){notice("Voice unavailable: "+r.error);return;}
+      let voiceEpoch=0, notificationAudio=null, speechChain=Promise.resolve();
+      function watchPlayback(audio,filename){
+        if(!filename||!filename.startsWith("voice-local-"))return;
+        for(const event of ["playing","pause","ended","error"])
+          audio.addEventListener(event,()=>api.execute({action:"voiceAck",filename,event})
+            .catch(()=>notice("Voice acknowledgement failed")));
+      }
+      $("cutVoice").onclick=async()=>{
+        voiceEpoch++;
+        document.querySelectorAll("audio.voice-clip-audio").forEach(a=>a.pause());
+        notificationAudio?.pause();
+        await api.execute({action:"voiceControl",interrupt:true});
+      };
+      function autoVoice(msgs,message){
+        const epoch=voiceEpoch;
+        speechChain=speechChain.then(async()=>{
+          if(epoch!==voiceEpoch||!api)return;
+          if(message&&(!message.voice_seq||!msgs.includes(message)))return;
+          const r=await api.execute({action:"voiceNext",kind:message?"reply":undefined,seq:message?.voice_seq});
+          if(epoch!==voiceEpoch)return;
+          if(r.error)throw Error(r.error);
           if(!r.clip)return;
-          if(r.line&&r.line.seq!==seq){
-            notice("Voice line mismatch; clip not attached.");return;}
-          msgs[index].voice=clipMeta(r.clip);
-          if(r.clip.src)msgs[index].voice.src=r.clip.src;
-          draw();await persist();
-          const node=document.querySelector(
-            '.voice-output[data-filename="'+(r.clip.filename||"")+'"] .vo-play');
-          if(node)node.click();
-        }catch(e){notice("Voice: "+(e.message||e));}
+          let audio;
+          if(message){
+            if(!msgs.includes(message)||r.line.seq!==message.voice_seq||r.line.kind!=="reply")return;
+            message.voice=clipMeta(r.clip); if(r.clip.src)message.voice.src=r.clip.src;
+            await persist();
+            if(epoch!==voiceEpoch||!msgs.includes(message)||state.messages[route()]!==msgs)return;
+            draw();
+            audio=document.querySelector('.voice-output[data-filename="'+r.clip.filename+'"] audio');
+          }else{
+            audio=notificationAudio=new Audio(r.clip.src);
+            watchPlayback(audio,r.clip.filename);
+          }
+          if(!audio)return;
+          audio.volume=r.line.volume;
+          const finished=new Promise(resolve=>{
+            for(const event of ["ended","pause","error"])audio.addEventListener(event,resolve,{once:true});
+            setTimeout(resolve,120000);
+          });
+          await audio.play();
+          await finished;
+        }).catch(e=>{if(epoch===voiceEpoch)notice("Voice: "+e.message)});
       }
       function draw() {
         const t = $("thread");
@@ -2336,13 +2360,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             msgs.push({
               role: "assistant",
               content: a.text,
+              voice_seq: a.voice_seq,
               trace: a.trace,
               model: a.model,
               memories_used: a.memories_used,
               draft: a.draft,
               kind: a.kind,
               name: a.name,
-              voice_seq: a.voice_seq,
               at: Date.now(),
             });
             draw();
@@ -2368,7 +2392,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           draw();
           await persist();
         } else {
-          setTimeout(() => autoVoice(msgs, msgs.length - 1), 50);
+          autoVoice(msgs, msgs[msgs.length - 1]);
         }
         return ok;
       }
@@ -2388,7 +2412,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           draw();
           await persist();
         } else {
-          setTimeout(() => autoVoice(msgs, msgs.length - 1), 50);
+          autoVoice(msgs, msgs[msgs.length - 1]);
         }
         return ok;
       }
@@ -3055,16 +3079,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         try {
           const brief = await api.briefing();
           renderHome(brief.command_center);
-          /* Drain the spoken briefing as a system notification,
-             separate from chat reply clips (Astra #9). */
-          try{
-            const v=await api.execute(
-              {action:"voiceNext",kind:"system"});
-            if(v&&v.error)notice("Voice unavailable: "+v.error);
-            else if(v&&v.clip&&v.clip.src){
-              const au=new Audio(v.clip.src);au.play().catch(()=>{});
-            }
-          }catch(e){notice("Voice: "+(e.message||e));}
+          autoVoice();
         } catch {}
         setInterval(board, 1600);
         setInterval(meter, 3000);
