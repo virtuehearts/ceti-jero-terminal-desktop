@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.38 preview
++ Android lite branch · darknet.ca Labs · 0.11.39 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,7 +19,7 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **625 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **632 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
 | tests (606 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
@@ -59,7 +59,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.38 preview** ahead of the packaged release
+Main is **0.11.39 preview** ahead of the packaged release
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive

@@ -1,3 +1,17 @@
+## 0.11.39 preview (2026-12-28) — Neon P1 drawer/pill/fixture-green
+
+Neon graded shot-01-home-1366 (HOLD, evidence): Operations drawer
+summary clipped flush against the main pane bottom, model pill
+wrapped 3 lines, fixture chrome wore live-verified green. Fixed:
+model-pill column widened (1.7fr) so the pill wraps to 2 lines and
+the pill row drops to 44px, ops drawer keeps 12px bottom clearance
+(measured 1366x768: drawer bottom 667, home pane bottom 673, full
+border in view); [fixture]-tagged pills never earn the green "ok"
+level in backend or JS; body[data-fixture="1"] recolors voice
+button cyan, voice label and status dot amber, rail state cyan —
+green returns only with a real bridge. Neon credited. Packaged
+release remains v0.11.36; laptop proof still owed.
+
 ## 0.11.38 preview (2026-12-28) — Grok P0 long-task checkpoint/resume
 
 Grok improvement round (harness vs Muse / Dot, measured claim
