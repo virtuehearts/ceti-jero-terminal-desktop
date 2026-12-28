@@ -108,7 +108,7 @@ window.pywebview = {api: {
     command_center: window.__fixture.cc}),
   dashboard: async () => window.__fixture.dashboard,
   metrics: async () => "fixture profile",
-  poll: async () => "Ready", persist: async () => {},
+  poll: async () => "Ready · fixture profile", persist: async () => {},
   manage: async () => ({ok: true}), stop: async () => {},
   preview: async () => "",
   execute: async (d) => {
@@ -248,9 +248,15 @@ def main(argv):
                         broken = page.evaluate(BROKEN_JS)
                         if broken:
                             errors.append(f"{name} broken visible images: {broken}")
-                        if name == "08-studio-editor":
+                        if name == "03-studio":
                             page.evaluate("document.getElementById('wysiwyg').scrollIntoView()")
                             page.wait_for_timeout(400)
+                            wys = page.evaluate(
+                                "(() => { const f=document.getElementById('wysiwygFrame');"
+                                " const r=f.getBoundingClientRect();"
+                                " return {top:r.top,bottom:r.bottom,vh:innerHeight}; })()")
+                            if wys["bottom"] < 0 or wys["top"] > wys["vh"]:
+                                errors.append(f"studio WYSIWYG preview not visible: {wys}")
                         shot(page, f"{tag}-{name}.png", base + text)
                     except Exception as e:
                         print("nav fail", nav, e)
@@ -334,7 +340,53 @@ def main(argv):
                     errors.append(f"first-run banner not visible: {fr_visible}")
                 shot(fr, f"{tag}-14-first-run.png",
                      base + "FIRST RUN / IDENTITY MISSING + VOICE OFF")
+                fr_check = fr.evaluate(
+                    "(() => ({fr: document.getElementById('frVoice').textContent,"
+                    " id: document.getElementById('firstRunIdentity').textContent,"
+                    " btn: document.getElementById('ccVox').textContent,"
+                    " label: document.getElementById('heroWaveLabel').textContent,"
+                    " lock: document.body.textContent.includes("
+                    "'WhatsApp cannot sign protected')}))()")
+                print(tag, "first-run check", fr_check)
+                if ("not installed" not in fr_check["fr"]
+                        or "missing" not in fr_check["id"]
+                        or "checking" in fr_check["id"]
+                        or "not installed" not in fr_check["btn"]
+                        or "NOT INSTALLED" not in fr_check["label"]
+                        or not fr_check["lock"]):
+                    errors.append(f"first-run voice/identity contradiction: {fr_check}")
+                fr.evaluate("document.getElementById('firstRunDismiss').click()")
+                fr.wait_for_timeout(400)
+                reopen = fr.evaluate(
+                    "(() => { const e=document.getElementById('setupReopen');"
+                    " return {hidden:e.hidden, text:e.textContent}; })()")
+                if reopen["hidden"]:
+                    errors.append(f"setup reopen not visible after Hide: {reopen}")
+                shot(fr, f"{tag}-16-setup-reopen.png",
+                     base + "SETUP REOPEN AFTER HIDE")
                 fr.close()
+                # Quiet state: PROPOSAL ONLY + DRAFT ONLY + lock note proof.
+                q_state = fixture_state({"pending": 0, "queued": 0,
+                                         "running": 0,
+                                         "next_schedule": "",
+                                         "links": {"whatsapp": "paired",
+                                                   "drive": "paired"}})
+                q = browser.new_page(viewport={"width": w, "height": h})
+                q.on("pageerror", lambda e: errors.append(str(e)))
+                q.add_init_script(init_js(q_state))
+                q.goto(f"http://127.0.0.1:{port}/")
+                q.wait_for_timeout(600)
+                q.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
+                q.wait_for_timeout(1200)
+                badges = q.evaluate(
+                    "[...document.querySelectorAll('.helper-badge')]"
+                    ".map(e=>e.textContent)")
+                print(tag, "helper badges", badges)
+                if "PROPOSAL ONLY" not in badges or "DRAFT ONLY" not in badges:
+                    errors.append(f"proposal/draft badges missing: {badges}")
+                shot(q, f"{tag}-17-helper-badges.png",
+                     base + "HELPER PROPOSAL + DRAFT ONLY")
+                q.close()
                 # Voice muted state: label must read MUTED, not SILENT.
                 mu_state = fixture_state({"voice_muted": True})
                 mu = browser.new_page(viewport={"width": w, "height": h})

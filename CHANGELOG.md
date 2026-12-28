@@ -1,3 +1,20 @@
+## 0.11.33 preview (2026-12-27) — Neon sign-off fixes + living HUD
+
+Neon 0.11.32 CONDITIONAL (1 SHIP, 4 CONDITIONAL, Gate 5 HOLD)
+answered: first-run voice derives from one installed/muted truth
+(not-installed button + label, identity missing/invalid resolved,
+no checking…), stable header grid (theme readable at 390px, route
+never jumps), WhatsApp lock note always visible, bottom clearance
+above F1–F10 + scrollable rail helper, Studio WYSIWYG preview
+capture. Living HUD: squash-blink removed (no eyelid asset),
+overscan breathing, 19s drift, multi-target gaze (helper focus >
+pointer > pending/running state), double-blink, neutral muted
+palette; speaking still real analyser level only. Capture harness
+20 shots with assertions (badges PROPOSAL/DRAFT ONLY, Setup reopen
+after Hide, first-run contradiction check). Tests: 605 passed +
+7 Windows-skipped (586 discover + 19 desktop/worker). Neon
+credited. Laptop gate stands.
+
 ## 0.11.32 preview (2026-12-27) — Neon review + living Mya HUD
 
 - Neon 0.11.31 verdict HOLD (evidence blocked, no UI defects

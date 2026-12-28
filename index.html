@@ -1349,19 +1349,19 @@
         transform:translate(var(--gaze-x),var(--gaze-y)) rotate(var(--gaze-r));
         transition:transform .35s ease-out, filter .18s ease-out;
         will-change:transform; }
-      @keyframes hud-breathe { 0%,100% { scale:1; } 50% { scale:1.016; } }
+      @keyframes hud-breathe { 0%,100% { scale:1.035; } 50% { scale:1.05; } }
       .cc-mya-wrap .cc-portrait { animation:hud-breathe 4.6s ease-in-out infinite;
         transform-origin:50% 82%; }
       .presence-rail .cc-mya-head { animation:hud-breathe 4.2s ease-in-out infinite;
         transform-origin:50% 78%; }
       .hud-blink .cc-portrait, .hud-blink .cc-mya-head {
-        filter:brightness(.9) saturate(.92); scale:1 .994; }
+        filter:brightness(.88) saturate(.9); } /* no squash: no eyelid asset */
       .cc-mya-wrap.speaking .cc-portrait {
         filter:drop-shadow(0 0 calc(4px + var(--voice-level)*18px) rgba(57,255,156,.75));
-        translate:0 calc(var(--voice-level)*-4px); }
+ }
       .presence-rail.speaking .cc-mya-head {
         filter:drop-shadow(0 0 calc(3px + var(--voice-level)*14px) rgba(57,255,156,.8));
-        translate:0 calc(var(--voice-level)*-3px); }
+ }
       .cc-mya-wrap.thinking .cc-portrait { filter:saturate(1.08); }
       .cc-mya-wrap.alert .cc-portrait {
         filter:drop-shadow(0 0 12px rgba(255,179,71,.65)); }
@@ -1395,6 +1395,61 @@
       .code-wrap { display:flex; min-height:260px; }
       #lineNums { margin:0; padding:8px 6px; text-align:right; overflow:hidden; opacity:.7; font:12px/1.45 monospace; }
       #wysiwygSource { flex:1; min-height:260px; font:12px/1.45 monospace; tab-size:2; }
+      /* 0.11.33 Neon sign-off: stable header, clearance, honest voice */
+      header { display:grid; grid-template-columns:minmax(0,1fr) auto auto 128px minmax(280px,380px);
+        align-items:center; gap:6px 8px; }
+      header .jt98sub, header .jt98mock { display:none; }
+      #title { grid-column:1; } .jt98 { grid-column:2; }
+      #fixtureBadge, #setupReopen { grid-column:3; }
+      #theme { grid-column:4; } #route { grid-column:5; }
+      header .spacer { display:none; }
+      #title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      #theme { width:128px; min-width:128px; flex:none; }
+      #scope { display:none; }
+      #route { width:100%; max-width:100%; min-width:0; }
+      section { padding-bottom:84px; scroll-padding-bottom:84px; }
+      .block { margin-bottom:18px; }
+      #sidebarHelper { overflow-y:auto; overscroll-behavior:contain;
+        padding-bottom:14px; scrollbar-width:thin; }
+      aside #folder { flex:none; }
+      #sidebarHelper { max-height:52vh; }
+      #sidebarHelper #helperWhy { display:none; }
+      #ccCreate > summary { white-space:normal; overflow-wrap:anywhere; }
+      body[data-voice="muted"] .voice-wave,
+      body[data-voice="not-installed"] .voice-wave { border-color:#4f6973; }
+      body[data-voice="muted"] .vw-label,
+      body[data-voice="not-installed"] .vw-label { color:#9db5bd !important;
+        background:rgba(10,18,22,.92); }
+      body[data-voice="muted"] #ccVox, body[data-voice="muted"] #muteVoice,
+      body[data-voice="not-installed"] #ccVox,
+      body[data-voice="not-installed"] #muteVoice { border-color:#4f6973;
+        color:#9db5bd; box-shadow:none; }
+      .cc-mya-wrap { overflow:hidden; }
+      /* overscan scale hides gaze seam; no mask (it shrank contain art) */
+      @keyframes hud-drift { 0%,100% { translate:0 0; }
+        33% { translate:.7px -.5px; } 66% { translate:-.6px .4px; } }
+      .cc-mya-wrap .cc-portrait { animation:hud-breathe 4.6s ease-in-out infinite,
+        hud-drift 19s ease-in-out infinite; }
+      .presence-rail .cc-mya-head { animation:hud-breathe 4.2s ease-in-out infinite,
+        hud-drift 17s ease-in-out infinite; }
+      .hud-glow { animation-duration:6.1s; }
+      @media (max-width:760px) {
+        header { grid-template-columns:minmax(0,1fr) auto 118px; }
+        .jt98 { display:none; }
+        #title { grid-column:1; } #fixtureBadge, #setupReopen { grid-column:2; }
+        #theme { grid-column:3; } #route { grid-column:1/-1; }
+        #sidebarHelper #helperWhy { display:none; }
+        #theme { width:118px; min-width:118px; }
+        #scope { display:none; }
+        #route { grid-column:1/-1; }
+        #nav button { flex:0 0 auto; min-width:max-content; }
+        section { padding-bottom:76px; }
+      }
+      @media (prefers-reduced-motion:reduce) {
+        .cc-mya-wrap .cc-portrait, .presence-rail .cc-mya-head {
+          animation:none !important; } }
+      body.reduced-motion .cc-portrait, body.reduced-motion .cc-mya-head {
+        animation:none !important; }
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1416,6 +1471,7 @@
         <div class="helper-card" id="helperCard" aria-label="Mya suggests">
           <h3>MYA SUGGESTS</h3>
           <div class="why" id="helperWhy">Reading the room…</div>
+          <div class="helper-lock">Approve on desktop only — WhatsApp cannot sign protected actions.</div>
           <div class="helper-chips" id="helperChips"></div>
           <div class="helper-tools">
             <button id="helperSnooze" type="button">Snooze</button>
@@ -2389,14 +2445,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             typeof status.tts_always_on !== "boolean") return;
         if (voiceConfirmed && !voiceConfirmed.muted && status.muted) stopVoicePlayback();
         voiceConfirmed = status;
+        const installed = !!status.tts_always_on;
+        document.body.dataset.voice = !installed ? "not-installed"
+          : status.muted ? "muted" : "ready";
         for (const id of ["ccVox","muteVoice"]) {
           const b = $(id);
-          b.disabled = voicePending;
-          b.setAttribute("aria-pressed", String(status.muted));
-          b.setAttribute("aria-label", "Mute voice");
-          b.classList.toggle("on", !status.muted && status.tts_always_on);
-          b.textContent = status.muted ? "Voice muted · enable" : "Voice enabled · mute";
+          b.disabled = voicePending || !installed;
+          b.setAttribute("aria-pressed", String(installed && status.muted));
+          b.setAttribute("aria-label", installed ? "Mute voice" : "Voice not installed");
+          b.classList.toggle("on", installed && !status.muted);
+          b.textContent = !installed ? "Voice not installed · setup"
+            : status.muted ? "Voice muted · enable" : "Voice enabled · mute";
         }
+        if ($("speak")) $("speak").disabled = !installed || status.muted;
         $("readBriefing").disabled = voicePending || readingBrief || status.muted || !status.tts_always_on;
         if (ccState) {
           ccState.voice_on = status.tts_always_on;
@@ -2527,6 +2588,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         else if (voiceConfirmed) syncVoice(voiceConfirmed);
         const lines = cc.briefing || [];
         const currentVoice = !voiceConfirmed ? "Voice state not confirmed."
+          : !voiceConfirmed.tts_always_on ? "Voice is not installed yet."
           : voiceConfirmed.muted ? "Voice output muted." : "Voice output enabled.";
         const display = line => line.replace(/^Voice output (muted|enabled|off)\./,currentVoice);
         $("ccBrief").replaceChildren(...lines.slice(0, 2).map(line=>el("p",display(line))));
@@ -2556,13 +2618,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 Object.values(cc.models_loaded).some(Boolean))
                 ? " (loaded)" : " (loads on first chat)")
             : "Model runs on this laptop. Your first local message may download it once.";
-          $("frVoice").textContent = cc.voice_on
-            ? (cc.voice_muted ? "Voice output muted. Unmute anytime in Voice."
+          const vOn = voiceConfirmed ? voiceConfirmed.tts_always_on : cc.voice_on;
+          const vMuted = voiceConfirmed ? voiceConfirmed.muted : cc.voice_muted;
+          $("frVoice").textContent = vOn
+            ? (vMuted ? "Voice output muted. Unmute anytime in Voice."
                : "Voice is ready. Mute anytime in Voice.")
             : "Voice is not installed yet — run Install Voice.cmd and restart, or stay silent for now.";
-          if (cc.identity_status === "present" && cc.node_id)
-            $("firstRunIdentity").textContent =
-              "Node identity ready (" + cc.node_id + "). Back up identity.dat privately; never share it.";
+          $("firstRunIdentity").textContent =
+            cc.identity_status === "present" && cc.node_id
+              ? "Node identity ready (" + cc.node_id + "). Back up identity.dat privately; never share it."
+              : cc.identity_status === "invalid"
+                ? "Node identity is invalid — restore your identity.dat backup; never share it."
+                : "Node identity: missing — it is created on first signed action. Back up identity.dat privately; never share it.";
           const dismiss = $("firstRunDismiss");
           if (dismiss && !dismiss.dataset.wired) { dismiss.dataset.wired = "1";
             dismiss.onclick = () => { lsSet("firstRunDismissed", "1"); fr.hidden = true; }; }
@@ -2890,7 +2957,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             if(label)label.textContent=this.speaking
               ? "PLAYBACK · SIGNAL UNAVAILABLE"
               : (this.muted || !this.enabled)
-                ? (canvas.id==="railWave"?"VOICE · MUTED":"MYA-03 VOICE — IDLE · MUTED")
+                ? (!this.enabled
+                    ? (canvas.id==="railWave"?"VOICE · NOT INSTALLED":"MYA-03 VOICE — NOT INSTALLED")
+                    : (canvas.id==="railWave"?"VOICE · MUTED":"MYA-03 VOICE — IDLE · MUTED"))
                 : (canvas.id==="railWave"?"VOICE · READY":"MYA-03 VOICE — IDLE · READY");
           }
           x.stroke();x.shadowBlur=0;
@@ -2900,8 +2969,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       let lastWave = -Infinity, waveIdleDrawn = false;
       (function waveLoop(t){
         if (document.hidden) { requestAnimationFrame(waveLoop); return; }
-        const idleLabel = (VoiceWave.muted || !VoiceWave.enabled)
-          ? "VOICE · MUTED" : "VOICE · READY";
+        const idleLabel = !VoiceWave.enabled ? "VOICE · NOT INSTALLED"
+          : VoiceWave.muted ? "VOICE · MUTED" : "VOICE · READY";
         if (!VoiceWave.speaking && waveIdleDrawn && !motionLimited()
             && $("railWaveLabel").textContent === idleLabel) {
           requestAnimationFrame(waveLoop); return;  // idle: flat line drawn once
@@ -2924,26 +2993,53 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const root=document.documentElement;
         const calm=()=>document.body.classList.contains("reduced-motion") ||
           matchMedia("(prefers-reduced-motion: reduce)").matches;
-        let raf=0;
+        let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;
+        const applyGaze=()=>{
+          if(calm()){ root.style.setProperty("--gaze-x","0px");
+            root.style.setProperty("--gaze-y","0px");
+            root.style.setProperty("--gaze-r","0deg"); return; }
+          const mobile=innerWidth<=760;
+          let x=0,y=0,r=0;
+          if(helperFocus){ x=mobile?0:3.6; y=mobile?2.4:1.4; r=mobile?0:.45; }
+          else if(performance.now()-lastPointer<3500){
+            x=Math.max(-4,Math.min(4,px*4));
+            y=Math.max(-2.5,Math.min(2.5,py*2.5));
+            r=Math.max(-.6,Math.min(.6,px*.55)); }
+          else if(ccState && ccState.pending){ x=mobile?0:2.8; y=mobile?-1.8:-1.2; r=.25; }
+          else if(ccState && ccState.running){ x=-2.4; y=-2; r=-.4; }
+          root.style.setProperty("--gaze-x",x.toFixed(1)+"px");
+          root.style.setProperty("--gaze-y",y.toFixed(1)+"px");
+          root.style.setProperty("--gaze-r",r.toFixed(2)+"deg");
+        };
+        window.__hudGaze=applyGaze;
         addEventListener("pointermove",e=>{
-          if(calm()||raf)return;
-          raf=requestAnimationFrame(()=>{ raf=0;
-            const x=(e.clientX/innerWidth-.5)*2, y=(e.clientY/innerHeight-.5)*2;
-            root.style.setProperty("--gaze-x",(x*4).toFixed(1)+"px");
-            root.style.setProperty("--gaze-y",(y*3).toFixed(1)+"px");
-            root.style.setProperty("--gaze-r",(x*.7).toFixed(2)+"deg");
-          });
+          px=(e.clientX/innerWidth-.5)*2; py=(e.clientY/innerHeight-.5)*2;
+          lastPointer=performance.now();
+          if(raf)return;
+          raf=requestAnimationFrame(()=>{ raf=0; applyGaze(); });
         },{passive:true});
+        document.addEventListener("focusin",e=>{
+          if(e.target.closest && e.target.closest("#helperCard")){ helperFocus=true; applyGaze(); }});
+        document.addEventListener("focusout",e=>{
+          if(e.target.closest && e.target.closest("#helperCard")){ helperFocus=false; applyGaze(); }});
+        document.addEventListener("mouseover",e=>{
+          const on=!!(e.target.closest && e.target.closest("#helperCard .helper-option"));
+          if(on!==helperFocus){ helperFocus=on; applyGaze(); }});
         (function blink(){
+          const alert = ccState && ccState.pending;
           setTimeout(()=>{
             if(!calm() && !document.hidden){
-              document.querySelectorAll(".cc-mya-wrap,.presence-rail")
-                .forEach(n=>n.classList.add("hud-blink"));
-              setTimeout(()=>document.querySelectorAll(".hud-blink")
-                .forEach(n=>n.classList.remove("hud-blink")),150);
+              const once=()=>{
+                document.querySelectorAll(".cc-mya-wrap,.presence-rail")
+                  .forEach(n=>n.classList.add("hud-blink"));
+                setTimeout(()=>document.querySelectorAll(".hud-blink")
+                  .forEach(n=>n.classList.remove("hud-blink")),130);
+              };
+              once();
+              if(Math.random()<.12) setTimeout(once,280);
             }
             blink();
-          },2400+Math.random()*3200);
+          },(alert?3400:2400)+Math.random()*(alert?2800:3200));
         })();
         window.__hudLevel=()=>{ root.style.setProperty("--voice-level",
           String(Math.min(1,VoiceWave.level||0).toFixed(3))); };
@@ -2953,7 +3049,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if(!ccState)return;
         const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
           ccState.running?"thinking":"idle";
-        const rail=$("presenceRail");
+        const rail=$("presenceRail"); if(window.__hudGaze)window.__hudGaze();
         const description=st==="alert"?ccState.pending+(ccState.pending===1?" approval waiting":" approvals waiting"):
           st==="speaking"?"speaking":st==="thinking"?ccState.running+(ccState.running===1?" job running":" jobs running"):"idle";
         const message="● MYA — "+description;
@@ -4464,7 +4560,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }, 3000);
         setInterval(scheduled, 5000);
         if (state.autoRun && state.queue.length) $("resume").click();
-        $("status").textContent = "Ready · Session restored";
+        $("status").textContent = window.__fixture ? "Ready · fixture profile" : "Ready · Session restored";
         setInterval(async () => {
           if (busy) $("status").textContent = await api.poll();
         }, 600);

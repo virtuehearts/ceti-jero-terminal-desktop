@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.32 preview
++ Android lite branch · darknet.ca Labs · 0.11.33 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **596 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **605 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (577 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (586 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -50,7 +50,7 @@ identity/session/credential files in the package) ·
 Google Drive may show a large-file notice for the 125 MB zip —
 click *Download anyway*. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.31.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. `main` is 0.11.32 preview,
+must equal the full SHA-256 above. `main` is 0.11.33 preview,
 ahead of the v0.11.31 zip; screenshots show the preview UI with
 labelled fixture data.
 Previous packaged releases:
@@ -64,17 +64,18 @@ newest code. First run on the laptop:
 ## 10pm completion goal — 2026-12-27
 
 Goal set by Jero: a new release out by **22:00 EST, 2026-12-27**.
-Status at last update (596 passed + 7 Windows-skipped, v0.11.31
+Status at last update (605 passed + 7 Windows-skipped, v0.11.31
 published):
 
 - [x] Release packaged and published — v0.11.31 zip on Drive,
   GitHub release page live, README download/install updated.
 - [x] Morning screen, helper suggestions, status pills, WYSIWYG
   editor, web/YouTube research, ffmpeg media tools in the build.
-- [ ] **Neon final sign-off** — verdict: HOLD (evidence blocked,
-  no UI defects observed; base64 screenshots not inspectable).
-  Her README swaps + P0–P2 UI fixes landed in 0.11.32; direct
-  image attachments are the unblock for visual sign-off.
+- [ ] **Neon final sign-off** — 0.11.32 verdict CONDITIONAL
+  (Gate 5 voice contradiction HOLD); her 4-fix path + living-HUD
+  specs landed in 0.11.33 with capture proof (20 shots: badges,
+  Setup reopen, WYSIWYG preview, first-run single voice truth).
+  Awaiting her SHIP verdict.
 - [x] **Kaggle 25-image test** — 25/25 done 2026-12-27; LoRA
   clearly richer/consistent, UI text gibberish (mood/reference,
   not usable UI assets).
