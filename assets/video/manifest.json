@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "target": "portrait",
+      "expression": "standing",
+      "clips": {
+        "loop": {
+          "path": "portrait-standing-loop.webm",
+          "size": 87356,
+          "sha256": "e78e1b836125c82c13b3fa9c4303ac646e435f8d461df41e3ef80fbace2998bd"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "listening",
+      "clips": {
+        "loop": {
+          "path": "portrait-listening-loop.webm",
+          "size": 85947,
+          "sha256": "c73c53e25dff2633cac672224f5a2bc78061ec96177c72ca9e2bba3241b81d96"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "portrait-concerned",
+      "clips": {
+        "loop": {
+          "path": "portrait-portrait-concerned-loop.webm",
+          "size": 89798,
+          "sha256": "5df27d206266aae4f845c51c71bc1cd95b49a126ecd01a9c2b2b82b7d195e093"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "explaining",
+      "clips": {
+        "loop": {
+          "path": "portrait-explaining-loop.webm",
+          "size": 43943,
+          "sha256": "e91858bda081ba8621dd5fea7e594faaec89e019d118a0587a3945b50f2b6e11"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "neutral",
+      "clips": {
+        "loop": {
+          "path": "heads-neutral-loop.webm",
+          "size": 124829,
+          "sha256": "a22abfd56b6a51b46e26da37483ca678578a118464a525a4c05a19532ab38746"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "listening",
+      "clips": {
+        "loop": {
+          "path": "heads-listening-loop.webm",
+          "size": 142420,
+          "sha256": "e2a21a059399614c2ea0ae5a617ba5f0935e6c7960b01fca553515a0029f8a63"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "worried",
+      "clips": {
+        "loop": {
+          "path": "heads-worried-loop.webm",
+          "size": 159263,
+          "sha256": "9cb0ed3aa335d08aec0f0a1fbaa5bfe951fa68a7214306866e9be26646b1a4aa"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "speaking",
+      "clips": {
+        "loop": {
+          "path": "heads-speaking-loop.webm",
+          "size": 193856,
+          "sha256": "8b8366b66d5c5062fe65a3cf2b8d3d950d5dc9cab035e5e2e3c1c6ca5bea147e"
+        }
+      }
+    }
+  ]
+}

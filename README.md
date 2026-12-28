@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.44 preview
++ Android lite branch · darknet.ca Labs · 0.11.45 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **666 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **12 skills** |
+| **667 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (647 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (648 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -61,7 +61,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.44 preview** ahead of the packaged release
+Main is **0.11.45 preview** ahead of the packaged release
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
@@ -77,7 +77,7 @@ optional local enter/loop/exit clips per HUD emotion over the static
 portrait, seamless loop, exit returns to static,
 reduced-motion/hidden/stale/decode failure restore the static view,
 speaking clip is ambience only (mouth still real TTS level via
-sprites); spec in docs/LIVING-HUD-VIDEO.md, no video assets ship;
+sprites); spec in docs/LIVING-HUD-VIDEO.md;
 0.11.43: Grok P1 — recovery-after-kill matrix, sourced research
 brief (multi-page public https, source URLs + untrusted + explicit
 model in the result, fetch failure loud), skill create + dry trial
@@ -91,7 +91,14 @@ vcpus/ram_mb must be integers before argv, web research checks
 redirect hops before contact and dials only DNS answers that are
 all public (TLS name preserved, proxy bypass refused), VM mode
 still refuses without guest proof — no silent host fallback;
-live QEMU browsing/Windows/RTX still unverified).
+live QEMU browsing/Windows/RTX still unverified; 0.11.45:
+shipped 8-loop emotion pack — standing portrait + head, four
+emotions each (neutral/idle, listening, worried/alert, speaking),
+size+sha256-pinned manifest in assets/video/, manifest-declared
+clips ride the release zip, head player wired beside the hero
+portrait (head stage hidden on desktop home, single portrait),
+capture harness proves the real loops playing and reduced-motion
+static fallback).
 Take the zip
 for the tagged, packaged build, or clone main for the newest
 code. First run on the laptop:

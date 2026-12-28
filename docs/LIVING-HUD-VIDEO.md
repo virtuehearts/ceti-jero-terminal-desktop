@@ -2,22 +2,28 @@
 
 Artwork produced with a custom model via MGPU
 
-Optional local video for the hero portrait. Place `manifest.json` and the
-clips directly in `assets/video/` and restart the desktop. Leave the
-directory absent to use the static portrait and sprite HUD exactly as
-before. No video assets ship with this scaffold, and local sprite/video
-packs are excluded from release zips.
+Emotion video for the hero portrait and the presence-rail head. The
+shipped pack in `assets/video/` carries 8 loops (standing portrait +
+head, four emotions each: neutral/idle, listening, worried/alert,
+speaking) with a size+sha256-pinned `manifest.json`; only
+manifest-declared clips ride a release zip. Replace the clips and
+manifest in place to use your own, or remove the directory to use the
+static portrait and sprite HUD exactly as before. The local sprite
+pack stays excluded from release zips.
 
 ## State machine
 
 The HUD's real state selects one emotion set:
 
-| HUD state | Portrait set | Meaning |
-|---|---|---|
-| idle | `portrait/standing` | calm presence |
-| speaking | `portrait/explaining` | ambient speaking emotion |
-| thinking | `portrait/listening` | a job is running |
-| alert | `portrait/portrait-concerned` | approval waiting |
+| HUD state | Portrait set | Head set | Meaning |
+|---|---|---|---|
+| idle | `portrait/standing` | `heads/neutral` | calm presence |
+| speaking | `portrait/explaining` | `heads/speaking` | ambient speaking emotion |
+| thinking | `portrait/listening` | `heads/listening` | a job is running |
+| alert | `portrait/portrait-concerned` | `heads/worried` | approval waiting |
+
+Both players run the same state machine; the head stage stays hidden
+on desktop home so she appears once there.
 
 For each set, `loop` is required; `enter` and `exit` are optional:
 

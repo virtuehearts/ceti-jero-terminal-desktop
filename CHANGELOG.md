@@ -1,3 +1,28 @@
+## 0.11.45 preview (2026-12-28) — shipped 8-loop emotion pack
+
+The 8 Muse-engine emotion loops (standing portrait + head, four
+emotions each) ship in assets/video/ with a size+sha256-pinned
+manifest (927,412 bytes of WebM): portrait standing/listening/
+portrait-concerned/explaining and heads neutral/listening/worried/
+speaking, mapped from real HUD state idle/thinking/alert/speaking.
+Player generalized: the presence-rail head runs the same
+enter/loop/exit/static state machine as the hero portrait; the head
+stage hides on desktop home so she appears once there. Speaking
+loops are ambience only — mouth still gated by real TTS level.
+Only manifest-declared clips ride a release zip (undeclared files
+and the local sprite pack stay out). Loader fixed for relative
+roots. HTML size guard raised 2.10MB -> 3.40MB documented: the pack
+inlines ~1.24MB base64 into the page (no local server in desktop
+mode). Capture harness now proves the shipped loops playing
+(portrait + head) and reduced-motion static fallback, 24 shots,
+zero errors/overflow. Tests: tests/test_hud_video.py shipped-pack
+test (8 sets, pins, relative root, zip allowlist, head DOM
+fixture); full discover 660 ran (648 passed + 12 skipped),
+desktop/worker 19/19, total 667 passed + 12 skipped. Packaged
+release remains v0.11.36; Windows/WebView2 video playback on the
+laptop still owed. Honest flaw: alert loop is full-body while its
+static portrait is a bust crop, so the crossfade reframes.
+
 ## 0.11.44 preview (2026-12-28) — Astra PR #31 QEMU research hardening
 
 Astra PR #31 (branch astra/qemu-research-boundaries, 137741e)

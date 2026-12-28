@@ -134,7 +134,12 @@ class Desktop(unittest.TestCase):
         # 0.11.26: Astra PR #27 morning UI added ~16KB of CSS/JS;
         # 0.11.42: emotion-video state machine added ~4KB. Guard
         # raised rather than minifying readable source.
-        self.assertLess(len(app.html().encode()), 2_100_000)
+        # 0.11.45: shipped 8-loop emotion pack inlines ~1.24MB of
+        # base64 WebM into the page (no local server in desktop
+        # mode); guard raised to fit, pack presence asserted.
+        page = app.html()
+        self.assertIn("data:video/webm;base64,", page)
+        self.assertLess(len(page.encode()), 3_400_000)
 
     def test_edit(self):
         p = self.path / "scene.md"

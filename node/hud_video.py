@@ -61,6 +61,7 @@ def load(root):
             return data
         if folder.resolve() != root.resolve() / "assets" / "video":
             raise ValueError("redirected video directory")
+        folder = folder.resolve()
 
         def read(name, limit):
             path = folder / name

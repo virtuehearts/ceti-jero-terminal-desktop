@@ -1,6 +1,7 @@
 """Emotion video pack: loader validation + JS state machine fixture.
 
-Clips here are container-magic fixtures only; no shipped video assets.
+Loader fixtures are container-magic only; the shipped 8-loop pack is
+verified against its pinned manifest separately.
 """
 import hashlib
 import json
@@ -105,16 +106,40 @@ class VideoLoaderTests(unittest.TestCase):
         with self.assertLogs(vid.LOG, "WARNING"):
             self.assertEqual(vid.load(self.root), {})
 
+    def test_shipped_pack_eight_loops(self):
+        pack = vid.load(ROOT)
+        self.assertEqual(set(pack), {
+            "portrait/standing", "portrait/listening",
+            "portrait/portrait-concerned", "portrait/explaining",
+            "heads/neutral", "heads/listening",
+            "heads/worried", "heads/speaking"})
+        for key, item in pack.items():
+            self.assertEqual(set(item["clips"]), {"loop"}, key)
+            self.assertTrue(item["clips"]["loop"].startswith(
+                "data:video/webm;base64,"), key)
+        # Relative root must load too (resolved-parent regression).
+        import os
+        cwd = os.getcwd()
+        try:
+            os.chdir(ROOT)
+            self.assertEqual(set(vid.load(Path("."))), set(pack))
+        finally:
+            os.chdir(cwd)
+
     def test_release_zip_excludes_local_packs(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "package_release", ROOT / "tools/package_release.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        video_files = mod._video_files(ROOT)
         for rel in ("assets/video/manifest.json",
                     "assets/video/portrait-standing-loop.webm",
+                    "assets/video/heads-worried-loop.webm"):
+            self.assertTrue(mod._allowed(Path(rel), (), video_files), rel)
+        for rel in ("assets/video/undeclared-loop.webm",
                     "assets/sprites/manifest.json"):
-            self.assertFalse(mod._allowed(Path(rel), ()), rel)
+            self.assertFalse(mod._allowed(Path(rel), (), video_files), rel)
         self.assertTrue(mod._allowed(
             Path("assets/portrait/mya-standing.webp"), ()))
 
@@ -188,6 +213,27 @@ doc.hidden=false;
 hud.paint(); v.fire('ended'); assert.equal(hud.state().phase,'loop');
 v.fire('error'); assert.equal(hud.state().phase,'static');
 hud.paint(); assert.equal(hud.state().phase,'static');
+// head instance: same machine, heads target + state map
+const headImage={dataset:{sprite:'heads/neutral'}};
+const headStage={children:[], append(v){ this.children.push(v); }};
+const headDoc={hidden:false, body:{dataset:{}},
+  getElementById:id=>id==='ccMyaHead'?headImage:headStage,
+  createElement:()=>new FakeVideo(), addEventListener(){}};
+const headPack={'heads/neutral':{clips:{loop:'data:,h-neutral'}},
+  'heads/listening':{clips:{loop:'data:,h-listening'}},
+  'heads/worried':{clips:{loop:'data:,h-worried'}},
+  'heads/speaking':{clips:{loop:'data:,h-speaking'}}};
+const head=installEmotionVideo(headPack,()=>false,()=>false,null,headDoc,
+  {image:'ccMyaHead', stage:'ccHeadStage', target:'heads',
+   fallback:'heads/neutral',
+   states:{idle:'neutral', speaking:'speaking',
+           thinking:'listening', alert:'worried'}});
+head.setState('thinking');
+assert.deepEqual([head.state().active, head.state().phase, head.video.src],
+                 ['heads/listening','loop','data:,h-listening']);
+head.setState('alert');
+assert.deepEqual([head.state().active, head.video.src],
+                 ['heads/worried','data:,h-worried']);
 """
         subprocess.run(["node", "-"], input=script + fixture, text=True,
                        check=True, timeout=10)

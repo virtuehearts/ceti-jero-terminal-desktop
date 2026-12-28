@@ -317,64 +317,69 @@ def main(argv):
                 page.wait_for_timeout(400)
                 shot(page, f"{tag}-18-long-task-checkpoint.png",
                      base + "OPS / LONG-TASK CHECKPOINT RESUME")
-                # Emotion video: synthetic fixture clip (canvas-generated,
-                # labelled) fades over the static portrait; reduced
-                # motion returns to the static view. No shipped assets.
+                # Emotion video: shipped 8-loop pack (standing portrait
+                # + head) plays over the static artwork; fixture state
+                # has 1 approval waiting, so alert/worried loops run.
+                # Reduced motion returns to the static view.
                 page.evaluate("document.getElementById('nhome').click()")
-                page.wait_for_timeout(400)
-                vid = page.evaluate("""async () => {
-                  const c = document.createElement('canvas');
-                  c.width = 240; c.height = 360;
-                  const x = c.getContext('2d'); let t = 0;
-                  const draw = () => { t += 1;
-                    const g = x.createLinearGradient(0, 0, 0, 360);
-                    g.addColorStop(0, '#123a4a'); g.addColorStop(1, '#0a1a22');
-                    x.fillStyle = g; x.fillRect(0, 0, 240, 360);
-                    x.fillStyle = 'rgba(57,255,156,.55)';
-                    x.beginPath();
-                    x.arc(120, 150 + Math.sin(t / 6) * 8, 46, 0, 7); x.fill();
-                    x.fillStyle = '#b7f2f1'; x.font = '16px monospace';
-                    x.fillText('FIXTURE VIDEO', 58, 330); };
-                  draw();
-                  const stream = c.captureStream(12);
-                  const rec = new MediaRecorder(stream,
-                    {mimeType: 'video/webm'});
-                  const chunks = [];
-                  rec.ondataavailable = e => chunks.push(e.data);
-                  const done = new Promise(r => rec.onstop = r);
-                  rec.start();
-                  const iv = setInterval(draw, 80);
-                  await new Promise(r => setTimeout(r, 700));
-                  clearInterval(iv); rec.stop(); await done;
-                  const blob = new Blob(chunks, {type: 'video/webm'});
-                  const url = await new Promise(r => {
-                    const fr = new FileReader();
-                    fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
-                  const hud = window.__installEmotionVideo(
-                    {'portrait/standing': {clips: {loop: url}}},
-                    () => document.body.classList.contains('reduced-motion'),
-                    () => false, null);
-                  window.__fixtureVideo = hud;
-                  hud.setState('idle');
-                  await new Promise(r => setTimeout(r, 900));
-                  return hud.state();
+                page.wait_for_timeout(1600)
+                vid = page.evaluate("""() => {
+                  const v = document.querySelector(
+                    '#ccPortraitStage .cc-emotion-video');
+                  const h = document.querySelector(
+                    '#ccHeadStage .cc-emotion-video');
+                  return {key: v?.dataset.key, phase: v?.dataset.phase,
+                    on: v?.classList.contains('on'),
+                    playing: !!v && !v.paused && v.readyState >= 2,
+                    headKey: h?.dataset.key, headPhase: h?.dataset.phase,
+                    headHiddenOnHome:
+                      !document.getElementById('ccHeadStage').offsetParent};
                 }""")
                 print(tag, "emotion video", vid)
-                if vid["phase"] != "loop" or not vid["on"]:
-                    errors.append(f"emotion video fixture not looping: {vid}")
+                if (vid["key"] != "portrait/portrait-concerned"
+                        or vid["phase"] != "loop" or not vid["on"]
+                        or not vid["playing"]
+                        or vid["headKey"] != "heads/worried"
+                        or vid["headPhase"] != "loop"
+                        or not vid["headHiddenOnHome"]):
+                    errors.append(f"shipped emotion loops not playing: {vid}")
                 page.evaluate(
                     "document.getElementById('ccPortraitStage')"
                     ".scrollIntoView({block:'center'})")
                 page.wait_for_timeout(300)
                 shot(page, f"{tag}-19-emotion-video-loop.png",
-                     base + "HOME / EMOTION VIDEO LOOP (SYNTHETIC FIXTURE)")
-                still = page.evaluate("""() => {
+                     base + "HOME / EMOTION VIDEO LOOP (SHIPPED PACK)")
+                # Head loop visible off-home (single portrait on home).
+                page.evaluate("document.getElementById('nworld').click()")
+                page.wait_for_timeout(900)
+                head = page.evaluate("""() => {
+                  const h = document.querySelector(
+                    '#ccHeadStage .cc-emotion-video');
+                  return {key: h?.dataset.key, phase: h?.dataset.phase,
+                    on: h?.classList.contains('on'),
+                    playing: !!h && !h.paused && h.readyState >= 2,
+                    visible: !!document.getElementById('ccHeadStage')
+                      .offsetParent};
+                }""")
+                print(tag, "head emotion video", head)
+                if (head["key"] != "heads/worried"
+                        or head["phase"] != "loop" or not head["on"]
+                        or not head["playing"] or not head["visible"]):
+                    errors.append(f"head emotion loop not playing: {head}")
+                shot(page, f"{tag}-21-head-emotion-video-loop.png",
+                     base + "WORLD / HEAD EMOTION VIDEO LOOP")
+                page.evaluate("document.getElementById('nhome').click()")
+                page.wait_for_timeout(600)
+                still = page.evaluate("""async () => {
                   document.body.classList.add('reduced-motion');
-                  window.__fixtureVideo.paint();
-                  const st = window.__fixtureVideo.state();
+                  await new Promise(r => setTimeout(r, 700));
+                  const v = document.querySelector(
+                    '#ccPortraitStage .cc-emotion-video');
                   const img = document.getElementById('ccPortrait');
-                  return {...st, portraitVisible:
-                    !!(img.offsetParent && img.naturalWidth)};
+                  return {phase: v?.dataset.phase,
+                    on: v?.classList.contains('on'),
+                    portraitVisible:
+                      !!(img.offsetParent && img.naturalWidth)};
                 }""")
                 print(tag, "emotion video static", still)
                 if still["phase"] != "static" or still["on"] \
@@ -383,11 +388,8 @@ def main(argv):
                         f"emotion video static fallback failed: {still}")
                 shot(page, f"{tag}-20-emotion-video-static.png",
                      base + "HOME / EMOTION VIDEO STATIC FALLBACK")
-                page.evaluate("""() => {
-                  document.body.classList.remove('reduced-motion');
-                  window.__fixtureVideo.video.remove();
-                  document.body.dataset.emotionVideo = '0';
-                }""")
+                page.evaluate(
+                    "document.body.classList.remove('reduced-motion')")
                 # World scrolled to MGPU credit.
                 page.evaluate("document.getElementById('nworld').click()")
                 page.wait_for_timeout(500)

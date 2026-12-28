@@ -72,7 +72,24 @@ def _lora_files(root):
     return allowed
 
 
-def _allowed(rel, lora_files=()):
+def _video_files(root):
+    """Only manifest-declared emotion clips ship from assets/video/."""
+    allowed = {"assets/video/manifest.json"}
+    try:
+        manifest = json.loads(
+            (Path(root) / "assets" / "video" / "manifest.json")
+            .read_text("utf-8"))
+        for item in manifest.get("sets", []):
+            for spec in (item.get("clips") or {}).values():
+                name = (spec or {}).get("path", "")
+                if name and "/" not in name and "\\" not in name:
+                    allowed.add(f"assets/video/{name}")
+    except (OSError, ValueError):
+        pass
+    return allowed
+
+
+def _allowed(rel, lora_files=(), video_files=()):
     parts = rel.parts
     if any(part in EXCLUDE_DIRS for part in parts):
         return False
@@ -83,8 +100,10 @@ def _allowed(rel, lora_files=()):
     if rel.suffix.lower() not in _CODE_SUFFIXES \
             and _SECRET_STEM.search(rel.stem):
         return False
-    if parts[:2] in (("assets", "sprites"), ("assets", "video")):
-        return False  # local HUD art packs never ride a release zip
+    if parts[:2] == ("assets", "sprites"):
+        return False  # local sprite pack never rides a release zip
+    if parts[:2] == ("assets", "video"):
+        return str(rel) in video_files  # shipped emotion clips only
     if parts[0] == "loras":
         return str(rel) in lora_files
     if rel.suffix in EXCLUDE_SUFFIXES:
@@ -97,6 +116,7 @@ def _allowed(rel, lora_files=()):
 def iter_release_files(root):
     root = Path(root)
     lora_files = _lora_files(root)
+    video_files = _video_files(root)
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.is_symlink():
             continue  # symlinks never ride along (0.11.11)
@@ -109,7 +129,7 @@ def iter_release_files(root):
             if cursor.is_symlink():
                 linked = True
                 break
-        if not linked and _allowed(rel, lora_files):
+        if not linked and _allowed(rel, lora_files, video_files):
             yield rel, path
 
 
