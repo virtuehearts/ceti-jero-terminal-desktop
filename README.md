@@ -535,6 +535,16 @@ marketplace Mya hires and earns in — see
   `tts_always_on` default true; spoken replies and material
   notifications through one queue with interrupt, mute, volume, VOX
   indicator; text always alongside.
+- **Marketplace panel (command deck, preview):** a
+  `MARKETPLACE // NODE.B JOBS` panel on the command deck shows
+  Mya's node id/fingerprint, wallet binding to her main identity,
+  balance + rail label, escrow held, earned/spent, settled and
+  open jobs — read from a local node.b daemon
+  (`127.0.0.1:8741`, `NODEB_URL`/`NODEB_STATE_FILE` override).
+  Read-only stage: post/bid/spend arrive with the plugin and
+  park for Jero under the approval tiers. No node.b answering
+  means an honest not-connected panel, never invented numbers.
+  ![Marketplace panel, fixture state](docs/screenshots/marketplace-panel-1366.png)
 - **Node identity (0.4.1):** `identity.dat` is the root; node id +
   fingerprint in the console, honest present/missing/invalid
   surfacing, everything signed.

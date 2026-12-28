@@ -19,6 +19,7 @@ from pathlib import Path
 from . import command_center
 from . import console
 from . import heartbeat as hb
+from . import nodeb_panel
 
 
 def _esc(value):
@@ -292,6 +293,9 @@ def generate(root, registry, transport, ledger_ok=True, ledger_height=0,
             f"{decisions[-1].get('reason', '')}".strip(" —")
             if decisions else ""),
     }
+    cc_state["nodeb"] = nodeb_panel.panel_state(
+        identity_status=cc_state["identity_status"],
+        node_id=cc_state["node_id"], fingerprint=cc_state["fingerprint"])
     cc_state["briefing"] = command_center.briefing_lines(cc_state, now=now)
     center = out_dir / "command-center.html"
     center.write_text(command_center.render_page(

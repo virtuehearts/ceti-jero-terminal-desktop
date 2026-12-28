@@ -1,3 +1,13 @@
+## Unreleased preview — node.b marketplace panel
+
+Command deck gains a read-only `MARKETPLACE // NODE.B JOBS`
+panel (`node/nodeb_panel.py`): main identity tracks Mya's
+Bitcoin wallet — binding, balance + rail label, escrow,
+earned/spent, settled/open jobs from a local node.b daemon,
+honest not-connected/no-identity states, no fabricated
+numbers, no spend actions (plugin stage, Jero-tier). Lands
+on main for the next release; no version bump here.
+
 ## 0.11.46 preview (2026-12-28) — README screenshot gallery refresh
 
 README gallery updated from the 0.11.35 fixture set to the

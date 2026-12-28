@@ -1862,6 +1862,7 @@ def command_center_state():
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
     from node import (command_center, hardware, helper, heartbeat as hb, loras,
+                  nodeb_panel,
                   memory_recall, proactivity, promotions, skills,
                   voice_presence, workbench_ceilings)
     from node.identity import identity_status
@@ -2015,6 +2016,9 @@ def command_center_state():
     state["vault_label"] = (
         "Vault: active (keys hidden from model)"
         if _configured else "Vault: no keys set yet")
+    state["nodeb"] = nodeb_panel.panel_state(
+        identity_status=state["identity_status"],
+        node_id=state["node_id"], fingerprint=state["fingerprint"])
     state["plain_status"] = command_center.plain_status(state)
     state["plain_status_pills"] = command_center.plain_status_pills(state)
     state["panels"] = command_center.panels(state)

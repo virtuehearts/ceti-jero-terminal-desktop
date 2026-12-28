@@ -23,6 +23,8 @@ invented):
   projects                        [{name, kind, status}]
   links                           {whatsapp, drive}
   last_decision
+  nodeb                           node.b marketplace panel state
+                                  (node.nodeb_panel.panel_state)
 """
 
 import html
@@ -50,6 +52,7 @@ PANEL_TARGETS = {
     "edit": "canvas",
     "github": "settings",
     "music": "home",
+    "marketplace": "reference",
 }
 
 
@@ -247,6 +250,50 @@ def _model_lines(state):
     return lines
 
 
+def _marketplace_lines(state):
+    """node.b marketplace // jobs — read-only, honest states.
+
+    Main identity tracks Mya's Bitcoin wallet; numbers appear only
+    when a local node.b actually reported them.
+    """
+    nb = state.get("nodeb") or {}
+    status = nb.get("status")
+    ident = state.get("node_id") or nb.get("node_id") or ""
+    fp = state.get("fingerprint") or nb.get("fingerprint") or ""
+    who = f"{ident} · {fp}" if ident and fp else ident
+    if status == "no_identity" or state.get("identity_status") != "present":
+        return ["no node identity yet — create or import identity.dat",
+                "main identity tracks Mya's Bitcoin wallet",
+                "marketplace: compute + knowledge gigs in sats"]
+    if status != "connected":
+        lines = [who] if who else []
+        return lines + [
+            "node.b not connected — start node.b locally",
+            "wallet + jobs appear here once node.b answers",
+            "read-only panel · spend parks for Jero"]
+    def sats(label, value):
+        return (f"{label}: {value:,} sats" if isinstance(value, int)
+                else f"{label}: unknown")
+    bound = nb.get("bindings_active")
+    lines = [who] if who else []
+    lines += [
+        ("wallet bound to main identity" if bound
+         else "wallet not bound yet — bind in node.b"),
+        sats("balance", nb.get("sim_balance_sats"))
+        + f" · {nb.get('label') or nb.get('rail') or 'SIMULATED'}",
+        sats("escrow held", nb.get("escrow_held_sats")),
+        sats("earned", nb.get("earned_sats"))
+        + " · " + sats("spent", nb.get("spent_sats")),
+        f"settled jobs: {nb.get('settled_jobs') if isinstance(nb.get('settled_jobs'), int) else 'unknown'}"
+        f" · open jobs: {nb.get('open_jobs', 0)}"
+        f" · bids: {nb.get('bids', 0)}",
+        "read-only panel · post/bid/spend park for Jero",
+    ]
+    if isinstance(nb.get("trust"), (int, float)):
+        lines.insert(-1, f"trust: {nb['trust']}")
+    return lines
+
+
 def panels(state):
     """CETI systems panels. Each drills into an existing app screen."""
     machines = state.get("machines") or []
@@ -275,6 +322,9 @@ def panels(state):
          "lines": [job_line("pending decisions", pending),
                    job_line("queued", queued),
                    job_line("running", running)]},
+        {"id": "marketplace", "title": "MARKETPLACE // NODE.B JOBS",
+         "target": PANEL_TARGETS["marketplace"],
+         "lines": _marketplace_lines(state)},
         {"id": "models", "title": "MODELS // ON THIS IRON",
          "target": PANEL_TARGETS["models"],
          "lines": _model_lines(state) + [
@@ -368,6 +418,7 @@ PANEL_ART = {
     "edit": "World/assets/new4.webp",
     "github": "World/assets/signal.webp",
     "music": "World/assets/new9.webp",
+    "marketplace": "World/assets/signal.webp",
 }
 SCENE_ART = "World/assets/new0.webp"
 

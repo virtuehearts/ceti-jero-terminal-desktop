@@ -1,0 +1,93 @@
+"""node.b marketplace panel data — read-only, honest states.
+
+Mya's main identity (identity.dat) tracks her Bitcoin wallet in
+node.b. This module only *reads* a local node.b daemon
+(default http://127.0.0.1:8741, override NODEB_URL; localhost
+only) or a state file (NODEB_STATE_FILE, JSON shaped like the
+daemon /wallet + /jobs payloads). It never posts, bids, or
+spends: actions arrive with the plugin stage, parked for Jero
+under the approval tiers. Unknown stays unknown — a panel with
+no connection shows no balances, no jobs, no trust.
+"""
+
+import json
+import os
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+DEFAULT_URL = "http://127.0.0.1:8741"
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _fetch_json(url, timeout=0.6):
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _summarise(wallet, jobs_payload, node_id, fingerprint):
+    jobs = (jobs_payload or {}).get("jobs") or []
+    open_jobs = [j for j in jobs if isinstance(j, dict)
+                 and j.get("state") in ("POSTED", "BIDDING",
+                                        "NEGOTIATING", "OPEN")]
+    bids = sum(len(j.get("bids") or []) for j in jobs
+               if isinstance(j, dict))
+    return {
+        "status": "connected",
+        "node_id": wallet.get("node_id") or node_id or "",
+        "fingerprint": fingerprint or "",
+        "rail": wallet.get("rail") or "SIMULATED",
+        "label": wallet.get("label") or "SIMULATED sats — not Bitcoin",
+        "sim_balance_sats": wallet.get("sim_balance_sats"),
+        "escrow_held_sats": wallet.get("escrow_held_sats"),
+        "earned_sats": wallet.get("earned_sats"),
+        "spent_sats": wallet.get("spent_sats"),
+        "settled_jobs": wallet.get("settled_jobs"),
+        "bindings_active": wallet.get("bindings_active"),
+        "active_bindings": wallet.get("active_bindings") or [],
+        "open_jobs": len(open_jobs),
+        "bids": bids,
+        "trust": wallet.get("trust"),
+    }
+
+
+def panel_state(identity_status="missing", node_id="", fingerprint="",
+                environ=None, fetcher=None):
+    """Structured honest state for the MARKETPLACE panel.
+
+    status: no_identity | not_connected | connected. Numbers are
+    present only when connected and reported by node.b itself.
+    """
+    env = os.environ if environ is None else environ
+    if identity_status != "present" or not node_id:
+        return {"status": "no_identity", "node_id": node_id or "",
+                "fingerprint": fingerprint or ""}
+    state_file = env.get("NODEB_STATE_FILE")
+    if state_file:
+        try:
+            data = json.loads(Path(state_file).read_text("utf-8"))
+            return _summarise(data.get("wallet") or {},
+                              data.get("jobs") or {},
+                              node_id, fingerprint)
+        except (OSError, ValueError, AttributeError):
+            return {"status": "not_connected", "node_id": node_id,
+                    "fingerprint": fingerprint or ""}
+    base = (env.get("NODEB_URL") or DEFAULT_URL).rstrip("/")
+    if urlparse(base).hostname not in _LOCAL_HOSTS:
+        # Read-only panel never phones out; a non-local endpoint is
+        # refused, not fetched.
+        return {"status": "not_connected", "node_id": node_id,
+                "fingerprint": fingerprint or "",
+                "detail": "NODEB_URL is not localhost — refused"}
+    fetch = fetcher or _fetch_json
+    try:
+        wallet = fetch(base + "/wallet")
+        jobs = fetch(base + "/jobs")
+    except Exception:  # noqa: BLE001 - any failure = not connected
+        return {"status": "not_connected", "node_id": node_id,
+                "fingerprint": fingerprint or ""}
+    if not isinstance(wallet, dict):
+        return {"status": "not_connected", "node_id": node_id,
+                "fingerprint": fingerprint or ""}
+    return _summarise(wallet, jobs if isinstance(jobs, dict) else {},
+                      node_id, fingerprint)

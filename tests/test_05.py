@@ -74,7 +74,7 @@ class PanelTests(unittest.TestCase):
         panels = cc.panels(FIXTURE)
         self.assertEqual(
             [p["id"] for p in panels],
-            ["machines", "jobs", "models", "cloud", "renders",
+            ["machines", "jobs", "marketplace", "models", "cloud", "renders",
              "scheduler", "workers", "projects", "ledger",
              "hardware", "dev", "skills", "edit",
              "github", "music", "links"])
