@@ -347,6 +347,20 @@ def review_list():
             "total": total, "shown": len(rows)}
 
 
+def long_tasks_list():
+    from node import long_task
+    return {"tasks": long_task.list_tasks(NODE_ROOT)}
+
+
+def long_task_resume(task_id):
+    from node import long_task
+    from node.ledger import Ledger
+    from node.transport import RepoTransport
+    return long_task.resume(
+        NODE_ROOT, task_id, load_identity(), RepoTransport(NODE_ROOT),
+        ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"))
+
+
 def governor_status():
     from node import governor
     reading = governor.probe()
@@ -1532,6 +1546,10 @@ def handle(d):
     if a == "approvePending":
         station.control({"cmd": "approve_pending", "id": int(d["id"])})
         return {"ok": True, **review_list()}
+    if a == "longTasks":
+        return {"ok": True, **long_tasks_list()}
+    if a == "longTaskResume":
+        return {"ok": True, **long_task_resume(d["task_id"])}
     if a == "governorStatus":
         return {"ok": True, **governor_status()}
     if a == "benchmarkRun":

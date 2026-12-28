@@ -119,6 +119,12 @@ window.pywebview = {api: {
     if (d.action === "remoteStatus") return {ok: true, label: window.__fixture.cc.remote_label};
     if (d.action === "filelist") return {ok: true, names: []};
     if (d.action === "gallery") return {ok: true, entries: []};
+    if (d.action === "longTasks") return {ok: true, tasks: [{
+      task_id: "fixture-five-step", title: "Fixture five-step task",
+      tampered: false, completed_steps: 2, total_steps: 5,
+      last_completed: {step: 2, job_type: "research", result_hash: "fixture"},
+      next_step: {step: 3, job_type: "render_batch"},
+      state: "checkpointed", resumable: true}]};
     return {ok: true};
   },
 }};
@@ -293,6 +299,24 @@ def main(argv):
                     errors.append(f"missions pause not visible: {pause}")
                 shot(page, f"{tag}-11-missions-pause.png",
                      base + "MISSIONS SCROLLED / PAUSE MISSION")
+                # Long-task checkpoint/resume proof in Ops.
+                page.evaluate("document.getElementById('nhome').click()")
+                page.wait_for_timeout(500)
+                page.evaluate("""() => {
+                  document.querySelectorAll('details')
+                    .forEach(d => { d.open = true; });
+                  document.getElementById('longTasksRun').click();
+                }""")
+                page.wait_for_timeout(600)
+                lt = page.evaluate(
+                    "document.getElementById('longTaskRows').textContent")
+                if "last completed step 2" not in lt or "next step 3" not in lt:
+                    errors.append(f"long-task checkpoint UX missing: {lt}")
+                page.evaluate("document.getElementById('ccOps')"
+                              ".scrollIntoView({block:'start'})")
+                page.wait_for_timeout(400)
+                shot(page, f"{tag}-18-long-task-checkpoint.png",
+                     base + "OPS / LONG-TASK CHECKPOINT RESUME")
                 # World scrolled to MGPU credit.
                 page.evaluate("document.getElementById('nworld').click()")
                 page.wait_for_timeout(500)
