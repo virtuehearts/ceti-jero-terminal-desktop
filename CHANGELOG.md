@@ -1,3 +1,26 @@
+## 0.11.44 preview (2026-12-28) — Astra PR #31 QEMU research hardening
+
+Astra PR #31 (branch astra/qemu-research-boundaries, 137741e)
+reviewed, merged and credited. Unlimited-time QEMU worker
+budgets fixed: only the payload `time_budget_minutes` starts the
+watchdog, so a cost estimate can no longer qualify an unbounded
+worker for Mya approval — missing budget escalates to Jero.
+Guest disk now runs `-snapshot` (writes discarded, disposable
+per task); `vcpus`/`ram_mb` must be integers >= minimum before
+argv is built, payload NIC/share/credential overrides still
+ignored. Web research: redirect hops are checked public-https
+before the second request, DNS answers must all be public
+before dialing (checked numeric address dialed, original name
+kept for TLS verification), environment proxy refused so
+resolution cannot move outside the checked connection, trailing
+-dot/localhost forms refused. VM browsing still refuses without
+guest proof — no silent host fallback. Tests:
+tests/test_qemu_research.py (11 new, offline); full discover
+659 ran (647 passed + 12 skipped), desktop/worker 19/19, total
+666 passed + 12 skipped. Live QEMU browsing, Windows, RTX and
+live network behaviour remain unverified; packaged release
+remains v0.11.36.
+
 ## 0.11.43 preview (2026-12-28) — Grok P1 recovery / sourced research / skill trial
 
 Grok improvement round P1 implemented and credited. Three scored
