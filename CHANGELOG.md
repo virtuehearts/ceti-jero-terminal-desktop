@@ -1,39 +1,38 @@
-## Unreleased preview — marketplace deck stage 2: Mya auto-mode
+## 0.11.47 (2026-12-28) — packaged release, marketplace command deck
 
-Command deck marketplace grows controls, native CETI GUI:
+Packaged v0.11.47 zip (size/sha256 in README download section,
+Drive link added by parent after upload), allowlist-packaged
+with JT pixel LoRA and 8-loop emotion pack hash-verified
+inside, no identity/session/credential files. Tag v0.11.47
+(parent). First: personal agent + command center; inside it,
+modern Bitcoin wallet + information hub. Laptop test owed:
+Windows double-click, marketplace live connection to local
+node.b daemon, WebView2, RTX.
+
+Marketplace deck stage 1+2: `MARKETPLACE // NODE.B JOBS`
+panel (`node/nodeb_panel.py`) — main identity (`identity.dat`,
+ceti-node cassette) tracks Mya's Bitcoin wallet: binding,
+balance + rail label, escrow, earned/spent, settled/open jobs
+from local node.b, honest not-connected/no-identity states.
+Stage 2 (`node/nodeb_auto.py`): Mya runs the show —
 auto-scan/auto-bid/auto-accept inside owner caps (off by
 default, kill switch; above-cap/publish/spend parks for Jero),
-capability registry (built-ins MOSS/jtpixel image, video,
-research, code/GitHub, TTS, writing — user models/pipelines
-register same shape, GUI reads registry), Take/Bid/Counter/Pass
-on network jobs, post-a-gig with publish approval, activity log
-with signed hashes. Accepted image gigs route to signed
-render_batch in our pipeline. SIM labelled, no mainnet.
-Next release includes it; no version bump here.
+capability registry (MOSS/jtpixel image, video, research,
+code/GitHub, TTS, writing; user models/pipelines/abilities
+register at own gig prices, GUI reads registry),
+Take/Bid/Counter/Pass, post-a-gig with publish approval,
+activity log with signed hashes. Accepted image gigs route
+to signed render_batch in our pipeline. node-b skill (13th
+bundled) + docs/NODE-B-PLUGIN.md. SIM labelled, regtest
+proven, public signet unproven, mainnet locked.
 
-## Unreleased preview — node.b marketplace panel
-
-Command deck gains a read-only `MARKETPLACE // NODE.B JOBS`
-panel (`node/nodeb_panel.py`): main identity tracks Mya's
-Bitcoin wallet — binding, balance + rail label, escrow,
-earned/spent, settled/open jobs from a local node.b daemon,
-honest not-connected/no-identity states, no fabricated
-numbers, no spend actions (plugin stage, Jero-tier). Lands
-on main for the next release; no version bump here.
-
-## 0.11.46 preview (2026-12-28) — README screenshot gallery refresh
-
-README gallery updated from the 0.11.35 fixture set to the
-current 0.11.45 capture set (24-shot harness, zero
-overflow/broken images): home, alive standing emotion loop,
-head emotion loop, reduced-motion static fallback, helper
-suggestions, long-task checkpoint, Skills & Desk, Studio
-WYSIWYG, Missions, Images, Jero world, Connections, Chat,
-Voice, first run, DEC theme and 390 home — home, loops,
-Skills & Desk and Studio checked visually. Packaged download
-stays v0.11.45; this preview is docs/gallery only. Lane work
-shown credited: Astra, Grok, Neon. Artwork produced with a
-custom model via MGPU.
+Also folded in: 0.11.46 preview README screenshot gallery
+refresh to the 0.11.45 capture set (docs only; screenshots
+remain the labelled 0.11.45 fixture set), ceti-node /
+identity.dat README identity section, wallet + information
+hub framing with personal-agent command center first.
+Tests: full discover 675 ran (663 passed + 12 skipped),
+desktop/worker 19/19, total 682 passed + 12 skipped.
 
 ## 0.11.45 (2026-12-28) — packaged release, shipped 8-loop emotion pack
 

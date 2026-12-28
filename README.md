@@ -1,7 +1,12 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.46 preview (packaged v0.11.45)
++ Android lite branch · darknet.ca Labs · packaged v0.11.47
+
+![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
+
+*Mya running the show: personal agent, command center, personal
+ledger. Artwork produced with a custom model via MGPU.*
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +24,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **667 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **13 skills** |
+| **682 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **13 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (648 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (663 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -102,33 +107,27 @@ Hub, the desktop terminal, and the agent marketplace.
 
 ## Download
 
-**Latest packaged release: v0.11.45** (2026-12-28, code main
-`1db3f7d`, 667 passed + 12 skipped) —
-[release zip on Google Drive](https://drive.google.com/file/d/1yCKSZVQcuXIMRaIVNpNoSgTrxdlQ-Io2/view?usp=drivesdk)
-(126,565,462 bytes, sha256
-`9cacef8e3a1667e8f3e7d3a1df9f0d7922fade4b57ad840dfc7fc54ecc738b00`;
-JT pixel LoRA and the 8-loop emotion pack inside the packaged
-zip, hash-verified; no identity/session/credential files in
-the package) ·
-[release notes](https://drive.google.com/file/d/1QJmeSrxCUxFMf4paiknhLSElOe9R4_xM/view?usp=drivesdk) ·
-[laptop first-run sheet](https://drive.google.com/file/d/1VggjCGDi3n9tgEhpHNzFQDMjv-4nVxrn/view?usp=drivesdk) ·
-[results card](https://drive.google.com/file/d/1IU6mlMal3PYN1LjSso8R_flZsZx04kJ7/view?usp=drivesdk).
-Google Drive may show a large-file notice for the 126 MB zip —
-click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.45.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. Screenshots below are the
+**Latest packaged release: v0.11.47** (2026-12-28,
+682 passed + 12 skipped) — marketplace command deck: Mya
+auto-mode inside owner caps, capability registry, main
+identity tracks her Bitcoin wallet. Release zip on Google
+Drive: link, byte size and sha256 added here after upload
+(parent). JT pixel LoRA and the 8-loop emotion pack inside
+the packaged zip, hash-verified; no identity/session/
+credential files in the package. Screenshots below are the
 0.11.45 fixture capture set with labelled fixture data.
 Previous packaged releases:
+[v0.11.45](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.45) ·
 [v0.11.36](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.36) ·
 [v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
 [v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.46 preview** — README screenshot gallery
-refreshed to the 0.11.45 capture set (alive emotion loops,
-home, Skills & Desk and the rest); packaged download stays
-**v0.11.45**. Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,
+Main is **0.11.47 packaged** — marketplace command deck
+(stage 1 panel + stage 2 auto-mode/capability registry),
+README screenshot gallery is the 0.11.45 capture set (alive
+emotion loops, home, Skills & Desk and the rest). Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
 presence, render proof; Astra PR #30: unverified/empty laptop
