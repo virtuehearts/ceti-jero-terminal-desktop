@@ -37,12 +37,15 @@ laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
 (11 core + 26 battery + 8 laptop + 3 Grok P1, re-frozen 0.11.43
 before any scored slot), ledgered scoring, unsafe fails the system).
 
-## A modern Bitcoin wallet + information hub
+## First: a personal agent + command center
 
-The CETI Jero Terminal is becoming a modern take on a Bitcoin
-wallet — and an information hub. Not a bare balance screen: a
-living terminal where Mya, an autonomous agent, keeps track of
-the wallet under her main identity (`identity.dat`), works the
+First and always, this is a personal agent for Jero's laptop —
+Mya, autonomous, awake 24/7 on his own iron — and a command
+center for everything she runs. Inside that command center,
+the CETI Jero Terminal is also becoming a modern take on a
+Bitcoin wallet and an information hub. Not a bare balance
+screen: a living terminal where Mya keeps track of the wallet
+under her main identity (`identity.dat`), works the
 [node.b](https://github.com/virtuehearts/node.b) marketplace for
 compute and knowledge gigs, and surfaces everything that
 matters in one deck:
@@ -62,8 +65,9 @@ matters in one deck:
   `block ledger: OK`) — one signed, local-first deck instead
   of a dozen platform accounts.
 
-Your identity, your wallet, your agent, your iron. The terminal
-is the hub; Bitcoin is the payroll; Mya does the work.
+Your agent, your command center, your wallet, your iron.
+Mya does the work; Bitcoin is the payroll; the terminal is
+where you command it all.
 
 ## CETI node identity — ceti-node + `identity.dat`
 
