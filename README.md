@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.45
++ Android lite branch · darknet.ca Labs · 0.11.46 preview (packaged v0.11.45)
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -54,7 +54,7 @@ Google Drive may show a large-file notice for the 126 MB zip —
 click *Download anyway*. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.45.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. Screenshots below are the
-0.11.35 fixture capture set with labelled fixture data.
+0.11.45 fixture capture set with labelled fixture data.
 Previous packaged releases:
 [v0.11.36](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.36) ·
 [v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
@@ -62,7 +62,10 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main matches the packaged **v0.11.45** release. Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,
+Main is **0.11.46 preview** — README screenshot gallery
+refreshed to the 0.11.45 capture set (alive emotion loops,
+home, Skills & Desk and the rest); packaged download stays
+**v0.11.45**. Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
 presence, render proof; Astra PR #30: unverified/empty laptop
@@ -360,10 +363,25 @@ run converts them to numbers.
 ## Screenshots
 
 Fixture-labelled captures (real UI, fixture profile data): the
-0.11.35 fixture capture set (UI unchanged in 0.11.36) at
-1366×768 and 390×844, zero overflow/broken images
-(20-shot capture harness, home + Studio WYSIWYG checked visually).
+0.11.45 fixture capture set at 1366×768 and 390×844, zero
+overflow/broken images (24-shot capture harness; home, alive
+emotion loop, head loop, Skills & Desk and Studio WYSIWYG
+checked visually). The alive loops shown are the shipped
+8-loop pack (standing portrait + head, four emotions each)
+playing over the static portrait, with reduced-motion static
+fallback. Lane work visible here credited: Astra (trial
+evidence, HUD sprite scaffold, QEMU hardening), Grok
+(long-task checkpoint/resume, P1 tasks), Neon (UI sign-off
+fixes, measured sprite anchors).
 Artwork produced with a custom model via MGPU.
+
+| Alive emotion loop (standing) | Head emotion loop | Static fallback (reduced motion) |
+|---|---|---|
+| ![Emotion video loop](docs/screenshots/emotion-video-loop-1366.png) | ![Head emotion video loop](docs/screenshots/head-emotion-video-loop-1366.png) | ![Emotion video static fallback](docs/screenshots/emotion-video-static-1366.png) |
+
+| Helper suggestions | Long-task checkpoint | Home 1366 |
+|---|---|---|
+| ![Helper badges](docs/screenshots/helper-badges-1366.png) | ![Long-task checkpoint](docs/screenshots/long-task-checkpoint-1366.png) | ![Home](docs/screenshots/morning-home-1366.png) |
 
 | Morning screen 390 | Morning screen DEC theme | First run |
 |---|---|---|

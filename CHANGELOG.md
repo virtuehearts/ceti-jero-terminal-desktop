@@ -1,3 +1,17 @@
+## 0.11.46 preview (2026-12-28) — README screenshot gallery refresh
+
+README gallery updated from the 0.11.35 fixture set to the
+current 0.11.45 capture set (24-shot harness, zero
+overflow/broken images): home, alive standing emotion loop,
+head emotion loop, reduced-motion static fallback, helper
+suggestions, long-task checkpoint, Skills & Desk, Studio
+WYSIWYG, Missions, Images, Jero world, Connections, Chat,
+Voice, first run, DEC theme and 390 home — home, loops,
+Skills & Desk and Studio checked visually. Packaged download
+stays v0.11.45; this preview is docs/gallery only. Lane work
+shown credited: Astra, Grok, Neon. Artwork produced with a
+custom model via MGPU.
+
 ## 0.11.45 (2026-12-28) — packaged release, shipped 8-loop emotion pack
 
 Packaged v0.11.45 zip on Drive (126,565,462 bytes, 301
