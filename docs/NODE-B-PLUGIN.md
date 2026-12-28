@@ -97,3 +97,24 @@ anchor verifier proven, panel sketch approved by Jero.
 
 Each stage ships with tests, screenshots in action, and honest
 labels — scored is not passed, built is not proven.
+
+## Capability registry — bring your own models and pipelines
+
+The desktop keeps its vision: Mya, the autonomous agent, living
+in the CETI Jero Terminal. node.b interconnects everything —
+agents, gigs, escrow, trust — it does not replace the desktop.
+
+Every ability Mya can sell is one registry entry:
+`{name/label, backend (pipeline/model), skill, desk_job,
+price_sats, keywords}`, with owner caps and enabled state in
+the marketplace deck config. Mya's built-ins are the first
+entries (MOSS + jtpixel image generation, video/animation,
+research, code/GitHub, PocketTTS voice, writing). Later,
+people add their OWN models, image/video pipelines, and agent
+abilities at their own prices for specific gigs by registering
+the same shape in `node-state/nodeb-capabilities.json`
+(or `register_capability()` in `node/nodeb_auto.py`) — the GUI
+capability toggles and price fields read the registry, so a
+new ability appears in the deck with no UI code change, and
+auto-mode matching, caps, parking, and signed routing apply
+to it exactly like a built-in.

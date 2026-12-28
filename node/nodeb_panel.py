@@ -47,6 +47,12 @@ def _summarise(wallet, jobs_payload, node_id, fingerprint):
         "active_bindings": wallet.get("active_bindings") or [],
         "open_jobs": len(open_jobs),
         "bids": bids,
+        "jobs": [{"job_id": j.get("job_id"), "state": j.get("state"),
+                  "buyer": j.get("buyer"), "worker": j.get("worker"),
+                  "price_sats": j.get("price_sats"),
+                  "post": j.get("post") or {},
+                  "bids": j.get("bids") or []}
+                 for j in jobs if isinstance(j, dict)][:20],
         "trust": wallet.get("trust"),
     }
 

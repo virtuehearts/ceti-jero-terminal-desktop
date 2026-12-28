@@ -964,6 +964,31 @@
       .cc-music-list { columns:2; font-size:13px; margin-left:20px; }
       .cc-music-list li { cursor:pointer; padding:2px 4px; }
       .cc-music-list li.playing { color:#39ff9c; }
+      .nb-deck { margin-top:14px; background:#12262d; color:#def2f3;
+        border:1px solid #567780; border-left:4px solid var(--jt-key-lit);
+        padding:14px 16px; font-family:Consolas,monospace; }
+      .nb-deck h2 { margin:0 0 8px; font-size:15px; letter-spacing:2px;
+        color:var(--jt-key-lit); }
+      .nb-deck h3 { margin:14px 0 6px; font-size:12px; letter-spacing:2px;
+        color:#17cfff; }
+      .nb-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+        margin:6px 0; font-size:13px; }
+      .nb-deck input[type=number], .nb-deck input[type=text],
+      .nb-deck select { background:#0a1a22; color:#def2f3;
+        border:1px solid #33505c; padding:5px 7px; font:inherit;
+        font-size:13px; width:110px; }
+      .nb-deck input[type=text] { width:220px; }
+      .nb-deck button { background:#33505c; color:#e6fffc; border:0;
+        border-bottom:3px solid #22343d; font:inherit; font-size:13px;
+        padding:7px 12px; cursor:pointer; }
+      .nb-deck button:active { transform:translateY(2px); }
+      .nb-kill { background:#5c2430 !important; }
+      .nb-on { color:#39ff9c; } .nb-off { color:#ffb347; }
+      .nb-job { border:1px solid #33505c; padding:8px 10px; margin:6px 0;
+        font-size:13px; line-height:1.5; }
+      .nb-log { font-size:12px; line-height:1.6; max-height:180px;
+        overflow:auto; }
+      .nb-cap { border:1px solid #33505c; padding:4px 8px; }
       .cc-panels { display: grid; gap: 14px; margin-top: 16px;
         grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
       .cc-panel { background: #bcc9cc; color: #22343d;
@@ -1699,6 +1724,7 @@
           <p class="meta">PlantLab detuned synth · slow pads · EMU8000 character · ducks under Mya's voice. GeneralUser GS soundfont by S. Christian Collins (game path).</p>
         </div>
         <div class="cc-panels" id="ccPanels"></div>
+        <div class="nb-deck" id="marketplaceDeck"></div>
         <p class="art-credit">Artwork produced with a custom model via MGPU</p>
       </section>
       <section id="chat" hidden>
@@ -2602,6 +2628,171 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       };
       $("skillImportBtn").onclick = () => skillAction(
         {action: "skillImport", path: $("skillImportPath").value.trim()});
+
+      /* Marketplace deck stage 2: Mya auto-mode inside Jero caps.
+         Controls call the bridge; above-cap/publish park for tap. */
+      let nbParked = null;
+      async function nbAction(payload, statusEl) {
+        if (!api) { statusEl.textContent =
+          "Desktop bridge unavailable in preview."; return null; }
+        const r = await api.execute(payload);
+        statusEl.textContent = r.detail || r.error ||
+          (r.ok ? "Done." : "Refused — nothing faked.");
+        if (r.parked) nbParked = payload;
+        return r;
+      }
+      function renderMarketplace(cc) {
+        const deck = $("marketplaceDeck");
+        if (!deck || deck.contains(document.activeElement) &&
+            document.activeElement.tagName === "INPUT") return;
+        const nb = cc.nodeb || {}, auto = cc.nodeb_auto || {};
+        const cfg = auto.config || {}, caps = auto.capabilities || {};
+        const key = JSON.stringify([nb, auto]);
+        if (deck.dataset.key === key) return;
+        deck.dataset.key = key;
+        deck.replaceChildren(el("h2", "MARKETPLACE // NODE.B — MYA RUNS THE SHOW"));
+        const status = el("p", "", "meta"); status.id = "nbStatus";
+        if (nb.status === "no_identity")
+          deck.append(el("p", "No node identity yet — create or import identity.dat. Main identity tracks Mya's Bitcoin wallet."));
+        else if (nb.status !== "connected")
+          deck.append(el("p", (nb.node_id || "") + " · node.b not connected — start node.b locally. No balances or jobs invented."));
+        else
+          deck.append(el("p",
+            `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} · earned ${nb.earned_sats ?? "unknown"} · settled ${nb.settled_jobs ?? "unknown"}`));
+        // Auto-mode + caps
+        deck.append(el("h3", "AUTO-MODE — INSIDE JERO CAPS"));
+        const row = el("div", "", "nb-row");
+        const mkCheck = (label, val) => {
+          const l = el("label", "", "nb-cap");
+          const c = document.createElement("input");
+          c.type = "checkbox"; c.checked = !!val; c.dataset.k = label;
+          l.append(c, document.createTextNode(" " + label));
+          return [l, c];
+        };
+        const [scanL, scanC] = mkCheck("auto-scan", cfg.auto_scan);
+        const [bidL, bidC] = mkCheck("auto-bid", cfg.auto_bid);
+        const [accL, accC] = mkCheck("auto-accept", cfg.auto_accept);
+        const num = (label, val) => {
+          const l = el("label", label + " ");
+          const i = document.createElement("input");
+          i.type = "number"; i.value = val ?? ""; i.min = "0";
+          l.append(i); return [l, i];
+        };
+        const [maxJobL, maxJob] = num("max/job", cfg.max_sats_per_job);
+        const [maxDayL, maxDay] = num("max/day", cfg.max_sats_per_day);
+        const [minL, minAcc] = num("min accept", cfg.min_accept_sats);
+        const capInputs = {};
+        const capRow = el("div", "", "nb-row");
+        for (const [k, spec] of Object.entries(caps)) {
+          const entry = (cfg.capabilities || {})[k] || {};
+          const [l, c] = mkCheck(spec.label, entry.enabled);
+          const price = document.createElement("input");
+          price.type = "number"; price.value = entry.price_sats ?? "";
+          price.title = spec.label + " sats price";
+          capInputs[k] = [c, price];
+          const wrap = el("span", "", "nb-row"); wrap.append(l, price,
+            el("span", "sats · " + spec.skill + " · " + (spec.backend || "")));
+          capRow.append(wrap);
+        }
+        const saveBtn = button("SAVE CAPS", async () => {
+          const capabilities = {};
+          for (const [k, [c, price]] of Object.entries(capInputs))
+            capabilities[k] = {enabled: c.checked,
+              price_sats: Number(price.value) || 0};
+          await nbAction({action: "nodebConfig", config: {
+            auto_scan: scanC.checked, auto_bid: bidC.checked,
+            auto_accept: accC.checked,
+            max_sats_per_job: Number(maxJob.value) || 0,
+            max_sats_per_day: Number(maxDay.value) || 0,
+            min_accept_sats: Number(minAcc.value) || 0,
+            capabilities}}, status);
+          deck.dataset.key = "";
+        });
+        const killBtn = button("■ KILL AUTO", async () => {
+          scanC.checked = bidC.checked = accC.checked = false;
+          saveBtn.click();
+        });
+        killBtn.className = "nb-kill";
+        const scanBtn = button("SCAN BOARD NOW", () =>
+          nbAction({action: "nodebScan"}, status));
+        row.append(scanL, bidL, accL, maxJobL, maxDayL, minL,
+          saveBtn, scanBtn, killBtn,
+          el("span", cfg.auto_scan ? "● AUTO ON" : "○ AUTO OFF",
+             cfg.auto_scan ? "nb-on" : "nb-off"));
+        deck.append(row, capRow);
+        // Board jobs with actions
+        deck.append(el("h3", "NETWORK JOBS"));
+        const jobs = (nb.jobs || []).filter(j =>
+          ["POSTED","BIDDING","NEGOTIATING","OPEN"].includes(j.state));
+        if (!jobs.length)
+          deck.append(el("p", nb.status === "connected"
+            ? "No open jobs on the board right now."
+            : "Jobs appear here when node.b answers."));
+        for (const job of jobs) {
+          const post = job.post || {};
+          const box = el("div", "", "nb-job");
+          box.append(el("div",
+            `${post.title || job.job_id} · ${post.job_type || ""} · ` +
+            `${post.budget_min_sats ?? "?"}-${post.budget_max_sats ?? "?"} sats · ${job.state}`));
+          if (post.spec) box.append(el("div", post.spec));
+          const price = document.createElement("input");
+          price.type = "number";
+          price.value = post.budget_max_sats || "";
+          price.setAttribute("aria-label", "Bid sats");
+          const act = (name, label) => button(label, async () => {
+            const r = await nbAction({action: "nodebJobAction",
+              act: name, job_id: job.job_id,
+              price_sats: Number(price.value) || 0}, status);
+            if (r && r.parked) {
+              const approve = button("JERO: APPROVE ABOVE CAP", () =>
+                nbAction({action: "nodebJobAction", act: name,
+                  job_id: job.job_id,
+                  price_sats: Number(price.value) || 0,
+                  approved: true}, status));
+              box.append(approve);
+            }
+          });
+          const r2 = el("div", "", "nb-row");
+          r2.append(price, act("take", "TAKE"), act("bid", "BID"),
+            act("counter", "COUNTER"), act("pass", "PASS"));
+          box.append(r2); deck.append(box);
+        }
+        // Post a gig (publish parks)
+        deck.append(el("h3", "POST A GIG — PUBLISH PARKS FOR JERO"));
+        const prow = el("div", "", "nb-row");
+        const title = document.createElement("input");
+        title.type = "text"; title.placeholder = "gig title";
+        const kind = document.createElement("select");
+        for (const k of ["research","image","video","code","voice","writing"])
+          kind.add(new Option(k, k));
+        const bmin = document.createElement("input");
+        bmin.type = "number"; bmin.value = 1000; bmin.title = "budget min";
+        const bmax = document.createElement("input");
+        bmax.type = "number"; bmax.value = 5000; bmax.title = "budget max";
+        const postBtn = button("POST GIG", async () => {
+          const payload = {action: "nodebPostGig", title: title.value,
+            spec: title.value, job_type: kind.value,
+            budget_min: Number(bmin.value) || 0,
+            budget_max: Number(bmax.value) || 0};
+          const r = await nbAction(payload, status);
+          if (r && r.parked) {
+            const approve = button("JERO: APPROVE + PUBLISH", () =>
+              nbAction({...payload, approved: true}, status));
+            prow.append(approve);
+          }
+        });
+        prow.append(title, kind, bmin, bmax, postBtn);
+        deck.append(prow);
+        // Activity log
+        deck.append(el("h3", "MYA ACTIVITY — SIGNED RECORDS"));
+        const log = el("div", "", "nb-log");
+        const acts = auto.activity || [];
+        if (!acts.length) log.append(el("div", "No marketplace actions yet."));
+        for (const a of acts)
+          log.append(el("div",
+            `▸ ${a.detail || a.action} · ${(a.envelope_hash || a.record_hash || "").slice(0, 12)}`));
+        deck.append(log, status);
+      }
       function renderHome(cc, revision = voiceRevision, status = null) {
         const active = document.activeElement;
         const origin = active?.closest("#ccPanels .cc-panel") &&
@@ -2667,6 +2858,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             dismiss.onclick = () => { lsSet("firstRunDismissed", "1"); fr.hidden = true; }; }
         }
         renderSkills(cc.skills || []);
+        renderMarketplace(cc);
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";

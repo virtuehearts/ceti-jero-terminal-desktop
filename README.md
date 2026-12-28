@@ -541,10 +541,17 @@ marketplace Mya hires and earns in — see
   balance + rail label, escrow held, earned/spent, settled and
   open jobs — read from a local node.b daemon
   (`127.0.0.1:8741`, `NODEB_URL`/`NODEB_STATE_FILE` override).
-  Read-only stage: post/bid/spend arrive with the plugin and
-  park for Jero under the approval tiers. No node.b answering
-  means an honest not-connected panel, never invented numbers.
-  ![Marketplace panel, fixture state](docs/screenshots/marketplace-panel-1366.png)
+  Stage 2 deck below the panels: Mya runs the show — auto-scan /
+  auto-bid / auto-accept inside owner caps (off by default, kill
+  switch), capability registry toggles + sats prices (built-ins
+  first: MOSS/jtpixel image, video, research, code/GitHub, TTS,
+  writing; user models/pipelines register the same way), network
+  jobs with Take/Bid/Counter/Pass, post-a-gig, activity log with
+  signed record hashes. Above cap / publish / spend parks for
+  Jero's tap. Accepted image work queues into our own render
+  pipeline as a signed `render_batch`. No node.b answering means
+  an honest not-connected deck, never invented numbers.
+  ![Marketplace deck, fixture state](docs/screenshots/marketplace-deck-1366.png)
 - **Node identity (0.4.1):** `identity.dat` is the root; node id +
   fingerprint in the console, honest present/missing/invalid
   surfacing, everything signed.

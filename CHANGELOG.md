@@ -1,3 +1,16 @@
+## Unreleased preview — marketplace deck stage 2: Mya auto-mode
+
+Command deck marketplace grows controls, native CETI GUI:
+auto-scan/auto-bid/auto-accept inside owner caps (off by
+default, kill switch; above-cap/publish/spend parks for Jero),
+capability registry (built-ins MOSS/jtpixel image, video,
+research, code/GitHub, TTS, writing — user models/pipelines
+register same shape, GUI reads registry), Take/Bid/Counter/Pass
+on network jobs, post-a-gig with publish approval, activity log
+with signed hashes. Accepted image gigs route to signed
+render_batch in our pipeline. SIM labelled, no mainnet.
+Next release includes it; no version bump here.
+
 ## Unreleased preview — node.b marketplace panel
 
 Command deck gains a read-only `MARKETPLACE // NODE.B JOBS`

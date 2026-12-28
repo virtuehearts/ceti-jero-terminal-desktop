@@ -270,7 +270,7 @@ def _marketplace_lines(state):
         return lines + [
             "node.b not connected — start node.b locally",
             "wallet + jobs appear here once node.b answers",
-            "read-only panel · spend parks for Jero"]
+            "auto-mode off by default · above cap parks for Jero"]
     def sats(label, value):
         return (f"{label}: {value:,} sats" if isinstance(value, int)
                 else f"{label}: unknown")
@@ -287,7 +287,9 @@ def _marketplace_lines(state):
         f"settled jobs: {nb.get('settled_jobs') if isinstance(nb.get('settled_jobs'), int) else 'unknown'}"
         f" · open jobs: {nb.get('open_jobs', 0)}"
         f" · bids: {nb.get('bids', 0)}",
-        "read-only panel · post/bid/spend park for Jero",
+        ("Mya auto-mode ON inside caps · kill switch in deck"
+         if (state.get("nodeb_auto") or {}).get("config", {}).get("auto_scan")
+         else "auto-mode off · enable in marketplace deck"),
     ]
     if isinstance(nb.get("trust"), (int, float)):
         lines.insert(-1, f"trust: {nb['trust']}")

@@ -1502,6 +1502,98 @@ def revise(d):
     return {"text": "Saved. Backup in History/" + copy.name}
 
 
+def _nodeb_paths():
+    base = NODE_ROOT / "node-state"
+    return base / "nodeb-auto.json", base / "nodeb-activity.jsonl"
+
+
+def nodeb_handle(d):
+    """Marketplace deck actions. Inside-cap auto work proceeds;
+    publish/spend/above-cap parks for Jero, then approved=true
+    (his tap in the deck) executes against local node.b."""
+    from node import nodeb_auto
+    cfg_path, act_path = _nodeb_paths()
+    cfg = nodeb_auto.load_config(cfg_path)
+    a = d["action"]
+    if a == "nodebConfig":
+        cfg = nodeb_auto.save_config(cfg_path, d.get("config") or {})
+        entry = nodeb_auto.append_activity(act_path, {
+            "action": "config",
+            "detail": ("Mya auto-mode ON inside caps"
+                       if cfg["auto_scan"] else
+                       "Mya auto-mode OFF (kill switch)")})
+        return {"ok": True, "config": cfg, "activity": entry}
+    client = nodeb_auto.NodebClient(
+        os.environ.get("NODEB_URL") or nodeb_auto.DEFAULT_URL)
+    def route(spec):
+        # Signed desktop job into our own pipeline (render_batch
+        # MOSS+jtpixel etc.); queued record, never fake completion.
+        detail = dispatch_job(
+            spec["job_type"], spec["payload"], spec["cost"],
+            lambda env: {"queued": True, "pipeline": spec["skill"],
+                         "note": "queued in CETI pipeline"})
+        return {"job_type": spec["job_type"], "skill": spec["skill"],
+                "envelope_hash": detail.get("envelope_hash", "")}
+    if a == "nodebScan":
+        result = nodeb_auto.auto_scan(
+            cfg, client, activity_path=act_path, work_router=route)
+        return {"ok": result["status"] == "scanned", **result}
+    if a == "nodebPostGig":
+        if not d.get("approved"):
+            entry = nodeb_auto.append_activity(act_path, {
+                "action": "post_parked",
+                "detail": f"publish parked for Jero: {d.get('title','')}"
+                          f" {d.get('budget_min')}-{d.get('budget_max')}"
+                          " sats"})
+            return {"ok": True, "parked": True, "activity": entry,
+                    "detail": "Parked — Jero tap publishes this gig."}
+        out = client.post_job(d["title"], d.get("spec") or "",
+                              d.get("job_type") or "research",
+                              d["budget_min"], d["budget_max"])
+        entry = nodeb_auto.append_activity(act_path, {
+            "action": "post_published",
+            "detail": f"published gig {out.get('job_id','')}"})
+        return {"ok": True, "job_id": out.get("job_id"),
+                "activity": entry}
+    if a == "nodebJobAction":
+        act, job_id = d.get("act"), d.get("job_id")
+        price = int(d.get("price_sats") or 0)
+        if act == "pass":
+            entry = nodeb_auto.append_activity(act_path, {
+                "action": "pass", "job_id": job_id,
+                "detail": "passed on job"})
+            return {"ok": True, "activity": entry}
+        if price > cfg["max_sats_per_job"] and not d.get("approved"):
+            entry = nodeb_auto.append_activity(act_path, {
+                "action": "parked", "job_id": job_id,
+                "price_sats": price,
+                "detail": f"{price} sats above cap "
+                          f"{cfg['max_sats_per_job']} — parked for Jero"})
+            return {"ok": True, "parked": True, "activity": entry,
+                    "detail": "Above cap — parked for Jero tap."}
+        if act in ("take", "bid"):
+            out = client.bid(job_id, price)
+            work = None
+            jobs = {j.get("job_id"): j for j in client.jobs()}
+            if job_id in jobs:
+                work = route(nodeb_auto.route_work(jobs[job_id]))
+            entry = nodeb_auto.append_activity(act_path, {
+                "action": "bid_placed", "job_id": job_id,
+                "price_sats": price, "work": work,
+                "detail": f"bid {price} sats, work queued in "
+                          "CETI pipeline"})
+            return {"ok": True, "activity": entry, "work": work}
+        if act == "counter":
+            out = client.counter(job_id, price)
+            entry = nodeb_auto.append_activity(act_path, {
+                "action": "counter", "job_id": job_id,
+                "price_sats": price,
+                "detail": f"countered {price} sats"})
+            return {"ok": True, "activity": entry}
+        raise ValueError("Unknown marketplace action")
+    raise ValueError("Unknown marketplace action")
+
+
 def handle(d):
     a = d["action"]
     if a == "embed":
@@ -1564,6 +1656,14 @@ def handle(d):
         return {"ok": True, **vault_status()}
     if a == "skillsHub":
         return {"ok": True, **skills_hub(d.get("query", ""))}
+    if a in ("nodebConfig", "nodebScan", "nodebPostGig",
+             "nodebJobAction"):
+        try:
+            return nodeb_handle(d)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc),
+                    "detail": "node.b not connected or refused — "
+                              "nothing faked"}
     if a == "quickCreate":
         return {"ok": True, **quick_create(
             d["kind"], d.get("text") or "", d.get("overrides"))}
@@ -2019,6 +2119,13 @@ def command_center_state():
     state["nodeb"] = nodeb_panel.panel_state(
         identity_status=state["identity_status"],
         node_id=state["node_id"], fingerprint=state["fingerprint"])
+    from node import nodeb_auto as _na
+    _cfg_path, _act_path = _nodeb_paths()
+    state["nodeb_auto"] = {
+        "config": _na.load_config(_cfg_path),
+        "capabilities": _na.registry_view(_na.load_user_capabilities(
+            NODE_ROOT / "node-state" / "nodeb-capabilities.json")),
+        "activity": _na.read_activity(_act_path)}
     state["plain_status"] = command_center.plain_status(state)
     state["plain_status_pills"] = command_center.plain_status_pills(state)
     state["panels"] = command_center.panels(state)
@@ -2118,7 +2225,8 @@ class Bridge:
             "voiceClip",
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
             "remoteStatus", "remotePairingCode", "remoteCompose",
-            "routerStatus", "quickCreate",
+            "routerStatus", "quickCreate", "nodebConfig", "nodebScan",
+            "nodebPostGig", "nodebJobAction",
             "wysiwygPreview", "wysiwygSave",
             "reviewList", "reviewResolve", "approvePending",
             "governorStatus", "benchmarkRun", "comparison",

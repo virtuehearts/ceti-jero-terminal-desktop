@@ -43,7 +43,7 @@ class NodebPanelTests(unittest.TestCase):
         self.assertIn("SIMULATED sats — not Bitcoin", text)
         self.assertIn("escrow held: 3,500 sats", text)
         self.assertIn("settled jobs: 2", text)
-        self.assertIn("read-only panel", text)
+        self.assertIn("auto-mode off", text)
 
     def test_not_connected_no_numbers(self):
         def fetch(url):
