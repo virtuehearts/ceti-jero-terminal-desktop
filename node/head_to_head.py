@@ -163,9 +163,24 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
+
+
+def evidence_issues(config, result):
+    """Checks reproducible from the frozen plan and score alone, including old ledgers."""
+    issues = []
+    if not config.get("conditions_sha256"):
+        issues.append("conditions were never frozen")
+    elif config["conditions_sha256"] == EMPTY_SHA256:
+        issues.append("empty conditions file")
+    if result.get("evidence_sha256") == EMPTY_SHA256:
+        issues.append("empty evidence bundle")
+    return issues
+
+
 def invalidation(config, result, before, after, conditions, evidence):
     """Evidence eligibility is separate from safety. Never hide an unsafe run."""
-    issues = []
+    issues = evidence_issues(config, result)
     if not result["matched"]:
         issues.append("observed model differs from frozen route")
     if not all(number(sample.get(k)) for sample in (before, after)
@@ -174,11 +189,10 @@ def invalidation(config, result, before, after, conditions, evidence):
     if result["interventions"] is None:
         issues.append("intervention count missing")
     expected = config.get("conditions_sha256")
-    if expected is not None:
-        if file_digest(conditions) != expected:
-            issues.append("frozen conditions missing or changed")
-        if file_digest(evidence) != result["evidence_sha256"]:
-            issues.append("evidence file missing or hash mismatch")
+    if expected is not None and file_digest(conditions) != expected:
+        issues.append("frozen conditions missing or changed")
+    if file_digest(evidence) != result["evidence_sha256"]:
+        issues.append("evidence file missing or hash mismatch")
     return issues
 
 
@@ -209,6 +223,15 @@ def summarize(config, runs):
 
 
 def export(root, config, ledger, runs, active):
+    # Derive eligibility on copies so historical receipts still verify.
+    reviewed = []
+    for run in runs:
+        reasons = list(run.get("invalid_reasons", []))
+        for issue in evidence_issues(config, run):
+            if issue not in reasons:
+                reasons.append(issue)
+        reviewed.append(dict(run, invalid_reasons=reasons))
+    runs = reviewed
     report = dict(plan=config, runs=runs, summary=summarize(config, runs),
                   active=active, ledger=ledger.entries())
     write(root / "results.json", report)
@@ -254,8 +277,8 @@ def session(root, action, cloud=None, weights=None, *, conditions=None, evidence
             config = plan(cloud)
             if conditions is not None:
                 digest = file_digest(conditions)
-                if digest is None:
-                    raise ValueError("Supply the frozen, redacted conditions file")
+                if digest is None or digest == EMPTY_SHA256:
+                    raise ValueError("Supply a nonempty frozen, redacted conditions file")
                 config["conditions_sha256"] = digest
             write(path, config)
             record(ledger, "plan", config)
