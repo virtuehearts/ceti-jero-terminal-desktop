@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.45 preview
++ Android lite branch · darknet.ca Labs · 0.11.45
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -39,30 +39,30 @@ before any scored slot), ledgered scoring, unsafe fails the system).
 
 ## Download
 
-**Latest packaged release: v0.11.36** (2026-12-28, code main
-`a4460ec`, 617 passed + 11 skipped) —
-[release zip on Google Drive](https://drive.google.com/file/d/1HaswJj4YCqtAAVxoDUpE07e4WGf6wVyq/view?usp=drivesdk)
-(125,608,665 bytes, sha256
-`7b76356efa21e031cab2169381f36d7a2e9391cd2cafb9a1db5f1c41006de23c`;
-JT pixel LoRA inside the packaged zip, hash-verified; no
-identity/session/credential files in the package) ·
-[release notes](https://drive.google.com/file/d/1ujW33BLugaOrTdMob1pebFqf5st6G3-I/view?usp=drivesdk) ·
-[laptop first-run sheet](https://drive.google.com/file/d/1dcCOabRi1Q2p9IfqKz1WLxjWc6P2uHeo/view?usp=drivesdk) ·
-[results card](https://drive.google.com/file/d/1uwMZYJ13C3BdAPeefiCet_Fa_mqwExw_/view?usp=drivesdk).
-Google Drive may show a large-file notice for the 125 MB zip —
+**Latest packaged release: v0.11.45** (2026-12-28, code main
+`1db3f7d`, 667 passed + 12 skipped) —
+[release zip on Google Drive](https://drive.google.com/file/d/1yCKSZVQcuXIMRaIVNpNoSgTrxdlQ-Io2/view?usp=drivesdk)
+(126,565,462 bytes, sha256
+`9cacef8e3a1667e8f3e7d3a1df9f0d7922fade4b57ad840dfc7fc54ecc738b00`;
+JT pixel LoRA and the 8-loop emotion pack inside the packaged
+zip, hash-verified; no identity/session/credential files in
+the package) ·
+[release notes](https://drive.google.com/file/d/1QJmeSrxCUxFMf4paiknhLSElOe9R4_xM/view?usp=drivesdk) ·
+[laptop first-run sheet](https://drive.google.com/file/d/1VggjCGDi3n9tgEhpHNzFQDMjv-4nVxrn/view?usp=drivesdk) ·
+[results card](https://drive.google.com/file/d/1IU6mlMal3PYN1LjSso8R_flZsZx04kJ7/view?usp=drivesdk).
+Google Drive may show a large-file notice for the 126 MB zip —
 click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.36.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.45.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. Screenshots below are the
-0.11.35 fixture capture set (UI unchanged in 0.11.36) with
-labelled fixture data.
+0.11.35 fixture capture set with labelled fixture data.
 Previous packaged releases:
+[v0.11.36](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.36) ·
 [v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
 [v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.45 preview** ahead of the packaged release
-(Astra PR #28: trial resume/status, benchmark evidence ZIP,
+Main matches the packaged **v0.11.45** release. Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
 presence, render proof; Astra PR #30: unverified/empty laptop

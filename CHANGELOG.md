@@ -1,4 +1,13 @@
-## 0.11.45 preview (2026-12-28) — shipped 8-loop emotion pack
+## 0.11.45 (2026-12-28) — packaged release, shipped 8-loop emotion pack
+
+Packaged v0.11.45 zip on Drive (126,565,462 bytes, 301
+entries, sha256
+9cacef8e3a1667e8f3e7d3a1df9f0d7922fade4b57ad840dfc7fc54ecc738b00),
+allowlist-packaged with JT pixel LoRA and the 8 emotion
+loops hash-verified inside, no identity/session/credential
+files. Tag v0.11.45. Laptop/Windows/WebView2, RTX,
+vector-memory, WhatsApp/relay proofs still owed; Neon
+CONDITIONAL, SHIP re-grade awaited.
 
 The 8 Muse-engine emotion loops (standing portrait + head, four
 emotions each) ship in assets/video/ with a size+sha256-pinned
@@ -18,8 +27,7 @@ mode). Capture harness now proves the shipped loops playing
 zero errors/overflow. Tests: tests/test_hud_video.py shipped-pack
 test (8 sets, pins, relative root, zip allowlist, head DOM
 fixture); full discover 660 ran (648 passed + 12 skipped),
-desktop/worker 19/19, total 667 passed + 12 skipped. Packaged
-release remains v0.11.36; Windows/WebView2 video playback on the
+desktop/worker 19/19, total 667 passed + 12 skipped. Windows/WebView2 video playback on the
 laptop still owed. Honest flaw: alert loop is full-body while its
 static portrait is a bust crop, so the crossfade reframes.
 
