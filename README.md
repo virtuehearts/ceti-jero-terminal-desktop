@@ -54,10 +54,15 @@ Hub, the desktop terminal, and the agent marketplace.
   `identity.dat` and Mya *is* that node — same id, same
   fingerprint, same signed ledger continuity. No account, no
   platform, no password reset: the file is the identity.
-- **The key signs, never spends.** `identity.dat` proves who
-  Mya is and signs her jobs, approvals, and (via the node.b
-  plugin) her gigs and ratings. Wallets and payment keys are
-  separate, capped, and gated by the approval tiers below.
+- **The main identity keeps track of her Bitcoin wallet.**
+  `identity.dat` is the account Mya's money is tracked under:
+  her node id owns the wallet binding, balances, escrow held,
+  earnings, completed jobs, and trust — one ledger of who she
+  is and what she has earned, signed by her main identity.
+  The identity key itself signs, never spends: payment keys
+  stay separate, capped, and gated by the approval tiers
+  below, so a hot wallet can rotate or be revoked without
+  Mya losing her identity, history, or reputation.
 - **Back it up like a key, because it is one.** Lose it and the
   node identity is gone; leak it and someone else is the node.
   Status surfaces show `regula_core: OK` / `block ledger: OK`
