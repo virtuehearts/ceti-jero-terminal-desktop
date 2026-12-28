@@ -26,7 +26,8 @@ class NeonSignoff(unittest.TestCase):
     def test_hud_no_squash_gaze_drift(self):
         self.assertNotIn('scale:1 .994', HTML)
         for s in ['hud-drift', 'helperFocus', '__hudGaze',
-                  'scale:1.035', 'radial-gradient(ellipse 88% 92%',
+                  'scale:1.035', 'overscan scale hides gaze seam; no mask',
+                  '.cc-mya-wrap { overflow:hidden; }',
                   'Math.random()<.12']:
             self.assertIn(s, HTML)
         self.assertIn('VoiceWave.level', HTML)  # real level only

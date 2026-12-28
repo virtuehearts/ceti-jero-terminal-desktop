@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.33
++ Android lite branch · darknet.ca Labs · 0.11.34 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **605 passed · 7 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **608 passed · 10 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (586 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (589 node/harness + 19 desktop/worker; 10 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -58,8 +58,10 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Take the zip for the tagged, packaged build, or clone main for the
-newest code. First run on the laptop:
+Main is **0.11.34 preview** ahead of the v0.11.33 package
+(Astra PR #28: trial resume/status, benchmark evidence ZIP,
+installer recovery tests). Take the zip for the tagged, packaged
+build, or clone main for the newest code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
 ## 10pm completion goal — 2026-12-27
