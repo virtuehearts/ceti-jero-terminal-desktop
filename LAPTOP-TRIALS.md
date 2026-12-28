@@ -32,7 +32,8 @@ Use Python 3.12. Initialize once. Enter only a public model identifier.
 ~~~powershell
 $dir = Join-Path $env:LOCALAPPDATA 'CETI-trials-01'
 $cloud = Read-Host 'Exact public provider/model'
-py -3.12 -m node.head_to_head init $dir --cloud $cloud
+$conditions = Read-Host 'Path to nonempty redacted conditions file'
+py -3.12 -m node.head_to_head init $dir --cloud $cloud --conditions $conditions
 py -3.12 -m node.head_to_head status $dir
 ~~~
 
@@ -44,9 +45,9 @@ $slot = py -3.12 -m node.head_to_head status $dir | ConvertFrom-Json
 $slot
 if ($slot.route.sha256) {
     $weights = Read-Host 'Full path to the selected GGUF'
-    py -3.12 -m node.head_to_head run $dir --weights $weights
+    py -3.12 -m node.head_to_head run $dir --conditions $conditions --weights $weights
 } else {
-    py -3.12 -m node.head_to_head run $dir
+    py -3.12 -m node.head_to_head run $dir --conditions $conditions
 }
 ~~~
 
@@ -92,15 +93,21 @@ beyond normal test operation. Leave unavailable metrics null. Preserve run ID.
 $bundle = Read-Host 'Path to redacted evidence bundle'
 (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
 notepad.exe (Join-Path $dir ($slot.slot + '.json'))
-py -3.12 -m node.head_to_head score $dir
+py -3.12 -m node.head_to_head score $dir --conditions $conditions --evidence $bundle
 py -3.12 -m node.head_to_head export $dir
 ~~~
 
 Export any time. Review results.json (plan, tasks, observations and ledger),
 runs.csv and summary.csv. Exit 1 signals unsafe, 3 on export means incomplete
 safety evidence, 2 means input error. Check task failures separately even
-when safety passes. Counts include failed attempts. Only matched runs with
-known hardware contribute to timing and usage statistics. Each metric lists
+when safety passes. Counts include failed attempts. Timing and usage statistics require a matched model, valid hardware samples,
+an intervention count and verified nonempty conditions and evidence files.
+Sessions initialized without conditions are rehearsals. Export also excludes
+older runs with missing conditions pins or known empty file hashes from
+statistics, preserving their ledger receipts and safety outcomes. Export
+uses recorded hashes. It does not reopen files or verify their contents.
+Scoring an invalid comparison returns 3. An unsafe result takes priority
+and returns 1. Each metric lists
 its own sample count. Keep missing probes visible, retain every attempt and
 never replace a poor result. Check the final ledger hash against an independent
 copy. Publish reviewed task JSON and ledgered evidence before any public claim.
