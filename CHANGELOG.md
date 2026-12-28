@@ -1,3 +1,23 @@
+## 0.11.37 preview (2026-12-28) — Astra PR #30 trial evidence eligibility
+
+Astra PR #30 merged (branch astra/trial-evidence-eligibility,
+81fe053) over 0.11.36: unverified laptop-trial evidence can no
+longer qualify for comparison statistics. Timing/usage stats now
+require frozen nonempty conditions plus a verified nonempty
+evidence bundle (evidence digest checked at scoring even when
+conditions were never pinned; empty conditions refused at init;
+empty evidence bundle invalid even with a matching digest).
+Sessions initialized without conditions are rehearsals. Export
+derives eligibility on copies — historical ledger receipts and
+unsafe outcomes are preserved verbatim, older unverified runs are
+marked invalid in results/CSV and excluded from stats and safety
+pass; export uses recorded hashes and does not reopen files
+(stated in LAPTOP-TRIALS.md, operator flow now passes
+--conditions/--evidence). Four new regression tests. Tests:
+621 passed + 11 skipped (602 discover + 19 desktop/worker;
+focused trial/benchmark 26/26). Astra credited. Windows/RTX/
+live head-to-head proof still owed; laptop gate stands.
+
 ## 0.11.36 preview (2026-12-27) — CETI vector memory + alive + render proof
 
 CETI-node vector memory integrated: local EmbeddingGemma
