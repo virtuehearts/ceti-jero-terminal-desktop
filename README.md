@@ -110,9 +110,14 @@ Hub, the desktop terminal, and the agent marketplace.
 **Latest packaged release: v0.11.47** (2026-12-28,
 682 passed + 12 skipped) — marketplace command deck: Mya
 auto-mode inside owner caps, capability registry, main
-identity tracks her Bitcoin wallet. Release zip on Google
-Drive: link, byte size and sha256 added here after upload
-(parent). JT pixel LoRA and the 8-loop emotion pack inside
+identity tracks her Bitcoin wallet —
+[release zip on Google Drive](https://drive.google.com/file/d/1gn9Rp21-4JIRWXNh1zKnBJ6qNSTUthUn/view?usp=drivesdk)
+(126,585,570 bytes, sha256
+`f691e2ed87e21f8588f33110abaf09856be9088ac70d9e0c776d88c5a6b473e3`).
+Google Drive may show a large-file notice — click *Download
+anyway*. Verify in PowerShell:
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.47.zip -Algorithm SHA256).Hash`
+must equal the full SHA-256 above. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots below are the
 0.11.45 fixture capture set with labelled fixture data.
