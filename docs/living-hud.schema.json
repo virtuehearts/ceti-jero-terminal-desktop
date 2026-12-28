@@ -1,0 +1,172 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "sets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "enum": [
+              "heads",
+              "portrait"
+            ]
+          },
+          "expression": {
+            "type": "string"
+          },
+          "anchors": {
+            "type": "object",
+            "properties": {
+              "eyes": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "mouth": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "required": [
+              "eyes",
+              "mouth"
+            ],
+            "additionalProperties": false
+          },
+          "layers": {
+            "type": "object",
+            "properties": {
+              "brow": {
+                "$ref": "#/$defs/layer"
+              },
+              "eyes-closed": {
+                "$ref": "#/$defs/layer"
+              },
+              "eyes-half": {
+                "$ref": "#/$defs/layer"
+              },
+              "eyes-open": {
+                "$ref": "#/$defs/layer"
+              },
+              "hair": {
+                "$ref": "#/$defs/layer"
+              },
+              "mouth-closed": {
+                "$ref": "#/$defs/layer"
+              },
+              "mouth-open": {
+                "$ref": "#/$defs/layer"
+              },
+              "mouth-small": {
+                "$ref": "#/$defs/layer"
+              },
+              "mouth-wide": {
+                "$ref": "#/$defs/layer"
+              }
+            },
+            "required": [
+              "eyes-closed",
+              "eyes-half",
+              "eyes-open",
+              "mouth-closed",
+              "mouth-open",
+              "mouth-small",
+              "mouth-wide"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "anchors",
+          "expression",
+          "layers",
+          "target"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "target": {
+                "const": "heads"
+              },
+              "expression": {
+                "enum": [
+                  "curious",
+                  "listening",
+                  "neutral",
+                  "pleased",
+                  "speaking",
+                  "worried"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "target": {
+                "const": "portrait"
+              },
+              "expression": {
+                "enum": [
+                  "explaining",
+                  "listening",
+                  "portrait-concerned",
+                  "standing",
+                  "technician",
+                  "terminal-avatar"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "sets",
+    "version"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "layer": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^[a-z-]+\\.(png|webp)$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

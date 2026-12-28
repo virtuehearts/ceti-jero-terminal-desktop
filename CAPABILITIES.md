@@ -27,7 +27,7 @@ binaries present, HTML preview screenshot via the desktop browser,
 and the usual Windows/RTX/WhatsApp/competitor gates.
 
 
-## Vector memory, alive presence, render proof (0.11.35 preview)
+## Vector memory, alive presence, render proof (0.11.36 preview)
 
 - Vector memory: EmbeddingGemma local embed server
   (`CETI_EMBED_URL`, localhost only), SQLite chunk store,

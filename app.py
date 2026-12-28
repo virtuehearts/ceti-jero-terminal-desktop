@@ -2172,6 +2172,8 @@ def html():
         note = "UI asset missing: music/engine.js"
         if note not in STARTUP_ERRORS:
             STARTUP_ERRORS.append(note)
+    from node.hud_sprites import load
+    page = page.replace("/*HUD_PACK*/null", json.dumps(load(ROOT)))
     return page.replace("/*MUSIC_ENGINE_JS*/", engine)
 
 

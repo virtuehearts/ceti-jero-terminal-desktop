@@ -2493,6 +2493,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         { const fb=$("fixtureBadge"); if(fb && pills.some(p=>/\[fixture\]/i.test(p.label||""))) fb.hidden=false; }
       }
       let ccState = null;
+      let lastHudUpdate = -Infinity, hudSprites;
       function renderSkills(skills) {
         const list = $("skillsList");
         if (!list) return;
@@ -2583,6 +2584,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         });
         if (!cc) return;
         // The media element is authoritative even between dashboard polls.
+        lastHudUpdate = performance.now();
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
         helperData = cc.helper || {}; renderHelper();
         if (revision === voiceRevision && !voicePending)
@@ -2987,14 +2989,110 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
         VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
         VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
+        hudSprites?.paint();
         requestAnimationFrame(waveLoop);
       })(0);
+      /* HUD sprites begin */
+      function mouthFrame(level, previous) {
+        if (!Number.isFinite(level) || level <= 0) return 0;
+        const edges = [.06, .18, .38];
+        while (previous < edges.length && level >= edges[previous]) previous++;
+        while (previous && level < edges[previous - 1] - .02) previous--;
+        return previous;
+      }
+
+      function installSprites(pack, calm, stale, voice) {
+        if (!pack || !Object.keys(pack).length) return null;
+        const ready = new Map();
+        const targets = ["ccMyaHead", "ccPortrait"].map(id => {
+          const image = document.getElementById(id);
+          const canvas = document.createElement("canvas");
+          canvas.className = image.className;
+          canvas.setAttribute("aria-hidden", "true");
+          if (image.alt) {
+            canvas.removeAttribute("aria-hidden");
+            canvas.setAttribute("role", "img");
+            canvas.setAttribute("aria-label", image.alt);
+          }
+          return {image, canvas, display:image.style.display};
+        });
+        let eyes = "open", mouth = 0;
+        function paint() {
+          const still = calm() || stale() || document.hidden;
+          const live = !still && voice.enabled && !voice.muted && voice.speaking &&
+            voice.analyser && voice.ctx?.state === "running";
+          mouth = mouthFrame(live ? voice.level : 0, mouth);
+          for (const t of targets) {
+            const {image, canvas} = t;
+            const key = image.dataset.sprite;
+            const set = ready.get(key);
+            const frame = [key, eyes, mouth].join(":");
+            if (!set || still || !image.complete || !image.naturalWidth) {
+              if (canvas.isConnected) {
+                canvas.remove();
+                image.style.display = t.display;
+              }
+              t.frame = null;
+              continue;
+            }
+            if (frame === t.frame) continue;
+            const w = image.naturalWidth, h = image.naturalHeight;
+            if (canvas.width !== w || canvas.height !== h) {
+              canvas.width = w;
+              canvas.height = h;
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(image, 0, 0);
+            function layer(name, anchor) {
+              const art = set.images[name];
+              if (!art) return;
+              const [x, y] = set.anchors[anchor];
+              ctx.drawImage(art, Math.round(x*w-art.width/2), Math.round(y*h-art.height/2));
+            }
+            layer("eyes-"+eyes, "eyes");
+            layer("mouth-"+["closed","small","open","wide"][mouth], "mouth");
+            layer("brow", "eyes");
+            layer("hair", "eyes");
+            if (!canvas.isConnected) {
+              image.after(canvas);
+              image.style.setProperty("display","none","important");
+            }
+            t.frame = frame;
+          }
+        }
+        for (const t of targets) t.image.addEventListener("load",paint);
+        document.addEventListener("visibilitychange",paint);
+        for (const [key, set] of Object.entries(pack)) {
+          const images = {};
+          Promise.all(Object.entries(set.images).map(async ([name, src]) => {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            if (img.width > 512 || img.height > 512) throw Error("oversize layer");
+            images[name] = img;
+          })).then(() => {
+            ready.set(key, {images, anchors:set.anchors});
+            paint();
+          }).catch(() => console.warn("HUD sprite decode failed", key));
+        }
+        return {paint, blink() {
+          const step = value => { eyes = value; paint(); };
+          step("half");
+          setTimeout(()=>step("closed"),30);
+          setTimeout(()=>step("half"),100);
+          setTimeout(()=>step("open"),130);
+        }};
+      }
+      /* HUD sprites end */
       /* Living HUD: gaze follows pointer, blink timer, speaking level
          from real analyser only. Reduced motion disables all. */
       (() => {
         const root=document.documentElement;
         const calm=()=>document.body.classList.contains("reduced-motion") ||
           matchMedia("(prefers-reduced-motion: reduce)").matches;
+        hudSprites = installSprites(/*HUD_PACK*/null, calm,
+          ()=>!ccState || ccState.stale || performance.now()-lastHudUpdate > 5000, VoiceWave);
         let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;
         const applyGaze=()=>{
           if(calm()){ root.style.setProperty("--gaze-x","0px");
@@ -3032,6 +3130,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           setTimeout(()=>{
             if(!calm() && !document.hidden){
               const once=()=>{
+                hudSprites?.blink();
                 document.querySelectorAll(".cc-mya-wrap,.presence-rail")
                   .forEach(n=>n.classList.add("hud-blink"));
                 setTimeout(()=>document.querySelectorAll(".hud-blink")
@@ -3064,6 +3163,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           document.querySelector(".cc-mya-wrap").className="cc-mya-wrap "+st;
           const heads={idle:"assets/heads/mya-neutral.webp", speaking:"assets/heads/mya-speaking.webp",
             thinking:"assets/heads/mya-curious.webp", alert:"assets/heads/mya-worried.webp"};
+          $("ccMyaHead").dataset.sprite = "heads/" +
+            ({idle:"neutral", speaking:"speaking", thinking:"curious", alert:"worried"})[st];
+          $("ccPortrait").dataset.sprite = "portrait/" +
+            ({idle:"standing", speaking:"explaining", thinking:"listening", alert:"portrait-concerned"})[st];
           $("ccMyaHead").src=heads[st];
           $("ccMyaHead").dataset.state=st;
           const portraits={idle:"assets/portrait/mya-standing.webp",
@@ -3072,6 +3175,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             alert:"assets/portrait/mya-portrait-concerned.webp"};
           const cp=$("ccPortrait");if(cp)cp.src=portraits[st];
         }
+        hudSprites?.paint();
       },400);
       $("ccEnter").onclick = ccRun;
       const remoteSend = $("remoteSend");
