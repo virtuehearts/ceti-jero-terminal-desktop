@@ -19,7 +19,7 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **667 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **12 skills** |
+| **667 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **13 skills** |
 |:---:|:---:|:---:|:---:|
 | tests (648 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
@@ -300,7 +300,7 @@ signed result + hash-chained ledger  (crash -> review, no retry)
   cyan clip waveform with play/save/share, music ducks under voice.
 - **Music:** 16-track plantlab sound engine, 29-knob synth
   (pads/motif/space/pulse/master), node-signed presets.
-- **Skills:** 12 bundled; Claude/OpenClaw folder/zip import lands
+- **Skills:** 13 bundled (incl. node-b gig marketplace); Claude/OpenClaw folder/zip import lands
   inert and disabled until Jero approves, approval binds exact
   bytes; custom creation, dry trial, rollback, Claude-compatible
   export, local skills hub. [SKILLS.md](SKILLS.md)

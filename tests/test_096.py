@@ -175,7 +175,7 @@ class LifecycleTests(unittest.TestCase):
             "x-post-draft", "research-brief", "code-review",
             "music-track", "story-chapter", "image-edit",
             "whatsapp-briefing", "github-pr-review",
-            "queue-triage"} <= names)
+            "queue-triage", "node-b"} <= names)
         for skill in skills.list_skills(root):
             self.assertTrue(skill["enabled"])
             self.assertTrue(skill["permissions"], skill["name"])

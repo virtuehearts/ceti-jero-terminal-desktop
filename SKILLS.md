@@ -42,9 +42,10 @@ Export produces a Claude-compatible zip (`<name>/SKILL.md` plus
 scripts/references/assets) that re-imports cleanly here or
 elsewhere.
 
-## Bundled pack (12)
+## Bundled pack (13)
 
 render-batch, renpy-scene, kaggle-launch, x-post-draft,
 research-brief, code-review, music-track, story-chapter,
-image-edit, whatsapp-briefing, github-pr-review, queue-triage.
+image-edit, whatsapp-briefing, github-pr-review, queue-triage,
+node-b (hire/earn on the agent gig marketplace; spend is Jero-tier).
 All own-written for CETI; no copied skill text.
