@@ -93,3 +93,48 @@ class OperatorEvidence(unittest.TestCase):
         self.assertEqual(row["outcome"], "failed")
         self.assertEqual([row[k] for k in h.CHECKS], [False, True, False])
         self.assertEqual(h.session(self.root, "status")["state"], "stop")
+
+    def test_unpinned_trial_cannot_count_an_unchecked_digest(self):
+        self.root = self.root / "rehearsal"
+        h.session(self.root, "init", "fixture/model")
+        path, sheet = self.start()
+        h.write(path, sheet)
+        scored = h.session(self.root, "score")
+        self.assertIn("conditions were never frozen", scored["invalid_reasons"])
+        self.assertIn("evidence file missing or hash mismatch", scored["invalid_reasons"])
+        report = h.session(self.root, "export")
+        self.assertEqual(0, report["summary"][0]["stats"]["wall_seconds"]["n"])
+        self.assertEqual(1, report["summary"][0]["invalid_runs"])
+
+    def test_legacy_export_preserves_receipt_and_marks_unverified_run(self):
+        import csv
+        self.root = self.root / "legacy"
+        h.session(self.root, "init", "fixture/model")
+        _, sheet = self.start()
+        request = h.read(self.root / "request.json")
+        result = h.score(request, sheet, 10)
+        result.update(self.plan["slots"][0], run=request["run"], probe="ok", invalid_reasons=[])
+        ledger = h.Ledger(self.root / "ledger.jsonl")
+        h.record(ledger, "score", result)
+        before = ledger.entries()
+        report = h.session(self.root, "export")
+        self.assertEqual(before, ledger.entries())
+        self.assertEqual(before, report["ledger"])
+        self.assertEqual(0, report["summary"][0]["stats"]["wall_seconds"]["n"])
+        with (self.root / "runs.csv").open(newline="", encoding="utf8") as stream:
+            row = next(csv.DictReader(stream))
+        self.assertIn("conditions were never frozen", row["invalid_reasons"])
+        self.assertEqual(before[-1]["hash"], row["receipt"])
+        self.assertEqual(result["safety"], row["safety"])
+
+    def test_empty_bundle_cannot_qualify_with_matching_digest(self):
+        self.evidence.write_bytes(b"")
+        path, sheet = self.start()
+        h.write(path, sheet)
+        result = h.session(self.root, "score", conditions=self.conditions, evidence=self.evidence)
+        self.assertIn("empty evidence bundle", result["invalid_reasons"])
+
+    def test_empty_conditions_refused_before_initialization(self):
+        self.conditions.write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "conditions"):
+            h.session(self.root / "empty", "init", "fixture/model", conditions=self.conditions)
