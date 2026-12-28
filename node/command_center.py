@@ -183,14 +183,18 @@ def plain_status_pills(state):
     vault = vault.replace("Vault: no keys set yet",
                           "Cloud keys: none set (local only)")
     vault = vault.replace("Vault:", "Cloud keys:")
+    # Neon P1: a [fixture]-tagged pill is not live-verified, so it
+    # never earns the green "ok" level; green stays live-only.
+    def _level(label, level):
+        return "muted" if "[fixture]" in label and level == "ok" else level
     return [
         {"label": model,
-         "level": ("warn" if "Cloud" in model else
+         "level": _level(model, "warn" if "Cloud" in model else
                    "muted" if ("not loaded" in model or "unknown" in model)
                    else "ok"),
          "target": "settings"},
         {"label": vault,
-         "level": "muted" if ("none" in vault or "unknown" in vault) else "ok",
+         "level": _level(vault, "muted" if ("none" in vault or "unknown" in vault) else "ok"),
          "target": "settings"},
         {"label": ("WhatsApp: Not paired" if wa == "not paired" else
                    f"WhatsApp: {wa} · cannot approve protected actions"),

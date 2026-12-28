@@ -1214,7 +1214,7 @@
       #ccBrief p { font-size:14px; line-height:1.35 }
       #ccCreate { margin:4px 0; padding:6px }
       #ccCreate .meta { font-size:12px; margin:3px 0 }
-      #plainStatus { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:6px 8px; overflow:visible }
+      #plainStatus { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:6px; margin:6px 8px; overflow:visible }
       #plainStatus .status-pill { min-height:44px; display:flex; flex-direction:column;
         justify-content:center; align-items:flex-start; gap:2px; padding:5px 8px;
         border:1px solid #77929b; border-left:4px solid #77929b; background:#10242b;
@@ -1424,6 +1424,20 @@
       body[data-voice="not-installed"] #ccVox,
       body[data-voice="not-installed"] #muteVoice { border-color:#4f6973;
         color:#9db5bd; box-shadow:none; }
+      /* Neon P1: fixture chrome never wears live-verified green.
+         Voice/status accents go cyan/amber while fixture data shows;
+         green returns only with a real bridge. */
+      body[data-fixture="1"] .cc-vox.on, body[data-fixture="1"] #ccVox.on {
+        color:#7fd4e8; border-color:#7fd4e8; }
+      body[data-fixture="1"] .voice-wave { border-color:#3d5a63; }
+      body[data-fixture="1"] .voice-wave .vw-label { color:#ffd176 !important;
+        background:rgba(26,20,5,.92); }
+      body[data-fixture="1"] .dot { color:#ffd176; }
+      body[data-fixture="1"] .presence-rail .rail-state { color:#7fd4e8; }
+      body[data-fixture="1"] #plainStatus .status-pill[data-level="ok"] {
+        border-left-color:#8ea7b0; }
+      /* Neon P1: ops drawer keeps its full bottom border in view. */
+      #opsDrawer { margin-bottom:12px; }
       .cc-mya-wrap { overflow:hidden; }
       /* overscan scale hides gaze seam; no mask (it shrank contain art) */
       @keyframes hud-drift { 0%,100% { translate:0 0; }
@@ -2313,7 +2327,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const rc=$("frRecheck"); if(rc) rc.onclick=()=>location.reload();
         const vh=$("frVoiceHelp"); if(vh) vh.onclick=()=>go("voice");
         const ci=$("frCopyIdentity"); if(ci) ci.onclick=async()=>{ try{ await navigator.clipboard.writeText("identity.dat (in the app folder — back up privately, never share)"); ci.textContent="Path copied"; }catch(e){ ci.textContent="identity.dat — app folder"; } };
-        if(!window.pywebview && !window.__CETI_API__) { const fb=$("fixtureBadge"); if(fb) fb.hidden=false; }
+        if(!window.pywebview && !window.__CETI_API__) { document.body.dataset.fixture="1"; const fb=$("fixtureBadge"); if(fb) fb.hidden=false; }
       })();
       let helperDismissed = new Set(), helperKey = "", helperTimer;
       const helperInFlight = new Set();
@@ -2480,6 +2494,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (i === 0 && /not loaded|unknown|checking/i.test(pill.label)) level = "muted";
           if (i === 2 && /awaiting scan|reconnecting|error/i.test(pill.label)) level = "warn";
           if (i === 3 && !Number.isInteger(cc.pending)) level = "muted";
+          if (level === "ok" && /\[fixture\]/i.test(pill.label || "")) level = "muted";
           let b = host.children[i];
           if (!b) { b = button("",()=>{}); b.className="status-pill"; b.type="button"; host.append(b); }
           const key = JSON.stringify([pill,level]);
@@ -2490,7 +2505,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           b.onclick = () => { go(pill.target || "home"); $("n"+(pill.target || "home")).focus(); };
         });
         [...host.children].slice(pills.length).forEach(b=>b.remove());
-        { const fb=$("fixtureBadge"); if(fb && pills.some(p=>/\[fixture\]/i.test(p.label||""))) fb.hidden=false; }
+        { const fx=pills.some(p=>/\[fixture\]/i.test(p.label||"")); document.body.dataset.fixture = fx ? "1" : "0"; const fb=$("fixtureBadge"); if(fb && fx) fb.hidden=false; }
       }
       let ccState = null;
       let lastHudUpdate = -Infinity, hudSprites;
@@ -4620,7 +4635,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $(id).addEventListener("change", () => persist());
 
       window.addEventListener("pywebviewready", async () => {
-        api = window.pywebview.api; { const fb=$("fixtureBadge"); if(fb) fb.hidden=true; }
+        api = window.pywebview.api; { document.body.dataset.fixture="0"; const fb=$("fixtureBadge"); if(fb) fb.hidden=true; }
         state = {
           messages: {},
           queue: [],
