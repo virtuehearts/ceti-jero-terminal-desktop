@@ -1,3 +1,22 @@
+## 0.11.34 preview (2026-12-27) — Astra PR #28 trial/evidence
+
+Astra PR #28 merged (branch astra/trial-recovery-evidence-01133,
+3d83547): laptop trial operator polish — status guides the
+operator (scored/remaining/sheet/next action, complete state),
+interrupted safety-check recovery on resume (recorded outcome
+kept, explicit answers preserved, unknown checks re-asked, task
+not repeated); benchmark evidence export ZIP (benchmark +
+comparison JSON/CSV + manifest with run ID, mode, ledger hash,
+SHA-256 per report; write failure leaves the previous archive
+intact); three Windows installer recovery tests (failed
+verification rollback + retry, concurrent-install lock, optional
+voice/kaggle repair keeps worker available). Also fixed a stale
+0.11.33 HUD assertion that still expected the removed seam mask
+(overscan + overflow:hidden is the shipped design; the red was
+pre-existing on main, not from PR #28). Tests: 608 passed +
+10 Windows-skipped (589 discover + 19 desktop/worker). Astra
+credited. Native Windows/GPU/live-model and laptop gate stand.
+
 ## 0.11.33 (2026-12-27) — Neon sign-off fixes + living HUD
 
 Neon 0.11.32 CONDITIONAL (1 SHIP, 4 CONDITIONAL, Gate 5 HOLD)
