@@ -1,3 +1,23 @@
+## 0.11.35 preview (2026-12-27) — Astra PR #29 living HUD sprites
+
+Astra PR #29 merged (branch astra/hud-sprites-01133, 52cb0fe)
+over 0.11.34: optional local eyelid/mouth sprite layers for the
+living HUD — validated art pack in assets/sprites/ (fixed
+filenames only, manifest schema, size/SHA-256 pins, symlink and
+redirect refusal, 64 KiB per layer), blink frames on the existing
+130 ms timer, mouth shapes from the real TTS analyser level with
+hysteresis (opens 0.06/0.18/0.38, steps down 0.02 below), silence/
+mute/unavailable audio closes the mouth, hidden/reduced-motion/
+stale state restores the original artwork, decode failure disables
+only the affected set. No sprite assets ship yet; absent pack =
+original HUD. Spec: docs/LIVING-HUD-SPRITES.md. Astra's reported
+pre-existing failure was the stale 0.11.33 HUD assertion fixed in
+0.11.34 — verified gone on the merged tree. README updated (all
+changes, 0.11.35 UI photo set, 20-shot capture harness clean).
+Tests: 611 passed + 11 skipped (592 discover + 19 desktop/worker;
+Chromium sprite fixture verified separately with Playwright
+Chromium). Astra credited. Laptop gate stands.
+
 ## 0.11.34 preview (2026-12-27) — Astra PR #28 trial/evidence
 
 Astra PR #28 merged (branch astra/trial-recovery-evidence-01133,

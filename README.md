@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.34 preview
++ Android lite branch · darknet.ca Labs · 0.11.35 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **608 passed · 10 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **611 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (589 node/harness + 19 desktop/worker; 10 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (592 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -51,16 +51,17 @@ identity/session/credential files in the package) ·
 Google Drive may show a large-file notice for the 125 MB zip —
 click *Download anyway*. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.33.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. Screenshots show the
-0.11.33 UI with labelled fixture data.
+must equal the full SHA-256 above. Screenshots below show the
+0.11.35 preview UI with labelled fixture data.
 Previous packaged releases:
 [v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.34 preview** ahead of the v0.11.33 package
+Main is **0.11.35 preview** ahead of the v0.11.33 package
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
-installer recovery tests). Take the zip for the tagged, packaged
+installer recovery tests; Astra PR #29: optional living-HUD
+eyelid/mouth sprite layers). Take the zip for the tagged, packaged
 build, or clone main for the newest code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
@@ -241,7 +242,13 @@ signed result + hash-chained ledger  (crash -> review, no retry)
   pointer; expression follows real state (alert / speaking /
   thinking / idle) and speaking motion is driven only by the real
   TTS playback analyser level — never faked. Reduced-motion
-  settings still her completely.
+  settings still her completely. Optional local eyelid/mouth
+  sprite layers (Astra PR #29) add real blink frames and
+  voice-level mouth shapes with hysteresis when a validated art
+  pack is installed in `assets/sprites/` — fixed filenames, size
+  and hash pins checked, invalid packs fall back to the original
+  HUD, and no sprite assets ship in the package yet.
+  [docs/LIVING-HUD-SPRITES.md](docs/LIVING-HUD-SPRITES.md)
 - **Presence + voice:** full portraits + expression heads from real
   state (alert > speaking > thinking > idle; stale heartbeat shows
   no fake breathing), PocketTTS Mya-03 always on with interrupt/
@@ -311,8 +318,9 @@ run converts them to numbers.
 
 ## Screenshots
 
-Fixture-labelled captures (real UI, fixture profile data), 0.11.31
-set at 1366×768 and 390×844, zero overflow/broken images.
+Fixture-labelled captures (real UI, fixture profile data), 0.11.35
+set at 1366×768 and 390×844, zero overflow/broken images
+(20-shot capture harness, home + Studio WYSIWYG checked visually).
 Artwork produced with a custom model via MGPU.
 
 | Morning screen 390 | Morning screen DEC theme | First run |
