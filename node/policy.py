@@ -320,7 +320,8 @@ def classify(envelope, policy=None):
                 or flag("external_publish"):
             escalate("jero", "worker login/purchase/publish is Jero-only; "
                              "credentials never enter the guest")
-        elif minutes is None:
+        # Only this payload field actually starts the worker watchdog.
+        elif payload.get("time_budget_minutes") is None:
             escalate("jero", "unlimited-time worker is Jero-only "
                              "(24h safety ceiling still applies)")
         elif vcpus > cap.get("mya_max_vcpus", 2) \

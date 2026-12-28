@@ -24,7 +24,9 @@ Audit truth this module encodes:
 """
 import hashlib
 import html as html_mod
+import http.client
 import ipaddress
+import socket
 import json
 import re
 import shutil
@@ -85,8 +87,8 @@ def _public_https(url):
     parts = urllib.parse.urlparse(str(url or ""))
     if parts.scheme != "https" or not parts.hostname:
         raise ValueError("only public https URLs are fetched")
-    host = parts.hostname.lower()
-    if host == "localhost" or host.endswith(_PRIVATE_SUFFIXES):
+    host = parts.hostname.lower().rstrip(".")
+    if not host or host == "localhost" or host.endswith(_PRIVATE_SUFFIXES + (".localhost",)):
         raise ValueError("private/local hosts are refused")
     try:
         ip = ipaddress.ip_address(host)
@@ -157,11 +159,46 @@ def web_research_plan(payload):
             "download_media": bool(payload.get("download_media")),
             "guest_proof_owed": vm}
 
+class _PublicRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _public_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _public_socket(address, timeout, source_address):
+    # Check every answer, then dial only the validated numeric addresses.
+    # HTTPSConnection retains the original name for TLS verification.
+    host, port = address
+    answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    ips = [ipaddress.ip_address(row[4][0]) for row in answers]
+    if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
+        raise ValueError("non-public DNS answer refused")
+    for index, ip in enumerate(ips):
+        try:
+            return socket.create_connection((str(ip), port), timeout, source_address)
+        except OSError:
+            if index == len(ips) - 1:
+                raise
+
+
+class _PublicConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _public_socket
+
+
+class _PublicHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PublicConnection, req, context=self._context)
+
+
 def _fetch(url, opener=None, max_bytes=512_000, timeout=30):
     _public_https(url)
     req = urllib.request.Request(
         url, headers={"User-Agent": "CETI-Mya-research/0.11.30"})
-    open_fn = opener or urllib.request.urlopen
+    # A proxy would resolve the destination outside the checked connection.
+    open_fn = opener or urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _PublicRedirect(), _PublicHTTPS()).open
     with open_fn(req, timeout=timeout) as resp:
         final = getattr(resp, "geturl", lambda: url)()
         _public_https(final)
