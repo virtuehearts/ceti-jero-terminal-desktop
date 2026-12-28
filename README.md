@@ -50,6 +50,27 @@ Take the zip for the tagged, packaged build, or clone main for the
 newest code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
+## 10pm completion goal — 2026-12-27
+
+Goal set by Jero: a new release out by **22:00 EST, 2026-12-27**.
+Status at last update (596 passed + 7 Windows-skipped, v0.11.31
+published):
+
+- [x] Release packaged and published — v0.11.31 zip on Drive,
+  GitHub release page live, README download/install updated.
+- [x] Morning screen, helper suggestions, status pills, WYSIWYG
+  editor, web/YouTube research, ffmpeg media tools in the build.
+- [ ] **Neon final sign-off** — small HTML5 reply sent; verdict
+  pending, fixes to land if she holds anything.
+- [ ] **Kaggle 25-image test** — MOSS + jtpixel LoRA run
+  (portraits, UI elements, scenes, no-LoRA comparisons) still
+  running; images and honest flaw report land when it completes.
+- [ ] **Laptop proof** — physical Windows/WebView2 install,
+  identity + voice live, RTX 3060 numbers, MOSS render with
+  jtpixel, WhatsApp scan, relay/Pixel pairing. This is the claim
+  gate: nothing above is called proven on hardware until it runs
+  there.
+
 ## Two branches, one identity
 
 | | Desktop full | Android lite |
@@ -128,6 +149,18 @@ Details: [WINDOWS-SETUP.md](WINDOWS-SETUP.md) ·
 [REMOTE.md](REMOTE.md) · [ROUTER.md](ROUTER.md)
 
 ## How she works
+
+**Architecture chosen by Jero, High Commander of darknet.ca Labs:**
+Mya as a persistent agent living inside the CETI Jero Terminal
+release — the command center for CETI on his own laptop, not a
+game and not simulated. Desktop is the full branch (renders, dev,
+skills, voice, GPU queue on the RTX 3060 / 16 GB bubble); Android
+is the lite branch (TTS, local 3B, node-to-node, offline queue).
+One node identity signs every job; approval tiers are enforced in
+code outside the model; the router authenticates before any IP is
+disclosed; memory and personality stay on his iron. Jero Terminal
+branding and artwork throughout, real state only — unwired
+features say so plainly.
 
 ```
 phone / this box / peer node
@@ -290,8 +323,9 @@ gates, queue recovery, benchmark evidence, laptop trials), Grok
 (adversarial review + build rounds) and Neon/Gemini (code audits,
 UI verification, README review)
 — merged work
-credited in the changelog. Built by Jero / darknet.ca Labs with
-Mya. Sister project: [ceti-node](https://github.com/virtuehearts/ceti-node).
+credited in the changelog. Built by Jero, High Commander of
+darknet.ca Labs, with Mya. Sister project:
+[ceti-node](https://github.com/virtuehearts/ceti-node).
 
 ---
 
