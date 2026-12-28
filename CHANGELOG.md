@@ -1,3 +1,17 @@
+## 0.11.40 preview (2026-12-28) — Neon README cleanup
+
+Neon CONDITIONAL sign-off (4 PASS / 3 PARTIAL / motion UNVERIFIED
+from stills, zero P0) P1/P2 README items fixed: stale duplicate
+"Honest status" block (0.4 preview / 0.3 build / dry-run handlers)
+removed; screenshot strings aligned to "0.11.35 fixture capture
+set (UI unchanged in 0.11.36)"; main-ahead version stated once as
+0.11.40 preview (packaged release remains v0.11.36); historical
+10pm completion goal moved below Install on Windows so installers
+go Download -> Install; WebView2 step now names the Evergreen
+Bootstrapper / Standalone Installer (x64), not the developer
+Fixed Version. Test-count breakdown reconciled (617 + 19 = 636).
+Neon credited. Laptop proof still owed.
+
 ## 0.11.39 preview (2026-12-28) — Neon P1 drawer/pill/fixture-green
 
 Neon graded shot-01-home-1366 (HOLD, evidence): Operations drawer

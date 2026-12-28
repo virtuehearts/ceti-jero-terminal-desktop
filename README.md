@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.39 preview
++ Android lite branch · darknet.ca Labs · 0.11.40 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **632 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **636 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (606 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (617 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -51,48 +51,28 @@ identity/session/credential files in the package) ·
 Google Drive may show a large-file notice for the 125 MB zip —
 click *Download anyway*. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.36.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. Screenshots below show the
-0.11.36 UI with labelled fixture data.
+must equal the full SHA-256 above. Screenshots below are the
+0.11.35 fixture capture set (UI unchanged in 0.11.36) with
+labelled fixture data.
 Previous packaged releases:
 [v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
 [v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.39 preview** ahead of the packaged release
+Main is **0.11.40 preview** ahead of the packaged release
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
 presence, render proof; Astra PR #30: unverified/empty laptop
-trial evidence excluded from comparison statistics; Grok P0: long-task checkpoint + resume — checkpoint after each successful step (sequence hash + step + result hash, atomic, hash-chained), Ops shows last completed / next step, Resume creates new signed proposals for the remainder only, duplicate resume refused, protected steps stay pending for Jero). Take the zip
+trial evidence excluded from comparison statistics; Grok P0: long-task checkpoint + resume — checkpoint after each successful step (sequence hash + step + result hash, atomic, hash-chained), Ops shows last completed / next step, Resume creates new signed proposals for the remainder only, duplicate resume refused, protected steps stay pending for Jero; 0.11.39: Neon P1 drawer-clipping, pill-wrap
+and fixture-green fixes; 0.11.40: Neon README cleanup — stale
+0.4 honest-status removed, screenshot version strings aligned,
+install before the historical 10pm goal, WebView2 tip). Take the zip
 for the tagged, packaged build, or clone main for the newest
 code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
-## 10pm completion goal — 2026-12-27
-
-Goal set by Jero: a new release out by **22:00 EST, 2026-12-27**.
-Status at last update (605 passed + 7 Windows-skipped, v0.11.33
-packaged before the 22:00 goal):
-
-- [x] Release packaged — v0.11.33 zip/notes/card/laptop sheet
-  on Drive, tag pushed, README download/install updated.
-  (GitHub release page for v0.11.33 follows the tag.)
-- [x] Morning screen, helper suggestions, status pills, WYSIWYG
-  editor, web/YouTube research, ffmpeg media tools in the build.
-- [ ] **Neon final sign-off** — 0.11.32 verdict CONDITIONAL
-  (Gate 5 voice contradiction HOLD); her 4-fix path + living-HUD
-  specs landed in 0.11.33 with capture proof (20 shots: badges,
-  Setup reopen, WYSIWYG preview, first-run single voice truth).
-  Awaiting her SHIP verdict.
-- [x] **Kaggle 25-image test** — 25/25 done 2026-12-27; LoRA
-  clearly richer/consistent, UI text gibberish (mood/reference,
-  not usable UI assets).
-- [ ] **Laptop proof** — physical Windows/WebView2 install,
-  identity + voice live, RTX 3060 numbers, MOSS render with
-  jtpixel, WhatsApp scan, relay/Pixel pairing. This is the claim
-  gate: nothing above is called proven on hardware until it runs
-  there.
 
 ## Two branches, one identity
 
@@ -122,7 +102,9 @@ LoRA weights; without access, run without the custom style pack
    (preinstalled on most Windows 11, most Windows 10). If the window
    opens blank, install or repair the free
    [WebView2 Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
-   from Microsoft, then relaunch.
+   from Microsoft, then relaunch. On Microsoft's page pick the
+   **Evergreen Bootstrapper** (online) or **Evergreen Standalone
+   Installer (x64)** — not the developer Fixed Version package.
 3. **First launch:** double-click `Start CETI - Jero-terminal.cmd`.
    First run builds a private `runtime/env` Python venv from pinned
    `requirements.txt` — no global installs, nothing else on the
@@ -179,6 +161,30 @@ LoRA weights; without access, run without the custom style pack
 Details: [WINDOWS-SETUP.md](WINDOWS-SETUP.md) ·
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md) ·
 [REMOTE.md](REMOTE.md) · [ROUTER.md](ROUTER.md)
+
+## 10pm completion goal — 2026-12-27
+
+Goal set by Jero: a new release out by **22:00 EST, 2026-12-27**.
+Status at last update (605 passed + 7 Windows-skipped, v0.11.33
+packaged before the 22:00 goal):
+
+- [x] Release packaged — v0.11.33 zip/notes/card/laptop sheet
+  on Drive, tag pushed, README download/install updated.
+  (GitHub release page for v0.11.33 follows the tag.)
+- [x] Morning screen, helper suggestions, status pills, WYSIWYG
+  editor, web/YouTube research, ffmpeg media tools in the build.
+- [ ] **Neon final sign-off** — 2026-12-28 verdict CONDITIONAL
+  (4 gates PASS, 3 PARTIAL, motion gate UNVERIFIED from stills,
+  zero P0); her P1 drawer/pill/fixture-green fixes landed in
+  0.11.39. Awaiting her SHIP verdict.
+- [x] **Kaggle 25-image test** — 25/25 done 2026-12-27; LoRA
+  clearly richer/consistent, UI text gibberish (mood/reference,
+  not usable UI assets).
+- [ ] **Laptop proof** — physical Windows/WebView2 install,
+  identity + voice live, RTX 3060 numbers, MOSS render with
+  jtpixel, WhatsApp scan, relay/Pixel pairing. This is the claim
+  gate: nothing above is called proven on hardware until it runs
+  there.
 
 ## How she works
 
@@ -322,8 +328,9 @@ run converts them to numbers.
 
 ## Screenshots
 
-Fixture-labelled captures (real UI, fixture profile data), 0.11.35
-set at 1366×768 and 390×844, zero overflow/broken images
+Fixture-labelled captures (real UI, fixture profile data): the
+0.11.35 fixture capture set (UI unchanged in 0.11.36) at
+1366×768 and 390×844, zero overflow/broken images
 (20-shot capture harness, home + Studio WYSIWYG checked visually).
 Artwork produced with a custom model via MGPU.
 
@@ -607,16 +614,6 @@ is installed by 0.4; a login task is a later, explicit step.
 - The planner is a deterministic template stub. It decomposes a
   structured goal into a job graph; it does not approve its own work,
   and no parity with a hosted agent is claimed.
-
-## Honest status
-
-0.4 preview. The desktop app is the 0.3 build carried forward;
-Windows startup, RTX execution, full MOSS renders, generated speech,
-and live node sync still need proof on the target laptop (see the
-first-run checklist in `CHANGELOG.md`). Node-layer handlers are
-dry-run interfaces to the app functions in this pass — no real Kaggle
-launch or live cloud call happens through the node layer yet. Tests:
-`python -m unittest discover tests`.
 
 ## JT-98 console style (0.4 rebuild)
 
