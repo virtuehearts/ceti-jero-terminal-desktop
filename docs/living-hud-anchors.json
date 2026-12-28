@@ -1,0 +1,269 @@
+{
+  "credit": "Anchors and crop boxes measured by Neon (Gemini) 2026-12-28 on native pixel grids; alignment UNVERIFIED until the loader test runs on painted layers. Artwork produced with a custom model via MGPU",
+  "sets": [
+    {
+      "target": "heads",
+      "expression": "neutral",
+      "master": "assets/heads/mya-neutral.webp",
+      "canvas": [
+        256,
+        256
+      ],
+      "anchors": {
+        "eyes": [
+          0.6914,
+          0.4219
+        ],
+        "mouth": [
+          0.7109,
+          0.5273
+        ]
+      },
+      "crops": {
+        "eyes": [
+          145,
+          76,
+          209,
+          140
+        ],
+        "mouth": [
+          162,
+          115,
+          202,
+          155
+        ]
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "curious",
+      "master": "assets/heads/mya-curious.webp",
+      "canvas": [
+        256,
+        256
+      ],
+      "anchors": {
+        "eyes": [
+          0.6836,
+          0.4063
+        ],
+        "mouth": [
+          0.7148,
+          0.5195
+        ]
+      },
+      "crops": {
+        "eyes": [
+          143,
+          72,
+          207,
+          136
+        ],
+        "mouth": [
+          163,
+          113,
+          203,
+          153
+        ]
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "worried",
+      "master": "assets/heads/mya-worried.webp",
+      "canvas": [
+        256,
+        256
+      ],
+      "anchors": {
+        "eyes": [
+          0.6875,
+          0.4219
+        ],
+        "mouth": [
+          0.7109,
+          0.5352
+        ]
+      },
+      "crops": {
+        "eyes": [
+          144,
+          76,
+          208,
+          140
+        ],
+        "mouth": [
+          162,
+          117,
+          202,
+          157
+        ]
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "speaking",
+      "master": "assets/heads/mya-speaking.webp",
+      "canvas": [
+        256,
+        256
+      ],
+      "anchors": {
+        "eyes": [
+          0.7422,
+          0.4648
+        ],
+        "mouth": [
+          0.7695,
+          0.5898
+        ]
+      },
+      "crops": {
+        "eyes": [
+          158,
+          87,
+          222,
+          151
+        ],
+        "mouth": [
+          177,
+          131,
+          217,
+          171
+        ]
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "standing",
+      "master": "assets/portrait/mya-standing.webp",
+      "canvas": [
+        450,
+        720
+      ],
+      "anchors": {
+        "eyes": [
+          0.5578,
+          0.2
+        ],
+        "mouth": [
+          0.5689,
+          0.2306
+        ]
+      },
+      "crops": {
+        "eyes": [
+          231,
+          124,
+          271,
+          164
+        ],
+        "mouth": [
+          246,
+          156,
+          266,
+          176
+        ]
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "listening",
+      "master": "assets/portrait/mya-listening.webp",
+      "canvas": [
+        450,
+        720
+      ],
+      "anchors": {
+        "eyes": [
+          0.5644,
+          0.2042
+        ],
+        "mouth": [
+          0.5733,
+          0.2361
+        ]
+      },
+      "crops": {
+        "eyes": [
+          234,
+          127,
+          274,
+          167
+        ],
+        "mouth": [
+          248,
+          160,
+          268,
+          180
+        ]
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "portrait-concerned",
+      "master": "assets/portrait/mya-portrait-concerned.webp",
+      "canvas": [
+        416,
+        416
+      ],
+      "anchors": {
+        "eyes": [
+          0.5913,
+          0.5216
+        ],
+        "mouth": [
+          0.6226,
+          0.5962
+        ]
+      },
+      "crops": {
+        "eyes": [
+          218,
+          189,
+          274,
+          245
+        ],
+        "mouth": [
+          243,
+          232,
+          275,
+          264
+        ]
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "explaining",
+      "master": "assets/portrait/mya-explaining.webp",
+      "canvas": [
+        450,
+        720
+      ],
+      "anchors": {
+        "eyes": [
+          0.5,
+          0.1986
+        ],
+        "mouth": [
+          0.5111,
+          0.2264
+        ]
+      },
+      "crops": {
+        "eyes": [
+          205,
+          123,
+          245,
+          163
+        ],
+        "mouth": [
+          220,
+          153,
+          240,
+          173
+        ]
+      }
+    }
+  ]
+}

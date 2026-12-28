@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.40 preview
++ Android lite branch · darknet.ca Labs · 0.11.41 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **636 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **642 passed · 12 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (617 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (623 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -60,7 +60,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.40 preview** ahead of the packaged release
+Main is **0.11.41 preview** ahead of the packaged release
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
@@ -68,7 +68,10 @@ presence, render proof; Astra PR #30: unverified/empty laptop
 trial evidence excluded from comparison statistics; Grok P0: long-task checkpoint + resume — checkpoint after each successful step (sequence hash + step + result hash, atomic, hash-chained), Ops shows last completed / next step, Resume creates new signed proposals for the remainder only, duplicate resume refused, protected steps stay pending for Jero; 0.11.39: Neon P1 drawer-clipping, pill-wrap
 and fixture-green fixes; 0.11.40: Neon README cleanup — stale
 0.4 honest-status removed, screenshot version strings aligned,
-install before the historical 10pm goal, WebView2 tip). Take the zip
+install before the historical 10pm goal, WebView2 tip; 0.11.41:
+Neon measured living-HUD anchors for all 8 sets, manifest template,
+tools/sprite_pack.py validate/pin/crop — alignment UNVERIFIED until
+painted layers pass the loader test). Take the zip
 for the tagged, packaged build, or clone main for the newest
 code. First run on the laptop:
 [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).

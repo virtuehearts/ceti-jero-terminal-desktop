@@ -1,3 +1,19 @@
+## 0.11.41 preview (2026-12-28) — Neon measured HUD anchors + sprite pack tool
+
+Neon measured eye/mouth anchors and 1:1 crop boxes for all 8
+living-HUD sets on native pixel grids (heads 256x256; portrait
+450x720 and 416x416). docs/living-hud-anchors.json carries the
+values; docs/living-hud-manifest-template.json is a schema-valid
+8-set/56-layer manifest with measured anchors and paths only — no
+hashes until painted layers exist. tools/sprite_pack.py: crop cuts
+the 16 reference boxes from local masters (refuses on canvas
+mismatch), validate checks loader rules + size/sha256 pins, pin
+fills exact pins from real files. Alignment UNVERIFIED until the
+loader test runs on painted layers; no sprite assets ship yet.
+Neon credited. Tests 642 passed + 12 skipped (623 + 19; crop test
+skips without Pillow, verified 7/7 with it). Packaged release
+remains v0.11.36; laptop proof still owed.
+
 ## 0.11.40 preview (2026-12-28) — Neon README cleanup
 
 Neon CONDITIONAL sign-off (4 PASS / 3 PARTIAL / motion UNVERIFIED

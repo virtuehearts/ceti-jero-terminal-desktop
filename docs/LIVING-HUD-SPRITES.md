@@ -34,3 +34,19 @@ Mouth opens at playback peaks 0.06, 0.18 and 0.38 and steps down below each
 threshold minus 0.02. Silence, mute or unavailable audio closes it. Hidden,
 reduced motion or stale state (including 5 seconds without a dashboard update)
 restores the original image. No sprite assets ship with this scaffold.
+
+Measured anchors (Neon, 2026-12-28): all 8 selected sets were measured
+on native pixel grids — heads neutral/curious/worried/speaking (256x256)
+and portrait standing/listening/explaining (450x720) plus
+portrait-concerned (416x416). Each base has its own face position; do
+not reuse crops across bases. Values and 1:1 crop boxes live in
+living-hud-anchors.json; living-hud-manifest-template.json carries the
+same anchors with layer paths only (no hashes until layers exist).
+Alignment is UNVERIFIED until the loader test runs on painted layers.
+
+tools/sprite_pack.py closes the loop: `crop` cuts the 16 reference
+boxes from the local masters (refusing if a master size differs from
+the measured canvas), `validate manifest.json` checks schema/loader
+rules plus size/sha256 pins, and `pin manifest.json` fills exact size
+and lowercase sha256 from the real layer files. Paint from the lossless
+masters on disk, never from re-encoded copies.

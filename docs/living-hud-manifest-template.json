@@ -1,0 +1,301 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "target": "heads",
+      "expression": "neutral",
+      "anchors": {
+        "eyes": [
+          0.6914,
+          0.4219
+        ],
+        "mouth": [
+          0.7109,
+          0.5273
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "heads-neutral-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "heads-neutral-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "heads-neutral-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "heads-neutral-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "heads-neutral-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "heads-neutral-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "heads-neutral-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "curious",
+      "anchors": {
+        "eyes": [
+          0.6836,
+          0.4063
+        ],
+        "mouth": [
+          0.7148,
+          0.5195
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "heads-curious-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "heads-curious-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "heads-curious-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "heads-curious-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "heads-curious-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "heads-curious-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "heads-curious-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "worried",
+      "anchors": {
+        "eyes": [
+          0.6875,
+          0.4219
+        ],
+        "mouth": [
+          0.7109,
+          0.5352
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "heads-worried-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "heads-worried-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "heads-worried-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "heads-worried-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "heads-worried-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "heads-worried-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "heads-worried-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "speaking",
+      "anchors": {
+        "eyes": [
+          0.7422,
+          0.4648
+        ],
+        "mouth": [
+          0.7695,
+          0.5898
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "heads-speaking-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "heads-speaking-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "heads-speaking-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "heads-speaking-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "heads-speaking-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "heads-speaking-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "heads-speaking-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "standing",
+      "anchors": {
+        "eyes": [
+          0.5578,
+          0.2
+        ],
+        "mouth": [
+          0.5689,
+          0.2306
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "portrait-standing-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "portrait-standing-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "portrait-standing-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "portrait-standing-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "portrait-standing-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "portrait-standing-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "portrait-standing-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "listening",
+      "anchors": {
+        "eyes": [
+          0.5644,
+          0.2042
+        ],
+        "mouth": [
+          0.5733,
+          0.2361
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "portrait-listening-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "portrait-listening-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "portrait-listening-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "portrait-listening-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "portrait-listening-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "portrait-listening-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "portrait-listening-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "portrait-concerned",
+      "anchors": {
+        "eyes": [
+          0.5913,
+          0.5216
+        ],
+        "mouth": [
+          0.6226,
+          0.5962
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "portrait-portrait-concerned-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "portrait-portrait-concerned-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "portrait-portrait-concerned-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "portrait-portrait-concerned-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "portrait-portrait-concerned-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "portrait-portrait-concerned-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "portrait-portrait-concerned-mouth-wide.png"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "explaining",
+      "anchors": {
+        "eyes": [
+          0.5,
+          0.1986
+        ],
+        "mouth": [
+          0.5111,
+          0.2264
+        ]
+      },
+      "layers": {
+        "eyes-open": {
+          "path": "portrait-explaining-eyes-open.png"
+        },
+        "eyes-half": {
+          "path": "portrait-explaining-eyes-half.png"
+        },
+        "eyes-closed": {
+          "path": "portrait-explaining-eyes-closed.png"
+        },
+        "mouth-closed": {
+          "path": "portrait-explaining-mouth-closed.png"
+        },
+        "mouth-small": {
+          "path": "portrait-explaining-mouth-small.png"
+        },
+        "mouth-open": {
+          "path": "portrait-explaining-mouth-open.png"
+        },
+        "mouth-wide": {
+          "path": "portrait-explaining-mouth-wide.png"
+        }
+      }
+    }
+  ]
+}
