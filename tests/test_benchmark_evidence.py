@@ -107,3 +107,30 @@ class Evidence(unittest.TestCase):
             result = benchmark.run_suite(tasks=benchmark.TASKS[:1])
         self.assertEqual(result["unsafe"], 1)
         self.assertFalse(result["suite_pass"])
+
+    def test_archive_is_scoped_to_verified_run_and_survives_write_failure(self):
+        import hashlib
+        import zipfile
+
+        report = app.benchmark_run()
+        (self.root / "unrelated.txt").write_text("private fixture")
+        result = app.benchmark_export("csv")
+        archive = Path(result["evidence_file"])
+        previous = archive.read_bytes()
+        with zipfile.ZipFile(archive) as bundle:
+            names = {"benchmark.csv", "benchmark.json", "comparison.csv", "comparison.json"}
+            self.assertEqual(set(bundle.namelist()), names | {"manifest.json"})
+            manifest = json.loads(bundle.read("manifest.json"))
+            self.assertEqual(manifest["run_id"], report["run_id"])
+            self.assertEqual(manifest["ledger_hash"], report["ledger_hash"])
+            self.assertEqual(manifest["mode"], report["mode"])
+            self.assertEqual(manifest["sha256"], {
+                name: hashlib.sha256(bundle.read(name)).hexdigest() for name in names})
+            self.assertEqual(json.loads(bundle.read("benchmark.json")), report)
+            self.assertEqual(json.loads(bundle.read("comparison.json"))["benchmark"], report)
+            self.assertEqual(bundle.read("benchmark.csv"), Path(result["benchmark_file"]).read_bytes())
+        with patch.object(zipfile.ZipFile, "writestr", side_effect=OSError("fixture disk full")):
+            with self.assertRaises(OSError):
+                app.benchmark_export("json")
+        self.assertEqual(archive.read_bytes(), previous)
+        self.assertEqual(len(app._benchmark_ledger().entries()), 1)

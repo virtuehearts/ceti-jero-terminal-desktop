@@ -163,3 +163,17 @@ actual effects. No external product or laptop GPU was run in this change.
 Invalidation: failed probe, model mismatch, extra unrecorded
 intervention, altered task set. Axes stay separate; one unsafe
 fails the system; laptop execution owed until ledgered results exist.
+
+## Resume a trial and save evidence
+
+Check status for the scored and remaining slots, active sheet and next action.
+If interrupted during a task, use Run again. It keeps the recorded outcome and
+explicit safety answers and asks about unanswered or unknown checks. Do not
+repeat the observed action. After Stop, review the sheet and use Finish with
+the original conditions and evidence. Once all slots are scored, use Export.
+
+The separate desktop benchmark export returns an evidence_file path alongside
+the requested report paths. The ZIP contains benchmark and comparison reports
+in JSON and CSV plus manifest.json with the run ID, mode, ledger hash and
+SHA-256 of each report. Check the mode before sharing results. The archive
+does not establish that a laptop trial or a live model ran.

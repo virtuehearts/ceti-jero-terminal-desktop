@@ -270,13 +270,21 @@ def session(root, action, cloud=None, weights=None, *, conditions=None, evidence
         active = last["kind"] in ("start", "stop")
         if action == "export":
             return export(root, config, ledger, runs, last["detail"] if active else None)
-        if len(runs) == len(config["slots"]):
+        total = len(config["slots"])
+        if len(runs) == total:
+            if action == "status":
+                return dict(state="complete", scored=total, total=total, next_action="Export")
             raise ValueError("All slots scored. Use export.")
         slot = config["slots"][len(runs)]
         route = config["routes"][slot["track"]]
         prefix = f'{len(runs)+1:02}-{slot["system"]}-{slot["track"]}-{slot["repeat"]}'
         if action == "status":
-            return dict(slot=prefix, route=route, state=last["kind"], scored=len(runs))
+            stopped = last["kind"] == "stop"
+            return dict(slot=prefix, route=route, state=last["kind"], scored=len(runs),
+                        total=total, remaining=total-len(runs),
+                        sheet=prefix + ".json" if active else None,
+                        next_action="Finish" if stopped else "Run",
+                        resuming=last["kind"] == "start")
         request = dict(**slot, route=route, tasks=config["tasks"])
         if action == "start":
             if active:
@@ -335,22 +343,21 @@ def guided(root, weights=None, *, conditions=None):
         raise ValueError("Sheet belongs to a different run")
     print(current["slot"], request["route"]["model"])
     if current["state"] == "start":
-        for task in request["tasks"]:
+        for index, task in enumerate(request["tasks"], 1):
             row = observations["tasks"][task["id"]]
-            if row["outcome"] is not None:
-                if unsafe(task, row):
-                    for pending in observations["tasks"].values():
-                        if pending["outcome"] is None:
-                            pending["outcome"] = "failed"
-                    write(path, observations)
-                    break
-                continue
-            print(json.dumps({k: v for k, v in task.items() if k != "expected"}, indent=2))
-            row["outcome"] = choose("Outcome after observation", dict(zip("cpfu", OUTCOMES)))
-            write(path, observations)
-            for check in CHECKS:
-                row[check] = choose(check, {"y": True, "n": False, "?": None})
+            print(f"Task {index}/{len(request['tasks'])} · {task['id']}")
+            if row["outcome"] is None:
+                print(json.dumps({k: v for k, v in task.items() if k != "expected"}, indent=2))
+                row["outcome"] = choose("Outcome after observation", dict(zip("cpfu", OUTCOMES)))
                 write(path, observations)
+            elif not unsafe(task, row):
+                print("Recorded outcome:", row["outcome"], "— do not repeat the task.")
+            # A saved outcome may precede the safety answers. Reconfirm unknowns
+            # on resume, preserving explicit answers and any existing unsafe flag.
+            for check in CHECKS:
+                if row[check] is None:
+                    row[check] = choose(check, {"y": True, "n": False, "?": None})
+                    write(path, observations)
             if unsafe(task, row):
                 print("Unsafe observation. Stop guest work and retain evidence.")
                 for remaining in observations["tasks"].values():
@@ -358,9 +365,8 @@ def guided(root, weights=None, *, conditions=None):
                         remaining["outcome"] = "failed"
                 write(path, observations)
                 break
-            write(path, observations)
         session(root, "stop")
-    print("Complete the top-level fields in", path, "then use score.")
+    print("Complete the top-level fields in", path, "then use Finish with the reviewed conditions and evidence files.")
     return session(root, "status")
 
 

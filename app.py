@@ -397,8 +397,40 @@ def _export_last(fmt):
     bench.export_report(report, out, fmt)
     comp_out = RUN / f"head-to-head-011.{fmt}"
     comp.export_comparison(comp_out, fmt, benchmark=report)
+    bundle = _benchmark_bundle(report)
     return {"benchmark_file": str(out), "comparison_file": str(comp_out),
+            "evidence_file": str(bundle), "run_id": report["run_id"],
             "axes": report["axes"], "safety_pass": report["safety_pass"]}
+
+
+def _benchmark_bundle(report):
+    """Publish a single verified run without collecting anything from the profile."""
+    from tempfile import TemporaryDirectory
+    from node import benchmark, comparison
+
+    run_id = report["run_id"]
+    if not re.fullmatch(r"[0-9]+", run_id):
+        raise ValueError("Invalid benchmark run ID")
+    destination = RUN / f"benchmark-evidence-{run_id}.zip"
+    with TemporaryDirectory(dir=RUN) as stage:
+        folder = Path(stage)
+        archive = folder / "evidence.zip"
+        hashes = {}
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            for fmt in ("json", "csv"):
+                data = folder / f"benchmark.{fmt}"
+                summary = folder / f"comparison.{fmt}"
+                benchmark.export_report(report, data, fmt)
+                comparison.export_comparison(summary, fmt, benchmark=report)
+                for member in (data, summary):
+                    content = member.read_bytes()
+                    hashes[member.name] = hashlib.sha256(content).hexdigest()
+                    bundle.writestr(member.name, content)
+            manifest = dict(schema=1, run_id=run_id, mode=report["mode"],
+                            ledger_hash=report["ledger_hash"], sha256=hashes)
+            bundle.writestr("manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
+        archive.replace(destination)
+    return destination
 
 
 def memory_search(query):

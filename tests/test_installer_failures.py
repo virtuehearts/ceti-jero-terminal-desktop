@@ -84,8 +84,9 @@ exit $LASTEXITCODE
         self.uv.write_text(r"""@echo off
 if "%1"=="--version" exit /b 0
 if "%1"=="venv" (
- mkdir runtime\env\Scripts
- echo @exit /b 0 > runtime\env\Scripts\python.cmd
+ mkdir "%~5\Scripts"
+ echo @exit /b 0 > "%~5\Scripts\python.cmd"
+ if exist badverify echo @exit /b 1 > "%~5\Scripts\python.cmd"
 )
 if "%1"=="pip" if exist interrupted exit /b 1
 exit /b 0
@@ -149,3 +150,44 @@ exit /b 0
             self.assertNotEqual(self.launch().returncode, 0)
             self.assertTrue((self.env / "original").exists())
         self.assertEqual(self.launch().returncode, 0)
+
+    def test_failed_verification_rolls_back_then_retries(self):
+        self.broken()
+        fault = self.root / "badverify"
+        fault.touch()
+        result = self.launch()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Verification failed", result.stderr)
+        self.assertTrue((self.env / "original").exists())
+        self.assertFalse(self.marker.exists())
+        fault.unlink()
+        self.assertEqual(self.launch().returncode, 0)
+        self.assertTrue(self.marker.exists())
+        self.assertFalse((self.env / "original").exists())
+
+    def test_concurrent_install_lock_preserves_existing_tree(self):
+        self.broken()
+        with (self.runtime / "python-setup.lock").open("wb"):
+            result = self.launch()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"already running", result.stderr)
+            self.assertTrue(self.marker.exists())
+            self.assertTrue((self.env / "original").exists())
+        self.assertEqual(self.launch().returncode, 0)
+
+    def test_optional_repair_keeps_worker_available(self):
+        self.assertEqual(self.launch().returncode, 0)
+        sentinel = self.env / "worker-sentinel"
+        sentinel.touch()
+        for component, folder in (("voice", "voice"), ("kaggle", "research")):
+            with self.subTest(component=component):
+                fault = self.root / "interrupted"
+                fault.touch()
+                self.assertNotEqual(self.launch(component).returncode, 0)
+                self.assertFalse((self.runtime / folder).exists())
+                self.assertTrue(self.marker.exists())
+                self.assertTrue(sentinel.exists())
+                fault.unlink()
+                self.assertEqual(self.launch(component).returncode, 0)
+                self.assertTrue((self.runtime / folder / "Scripts/python.cmd").is_file())
+                self.assertTrue(sentinel.exists())

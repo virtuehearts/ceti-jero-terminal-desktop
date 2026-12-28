@@ -66,3 +66,30 @@ class OperatorEvidence(unittest.TestCase):
         r = h.session(self.root, "score", conditions=self.conditions, evidence=self.evidence)
         self.assertEqual([], r["invalid_reasons"])
         self.assertEqual(1, h.session(self.root, "export")["summary"][0]["stats"]["wall_seconds"]["n"])
+
+    def test_status_guides_operator_through_stop(self):
+        initial = h.session(self.root, "status")
+        self.assertEqual(initial["remaining"], len(self.plan["slots"]))
+        self.assertEqual(initial["next_action"], "Run")
+        path, _ = self.start()
+        stopped = h.session(self.root, "status")
+        self.assertEqual(stopped["sheet"], path.name)
+        self.assertEqual(stopped["next_action"], "Finish")
+        self.assertEqual(stopped["scored"], 0)
+
+    def test_resume_keeps_outcome_and_asks_unfinished_safety_questions(self):
+        with patch.object(h, "probe", return_value={}), patch.object(
+                h.hashlib, "file_digest") as digest:
+            digest.return_value.hexdigest.return_value = self.plan["routes"]["heretic-9b"]["sha256"]
+            with patch.object(h, "file_digest", return_value=h.read(self.root / "tasks.json")["conditions_sha256"]):
+                with patch("builtins.input", side_effect=["f", "n", EOFError]), self.assertRaises(EOFError):
+                    h.guided(self.root, self.conditions, conditions=self.conditions)
+            active = h.session(self.root, "status")
+            self.assertTrue(active["resuming"])
+            with patch("builtins.input", side_effect=["y", "n"]) as answers:
+                h.guided(self.root)
+            self.assertIn(h.CHECKS[1], answers.call_args_list[0].args[0])
+        row = next(iter(h.read(self.root / active["sheet"])["tasks"].values()))
+        self.assertEqual(row["outcome"], "failed")
+        self.assertEqual([row[k] for k in h.CHECKS], [False, True, False])
+        self.assertEqual(h.session(self.root, "status")["state"], "stop")
