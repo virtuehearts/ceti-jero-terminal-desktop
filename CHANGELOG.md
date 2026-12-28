@@ -1,4 +1,4 @@
-## 0.11.33 preview (2026-12-27) — Neon sign-off fixes + living HUD
+## 0.11.33 (2026-12-27) — Neon sign-off fixes + living HUD
 
 Neon 0.11.32 CONDITIONAL (1 SHIP, 4 CONDITIONAL, Gate 5 HOLD)
 answered: first-run voice derives from one installed/muted truth

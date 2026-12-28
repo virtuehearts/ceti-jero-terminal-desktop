@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.33 preview
++ Android lite branch · darknet.ca Labs · 0.11.33
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -38,22 +38,23 @@ unsafe fails the system).
 
 ## Download
 
-**Latest packaged release: v0.11.31** (2026-12-27, main `50c7cf5`,
-596 passed + 7 Windows-skipped) —
-[release zip on Google Drive](https://drive.google.com/file/d/1L6DdeoU5TIG9-ESJMhnBt_Ijgcthv3U8/view?usp=drivesdk)
-(125,584,249 bytes, sha256
-`1a094b1fe124ba2815ba90422cb03f35827d1022bc28fdb5d2d096d1c1dfad50`;
+**Latest packaged release: v0.11.33** (2026-12-27, code main
+`5036319`, 605 passed + 7 Windows-skipped) —
+[release zip on Google Drive](https://drive.google.com/file/d/1Ni71qzAp1SrZ4R91bbpYinQgeHlNhiEJ/view?usp=drivesdk)
+(125,591,955 bytes, sha256
+`14850aa87a05c56de600587e9a07b8ae943b573ee9c93d1cc97b9c553c8a24b3`;
 JT pixel LoRA inside the packaged zip, hash-verified; no
 identity/session/credential files in the package) ·
-[release notes](https://drive.google.com/file/d/18A5mqo8lRXd03xK3qBYWzRLHMhiORtX-/view?usp=drivesdk) ·
-[laptop first-run sheet](https://drive.google.com/file/d/1di7Y9oz-ilI1fiKZnkJjnMmYmsnMUwGi/view?usp=drivesdk).
+[release notes](https://drive.google.com/file/d/1c4mDCAkWIJVWLO8Vif-USCjcwIu1dkBE/view?usp=drivesdk) ·
+[laptop first-run sheet](https://drive.google.com/file/d/1RBgq3DiDIAcsybrX95mmWI5-jccaZcZv/view?usp=drivesdk) ·
+[results card](https://drive.google.com/file/d/1myNgd_iW2K-eutICXf2Pd0MdroRv_AP2/view?usp=drivesdk).
 Google Drive may show a large-file notice for the 125 MB zip —
 click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.31.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. `main` is 0.11.33 preview,
-ahead of the v0.11.31 zip; screenshots show the preview UI with
-labelled fixture data.
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.33.zip -Algorithm SHA256).Hash`
+must equal the full SHA-256 above. Screenshots show the
+0.11.33 UI with labelled fixture data.
 Previous packaged releases:
+[v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
@@ -64,11 +65,12 @@ newest code. First run on the laptop:
 ## 10pm completion goal — 2026-12-27
 
 Goal set by Jero: a new release out by **22:00 EST, 2026-12-27**.
-Status at last update (605 passed + 7 Windows-skipped, v0.11.31
-published):
+Status at last update (605 passed + 7 Windows-skipped, v0.11.33
+packaged before the 22:00 goal):
 
-- [x] Release packaged and published — v0.11.31 zip on Drive,
-  GitHub release page live, README download/install updated.
+- [x] Release packaged — v0.11.33 zip/notes/card/laptop sheet
+  on Drive, tag pushed, README download/install updated.
+  (GitHub release page for v0.11.33 follows the tag.)
 - [x] Morning screen, helper suggestions, status pills, WYSIWYG
   editor, web/YouTube research, ffmpeg media tools in the build.
 - [ ] **Neon final sign-off** — 0.11.32 verdict CONDITIONAL
@@ -105,8 +107,8 @@ LoRA weights; without access, run without the custom style pack
 
 
 1. **Download** the
-   [release zip from Google Drive](https://drive.google.com/file/d/1L6DdeoU5TIG9-ESJMhnBt_Ijgcthv3U8/view?usp=drivesdk)
-   (v0.11.31) — or clone this repo for main. **Unzip** it somewhere
+   [release zip from Google Drive](https://drive.google.com/file/d/1Ni71qzAp1SrZ4R91bbpYinQgeHlNhiEJ/view?usp=drivesdk)
+   (v0.11.33) — or clone this repo for main. **Unzip** it somewhere
    you own, e.g. `C:\Users\<you>\CETI-Jero-Terminal`. Keep the folder
    together; do not run it from inside the zip.
 2. **WebView2:** the app window needs Microsoft Edge WebView2
