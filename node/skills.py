@@ -339,6 +339,14 @@ def trial_run(root, name, actions=()):
     """Dry trial: validate + permission-check planned actions.
     Nothing executes, nothing is queued."""
     skill = get_skill(root, name)
+    if skill.get("tampered"):
+        # Grok P1: edited bytes never ride the old approval, not
+        # even for a dry trial. Jero re-approves reviewed bytes
+        # through approve_skill, or the skill stays disabled.
+        raise ValueError(
+            f"skill {name} is tampered (hash mismatch) — disabled; "
+            "trial and enable refused until Jero re-approves the "
+            "reviewed bytes")
     validate_skill(skill["name"], skill["description"], skill["body"],
                    skill["permissions"])
     plan = []

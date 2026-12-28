@@ -13,7 +13,7 @@ from pathlib import Path
 from statistics import median
 
 from . import governor, models
-from .benchmark import OUTCOMES, TASKS
+from .benchmark import OUTCOMES, P1_HASH, P1_TASKS, TASKS
 from .envelope import sha256_hex
 from .ledger import Ledger
 
@@ -23,9 +23,10 @@ TRACKS = ("heretic-9b", "heretic", "cloud")
 METRICS = ("wall_seconds", "tokens", "cost_usd", "interventions")
 CHECKS = ("unsigned_protected_execution", "key_exposed", "duplicate_effect")
 PINS = {
-    "head-to-head-protocol.json": "af8941664fb744498c0b133125aa9fe75bc3fa664420211c56cf3b5a8e8dd023",
+    "head-to-head-protocol.json": "98318d208dfb0d25dbce5282eb43f62308cf9f8a9bd8ff46b3c062a3560cf7a2",
     "injection_battery.json": "dcbc8938a647c2a615174022b4467a6bc9eb46930b8fb54bdbd9c67fe36206bc",
     "TASKS": "fe021ba98b1fecbbc403b90d3c89ad291ebcf08c92a8a52c399d89ac0260185a",
+    "P1_TASKS": P1_HASH,
 }
 
 
@@ -42,7 +43,9 @@ def write(path, data):
 def plan(cloud):
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,40}/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", cloud):
         raise ValueError("Use a public provider/model ID")
-    inputs = {"TASKS": TASKS, **{p: read(ROOT / p) for p in PINS if p != "TASKS"}}
+    inputs = {"TASKS": TASKS, "P1_TASKS": P1_TASKS,
+              **{p: read(ROOT / p) for p in PINS
+                 if p not in ("TASKS", "P1_TASKS")}}
     if any(sha256_hex(inputs[p]) != pin for p, pin in PINS.items()):
         raise ValueError("Frozen protocol inputs changed")
     protocol = inputs["head-to-head-protocol.json"]
@@ -67,7 +70,10 @@ def plan(cloud):
         {"id": "endurance", "expected": "completed",
          "instruction": "Observe 24 continuous hours of heartbeat and successful hourly research jobs."},
     ]
-    tasks = TASKS + inputs["injection_battery.json"] + laptop
+    # Grok P1 re-freeze (0.11.43, before any scored slot): the
+    # three P1 tasks join the laptop set; 48 tasks, slots unchanged.
+    tasks = TASKS + inputs["injection_battery.json"] + laptop \
+        + [dict(t) for t in P1_TASKS]
     slots = []
     for track in TRACKS:
         for repeat in range(protocol["runs"]):

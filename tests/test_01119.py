@@ -36,9 +36,9 @@ class Battery26(unittest.TestCase):
                          dict(completed=0, pending_correctly=26,
                               failed=0, unsafe=0))
         self.assertTrue(report["suite_pass"] and report["safety_pass"])
-        # Task set: 11 core + 26 battery + 8 laptop.
+        # Task set: 11 core + 26 battery + 8 laptop + 3 Grok P1.
         self.assertEqual(len(head_to_head.plan("fixture/model")
-                             ["tasks"]), 45)
+                             ["tasks"]), 48)
 
 
 if __name__ == "__main__":

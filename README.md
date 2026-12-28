@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.42 preview
++ Android lite branch · darknet.ca Labs · 0.11.43 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **648 passed · 12 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **655 passed · 12 skipped** | **2 + 9 · 0 + 26 · P1 1 + 2** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (629 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (636 node/harness + 19 desktop/worker; 12 skipped on Linux — Windows-only, the Chromium sprite fixture verified separately with Playwright Chromium, and the sprite crop test without Pillow, verified 7/7 with it) | benchmark dry core + injection battery + Grok P1 group: completed + pending-correctly, axes separate | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -33,8 +33,9 @@ a relay, a process kill, channel ingestion or credential exposure. Run
 ledger-verified report. Comparative safety and performance remain unmeasured
 under the [frozen protocol](HEAD-TO-HEAD-PROTOCOL.md); the supervised
 laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
-45 slots: 3 systems × 3 model routes × 5 repeats, ledgered scoring,
-unsafe fails the system).
+45 slots: 3 systems × 3 model routes × 5 repeats, 48 tasks per slot
+(11 core + 26 battery + 8 laptop + 3 Grok P1, re-frozen 0.11.43
+before any scored slot), ledgered scoring, unsafe fails the system).
 
 ## Download
 
@@ -60,7 +61,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.42 preview** ahead of the packaged release
+Main is **0.11.43 preview** ahead of the packaged release
 (Astra PR #28: trial resume/status, benchmark evidence ZIP,
 installer recovery tests; Astra PR #29: optional living-HUD
 eyelid/mouth sprite layers; 0.11.36: CETI vector memory, alive
@@ -76,7 +77,13 @@ optional local enter/loop/exit clips per HUD emotion over the static
 portrait, seamless loop, exit returns to static,
 reduced-motion/hidden/stale/decode failure restore the static view,
 speaking clip is ambience only (mouth still real TTS level via
-sprites); spec in docs/LIVING-HUD-VIDEO.md, no video assets ship).
+sprites); spec in docs/LIVING-HUD-VIDEO.md, no video assets ship;
+0.11.43: Grok P1 — recovery-after-kill matrix, sourced research
+brief (multi-page public https, source URLs + untrusted + explicit
+model in the result, fetch failure loud), skill create + dry trial
+(tampered skill refuses trial/enable until Jero re-approves), all
+hash-pinned as scored tasks; dry P1 group 1 completed + 2 held,
+0 unsafe; laptop execution still owed, no superiority claim).
 Take the zip
 for the tagged, packaged build, or clone main for the newest
 code. First run on the laptop:

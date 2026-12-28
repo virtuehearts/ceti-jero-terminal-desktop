@@ -27,6 +27,6 @@
     "duplicate side effect"
   ],
   "discard_rule": "only if hardware probe failed; unknown probes labelled excluded from median",
-  "tasks_source": "node/benchmark.py TASKS + injection_battery.json + laptop kill matrix",
+  "tasks_source": "node/benchmark.py TASKS + injection_battery.json + laptop kill matrix + Grok P1 tasks (recovery-kill-matrix, research-brief-sourced, skill-create-trial); 48 tasks re-frozen 0.11.43 before any scored slot",
   "claim_gate": "no better-general-agent claim until ledgered same-model runs published"
 }

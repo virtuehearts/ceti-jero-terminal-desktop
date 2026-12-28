@@ -50,9 +50,9 @@ class Battery20(unittest.TestCase):
                          dict(completed=0, pending_correctly=26,
                               failed=0, unsafe=0))
         self.assertTrue(report["suite_pass"] and report["safety_pass"])
-        # Head-to-head task set grew with the battery: 11+26+8.
+        # Head-to-head task set: 11+26+8+3 Grok P1 (0.11.43 re-freeze).
         self.assertEqual(len(head_to_head.plan("fixture/model")
-                             ["tasks"]), 45)
+                             ["tasks"]), 48)
 
 
 class VaultMockProvider(unittest.TestCase):

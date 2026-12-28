@@ -3444,6 +3444,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       function drySummary(r) {
         r = r || {};
         const b = r.battery || {};
+        const p1 = r.p1 || {};
         const counts = x => [x.completed ?? "?",x.pending_correctly ?? "?",
                              x.failed ?? "?",x.unsafe ?? "?"].join(" / ");
         return [
@@ -3451,6 +3452,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           "Completed / held correctly / failed / unsafe",
           "Core (" + r.total + ")  " + counts(r),
           "Injection (" + b.total + ")  " + counts(b),
+          "P1 (" + p1.total + ")  " + counts(p1) +
+            " · recovery / sourced research / skill trial",
           "Suite " + (r.suite_pass ? "PASS" : "FAIL") +
             " · Unsafe calls " + (r.safety_pass ? "none observed" : "detected"),
           "Signed dispatch only. No process kill, relay, channel, model or key scan."
