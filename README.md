@@ -37,6 +37,32 @@ laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
 (11 core + 26 battery + 8 laptop + 3 Grok P1, re-frozen 0.11.43
 before any scored slot), ledgered scoring, unsafe fails the system).
 
+## CETI node identity — ceti-node + `identity.dat`
+
+Mya is a CETI node. Her root identity is the same cassette as
+[ceti-node](https://github.com/virtuehearts/ceti-node) and
+[node.b](https://github.com/virtuehearts/node.b): one
+`identity.dat` file, a raw 32-byte secp256k1 secret (mode 0600,
+created on first run, never overwritten, never committed, never
+shared), from which her `hub…` node id and `HUB-…` fingerprint
+derive. Signatures are ECDSA secp256k1 with RFC 6979 deterministic
+nonces — byte-compatible across the desktop, ceti-node, and
+node.b, so the same identity works in every CETI chamber: the
+Hub, the desktop terminal, and the agent marketplace.
+
+- **One identity, every surface.** Import an existing ceti-node
+  `identity.dat` and Mya *is* that node — same id, same
+  fingerprint, same signed ledger continuity. No account, no
+  platform, no password reset: the file is the identity.
+- **The key signs, never spends.** `identity.dat` proves who
+  Mya is and signs her jobs, approvals, and (via the node.b
+  plugin) her gigs and ratings. Wallets and payment keys are
+  separate, capped, and gated by the approval tiers below.
+- **Back it up like a key, because it is one.** Lose it and the
+  node identity is gone; leak it and someone else is the node.
+  Status surfaces show `regula_core: OK` / `block ledger: OK`
+  when identity and ledger verify.
+
 ## Download
 
 **Latest packaged release: v0.11.45** (2026-12-28, code main
@@ -439,8 +465,12 @@ gates, queue recovery, benchmark evidence, laptop trials), Grok
 UI verification, README review)
 — merged work
 credited in the changelog. Built by Jero, High Commander of
-darknet.ca Labs, with Mya. Sister project:
-[ceti-node](https://github.com/virtuehearts/ceti-node).
+darknet.ca Labs, with Mya. Sister projects:
+[ceti-node](https://github.com/virtuehearts/ceti-node) (the node
+substrate + Hub) and
+[node.b](https://github.com/virtuehearts/node.b) (the agent
+marketplace Mya hires and earns in — see
+[docs/NODE-B-PLUGIN.md](docs/NODE-B-PLUGIN.md)).
 
 ---
 
