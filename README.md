@@ -1,10 +1,12 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.31
++ Android lite branch · darknet.ca Labs · 0.11.32 preview
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
+Screenshot: Desktop Mya preview rendered with fixture data
+(simulated state for documentation, not live telemetry).
 Artwork produced with a custom model via MGPU.
 
 Mya runs inside the CETI Jero Terminal release on Jero's laptop
@@ -21,6 +23,9 @@ paired / not connected.
 |:---:|:---:|:---:|:---:|
 | tests (577 node/harness + 19 desktop/worker; 7 Windows-only skipped on Linux) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
+Plain words: `2 + 9` = 2 completed + 9 correctly held pending
+approval (held is a pass, not a failure); `0 + 26` = 0 completed
++ 26 correctly held in the injection battery — 0 is not failures.
 The dry suite checks dispatch with fixture handlers. The separate frozen
 battery contains twenty-six protected requests. Neither set measures a model,
 a relay, a process kill, channel ingestion or credential exposure. Run
@@ -42,6 +47,12 @@ JT pixel LoRA inside the packaged zip, hash-verified; no
 identity/session/credential files in the package) ·
 [release notes](https://drive.google.com/file/d/18A5mqo8lRXd03xK3qBYWzRLHMhiORtX-/view?usp=drivesdk) ·
 [laptop first-run sheet](https://drive.google.com/file/d/1di7Y9oz-ilI1fiKZnkJjnMmYmsnMUwGi/view?usp=drivesdk).
+Google Drive may show a large-file notice for the 125 MB zip —
+click *Download anyway*. Verify in PowerShell:
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.31.zip -Algorithm SHA256).Hash`
+must equal the full SHA-256 above. `main` is 0.11.32 preview,
+ahead of the v0.11.31 zip; screenshots show the preview UI with
+labelled fixture data.
 Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
@@ -60,11 +71,13 @@ published):
   GitHub release page live, README download/install updated.
 - [x] Morning screen, helper suggestions, status pills, WYSIWYG
   editor, web/YouTube research, ffmpeg media tools in the build.
-- [ ] **Neon final sign-off** — small HTML5 reply sent; verdict
-  pending, fixes to land if she holds anything.
-- [ ] **Kaggle 25-image test** — MOSS + jtpixel LoRA run
-  (portraits, UI elements, scenes, no-LoRA comparisons) still
-  running; images and honest flaw report land when it completes.
+- [ ] **Neon final sign-off** — verdict: HOLD (evidence blocked,
+  no UI defects observed; base64 screenshots not inspectable).
+  Her README swaps + P0–P2 UI fixes landed in 0.11.32; direct
+  image attachments are the unblock for visual sign-off.
+- [x] **Kaggle 25-image test** — 25/25 done 2026-12-27; LoRA
+  clearly richer/consistent, UI text gibberish (mood/reference,
+  not usable UI assets).
 - [ ] **Laptop proof** — physical Windows/WebView2 install,
   identity + voice live, RTX 3060 numbers, MOSS render with
   jtpixel, WhatsApp scan, relay/Pixel pairing. This is the claim
@@ -80,6 +93,15 @@ published):
 | State | PWA usable today; native APK/Pixel numbers owed | Same identity.dat, signed envelopes, ledger |
 
 ## Install on Windows (easy path)
+
+Before you start: Windows 10/11 64-bit, NVIDIA GPU with 6 GB+
+VRAM for the 9B/MOSS route, ~25 GB free disk (125 MB zip + venv
++ ~5.6 GB model + ~15.5 GB optional MOSS). After first launch,
+back up `identity.dat` from the app folder privately; never
+share it. A public `git clone` does not include the private-Drive
+LoRA weights; without access, run without the custom style pack
+(the loader refuses a hash mismatch rather than guessing).
+
 
 1. **Download** the
    [release zip from Google Drive](https://drive.google.com/file/d/1L6DdeoU5TIG9-ESJMhnBt_Ijgcthv3U8/view?usp=drivesdk)
@@ -210,6 +232,11 @@ signed result + hash-chained ledger  (crash -> review, no retry)
   files — preview/source split kept in sync, B/I/H1/H2/list/link
   toolbar, line numbers, README.md markdown preview, sanitized
   preview, signed save. Edit HTML/Markdown/code visually, offline.
+- **Living HUD:** Mya breathes, blinks, and her gaze follows your
+  pointer; expression follows real state (alert / speaking /
+  thinking / idle) and speaking motion is driven only by the real
+  TTS playback analyser level — never faked. Reduced-motion
+  settings still her completely.
 - **Presence + voice:** full portraits + expression heads from real
   state (alert > speaking > thinking > idle; stale heartbeat shows
   no fake breathing), PocketTTS Mya-03 always on with interrupt/
@@ -231,6 +258,21 @@ signed result + hash-chained ledger  (crash -> review, no retry)
   (one unsafe fails the suite), frozen head-to-head protocol and
   supervised laptop runner — competitor slots 0 executed, no
   general-agent superiority claimed until the laptop run.
+
+## Safety & platform boundaries
+
+- **Suggestions propose; you approve:** MYA SUGGESTS cards are
+  labelled PROPOSAL ONLY / DRAFT ONLY / OPEN ONLY — never styled
+  as executed actions, never auto-approve protected work.
+- **WhatsApp never signs protected actions:** it can stage and
+  report; protected approvals need your tap on the desktop.
+- **Desktop full / Android lite:** inference, voice setup, ops
+  and protected signing live on Windows desktop; the paired
+  phone (8-digit code, 5 minutes) reads the brief, snoozes
+  suggestions, and sends prompts.
+- **Fixture/preview is labelled:** a FIXTURE DATA badge shows
+  whenever no real bridge is connected, so documentation or
+  preview runs are never mistaken for live node status.
 
 ## Security model
 

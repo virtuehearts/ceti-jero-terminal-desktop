@@ -1257,7 +1257,6 @@
       .helper-badge { font: bold 10px Consolas,monospace; padding:2px 4px;
         border:1px solid #83aeb5; color:#d0e9eb }
       .helper-badge[data-kind="DRAFT"] { color:#ffe3a3; border-color:#b69a5e }
-      .helper-badge[data-kind="PROPOSE"] { color:#8ff4c3; border-color:#5ea986 }
       .helper-label { flex-basis:100%; font-size:13px; line-height:1.25 }
       .helper-tools button { min-height:44px; min-width:44px }
       #morningHelper .helper-tools { justify-content:flex-end; margin-top:4px }
@@ -1340,6 +1339,51 @@
         .helper-card .why { margin:1px 0 2px; }
         #plainStatus { margin:3px 8px; }
       }
+      /* Living Mya HUD: breathing/blink/gaze/speaking from real state.
+         Speaking motion uses --voice-level from the real TTS analyser
+         only (0 when unavailable); no faked speech levels. */
+      :root { --gaze-x:0px; --gaze-y:0px; --gaze-r:0deg; --voice-level:0; }
+      .cc-mya-wrap, .presence-rail { position:relative; }
+      .cc-mya-wrap .cc-portrait, .presence-rail .cc-mya-head,
+      .presence-rail img.avatar {
+        transform:translate(var(--gaze-x),var(--gaze-y)) rotate(var(--gaze-r));
+        transition:transform .35s ease-out, filter .18s ease-out;
+        will-change:transform; }
+      @keyframes hud-breathe { 0%,100% { scale:1; } 50% { scale:1.016; } }
+      .cc-mya-wrap .cc-portrait { animation:hud-breathe 4.6s ease-in-out infinite;
+        transform-origin:50% 82%; }
+      .presence-rail .cc-mya-head { animation:hud-breathe 4.2s ease-in-out infinite;
+        transform-origin:50% 78%; }
+      .hud-blink .cc-portrait, .hud-blink .cc-mya-head {
+        filter:brightness(.9) saturate(.92); scale:1 .994; }
+      .cc-mya-wrap.speaking .cc-portrait {
+        filter:drop-shadow(0 0 calc(4px + var(--voice-level)*18px) rgba(57,255,156,.75));
+        translate:0 calc(var(--voice-level)*-4px); }
+      .presence-rail.speaking .cc-mya-head {
+        filter:drop-shadow(0 0 calc(3px + var(--voice-level)*14px) rgba(57,255,156,.8));
+        translate:0 calc(var(--voice-level)*-3px); }
+      .cc-mya-wrap.thinking .cc-portrait { filter:saturate(1.08); }
+      .cc-mya-wrap.alert .cc-portrait {
+        filter:drop-shadow(0 0 12px rgba(255,179,71,.65)); }
+      .hud-glow { position:absolute; inset:auto 12% 6% 12%; height:18px;
+        border-radius:50%; pointer-events:none; opacity:.35;
+        background:radial-gradient(ellipse,rgba(57,255,156,.5),transparent 70%);
+        animation:hud-breathe 4.6s ease-in-out infinite; }
+      .cc-mya-wrap.speaking .hud-glow { opacity:calc(.35 + var(--voice-level)*.6); }
+      @media (prefers-reduced-motion:reduce) {
+        .cc-mya-wrap .cc-portrait, .presence-rail .cc-mya-head, .hud-glow {
+          animation:none !important; transform:none !important; } }
+      body.reduced-motion .cc-portrait, body.reduced-motion .cc-mya-head {
+        animation:none !important; transform:none !important; }
+      /* Neon P0/P1/P2 */
+      #fixtureBadge { font:bold 11px Consolas,monospace; padding:3px 7px;
+        border:2px solid #ffd176; color:#1a1405; background:#ffd176; }
+      .helper-badge[data-kind="PROPOSE"] { color:#d0e9eb; border-color:#83aeb5;
+        background:#24343b; }
+      .helper-lock { grid-column:1/-1; font-size:11px; color:#ffd9a0;
+        padding:0 3px; }
+      #setupReopen { min-height:44px; }
+      .status-pill .pill-why { display:block; font-size:11px; opacity:.85; }
       .skill-row { border:1px solid var(--jt-screen-line,#3a5a63);
         border-left:4px solid #ffca75; padding:12px; margin:6px 0; }
 
@@ -1389,6 +1433,8 @@
         <div class="spacer"></div>
         <span class="jt98">JT-98</span><span class="jt98sub">NODE CONSOLE</span>
         <span class="jt98mock">MYA // DESKTOP SYSTEM</span>
+        <span id="fixtureBadge" hidden>FIXTURE DATA</span>
+        <button id="setupReopen" type="button" hidden>Setup</button>
         <select id="theme" aria-label="Workstation">
           <option value="sun">Theme: SUN</option>
           <option value="dec">Theme: DEC</option></select
@@ -1420,6 +1466,7 @@
             <li id="frVoice">Voice: checking…</li>
             <li id="firstRunIdentity">Node identity: checking… Back up identity.dat privately; never share it.</li>
           </ol>
+          <p class="meta"><button class="mini" id="frRecheck" type="button">Re-check</button> <button class="mini" id="frVoiceHelp" type="button">Voice setup help</button> <button class="mini" id="frCopyIdentity" type="button">Copy identity.dat path</button></p>
           <p class="meta">First step: type in NODE&gt; below to talk to Mya, or open Command deck. Nothing protected runs without your tap.</p>
         </div>
 
@@ -1428,6 +1475,7 @@
             <img class="cc-scene" id="ccScene" src="World/assets/logo-banner.webp" alt="Jero Terminal world" />
             <img class="cc-portrait" id="ccPortrait" src="assets/portrait/mya-standing.webp" alt="Mya, living in this system" />
 
+            <span class="hud-glow" aria-hidden="true"></span>
             <span class="cc-presence" id="ccPresence">● connecting</span>
             <p class="meta art-credit">Artwork produced with a custom model via MGPU</p>
           </div>
@@ -1491,6 +1539,7 @@
                 <input id="remoteText" placeholder="Remote job for the laptop workbench" autocomplete="off" />
                 <button class="enter" id="remoteSend">QUEUE</button>
                 <button class="enter" id="remotePair">PAIR PHONE</button>
+                <p class="meta">Desktop full vs Android lite: phone can read the brief, snooze/dismiss suggestions, send prompts. Protected approvals, model downloads and full ops stay on desktop. Code is 8 digits, valid 5 minutes.</p>
               </div>
               <div class="cc-out" id="remoteOut" role="status"></div>
             </details>
@@ -2198,6 +2247,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!d.dataset.wired) { d.dataset.wired = "1";
           d.onclick = () => { lsSet("firstRunDismissed", "1");
             fr.hidden = true; }; } })();
+      (() => { const fr=$("firstRun"), re=$("setupReopen");
+        const sync=()=>{ if(re) re.hidden = !(fr && fr.hidden); };
+        if(re) re.onclick=()=>{ lsSet("firstRunDismissed","0"); fr.hidden=false; sync(); go("home"); };
+        const d=$("firstRunDismiss"); if(d) d.addEventListener("click",()=>setTimeout(sync,0));
+        sync();
+        const rc=$("frRecheck"); if(rc) rc.onclick=()=>location.reload();
+        const vh=$("frVoiceHelp"); if(vh) vh.onclick=()=>go("voice");
+        const ci=$("frCopyIdentity"); if(ci) ci.onclick=async()=>{ try{ await navigator.clipboard.writeText("identity.dat (in the app folder — back up privately, never share)"); ci.textContent="Path copied"; }catch(e){ ci.textContent="identity.dat — app folder"; } };
+        if(!window.pywebview && !window.__CETI_API__) { const fb=$("fixtureBadge"); if(fb) fb.hidden=false; }
+      })();
       let helperDismissed = new Set(), helperKey = "", helperTimer;
       const helperInFlight = new Set();
       try {
@@ -2285,7 +2344,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           b.dataset.chip = chip.id;
           b.disabled = helperInFlight.has(chip.id);
           b.setAttribute("aria-keyshortcuts", String(index + 1));
-          const badge = el("span", kind, "helper-badge");
+          const badge = el("span", kind === "PROPOSE" ? "PROPOSAL ONLY" : kind === "DRAFT" ? "DRAFT ONLY" : "OPEN ONLY", "helper-badge");
           badge.dataset.kind = kind;
           b.append(el("kbd", "[" + (index+1) + "]", "helper-key"), badge,
             el("span", kind === "DRAFT" ? "Draft a research brief" : chip.label, "helper-label"));
@@ -2303,7 +2362,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           });
           x.className = "helper-dismiss";
           x.setAttribute("aria-label", "Dismiss suggestion: " + chip.label);
-          wrap.append(b, x, why); box.append(wrap);
+          wrap.append(b, x, why); if (kind === "PROPOSE") wrap.append(el("div", "Approve on desktop only — WhatsApp cannot sign protected actions.", "helper-lock")); box.append(wrap);
         });
       }
       function scheduleHelperWake() {
@@ -2368,6 +2427,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           b.onclick = () => { go(pill.target || "home"); $("n"+(pill.target || "home")).focus(); };
         });
         [...host.children].slice(pills.length).forEach(b=>b.remove());
+        { const fb=$("fixtureBadge"); if(fb && pills.some(p=>/\[fixture\]/i.test(p.label||""))) fb.hidden=false; }
       }
       let ccState = null;
       function renderSkills(skills) {
@@ -2852,11 +2912,42 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         lastWave = t;
         waveIdleDrawn = !VoiceWave.speaking;
+        if(window.__hudLevel)window.__hudLevel();
         VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
         VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
         VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
         requestAnimationFrame(waveLoop);
       })(0);
+      /* Living HUD: gaze follows pointer, blink timer, speaking level
+         from real analyser only. Reduced motion disables all. */
+      (() => {
+        const root=document.documentElement;
+        const calm=()=>document.body.classList.contains("reduced-motion") ||
+          matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let raf=0;
+        addEventListener("pointermove",e=>{
+          if(calm()||raf)return;
+          raf=requestAnimationFrame(()=>{ raf=0;
+            const x=(e.clientX/innerWidth-.5)*2, y=(e.clientY/innerHeight-.5)*2;
+            root.style.setProperty("--gaze-x",(x*4).toFixed(1)+"px");
+            root.style.setProperty("--gaze-y",(y*3).toFixed(1)+"px");
+            root.style.setProperty("--gaze-r",(x*.7).toFixed(2)+"deg");
+          });
+        },{passive:true});
+        (function blink(){
+          setTimeout(()=>{
+            if(!calm() && !document.hidden){
+              document.querySelectorAll(".cc-mya-wrap,.presence-rail")
+                .forEach(n=>n.classList.add("hud-blink"));
+              setTimeout(()=>document.querySelectorAll(".hud-blink")
+                .forEach(n=>n.classList.remove("hud-blink")),150);
+            }
+            blink();
+          },2400+Math.random()*3200);
+        })();
+        window.__hudLevel=()=>{ root.style.setProperty("--voice-level",
+          String(Math.min(1,VoiceWave.level||0).toFixed(3))); };
+      })();
       /* Presence rail + portrait follow the same real state as hero */
       setInterval(()=>{
         if(!ccState)return;
@@ -4327,7 +4418,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $(id).addEventListener("change", () => persist());
 
       window.addEventListener("pywebviewready", async () => {
-        api = window.pywebview.api;
+        api = window.pywebview.api; { const fb=$("fixtureBadge"); if(fb) fb.hidden=true; }
         state = {
           messages: {},
           queue: [],

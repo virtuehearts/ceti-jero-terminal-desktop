@@ -1,3 +1,17 @@
+## 0.11.32 preview (2026-12-27) — Neon review + living Mya HUD
+
+- Neon 0.11.31 verdict HOLD (evidence blocked, no UI defects
+  observed; README provisional B): applied her 5 README copy swaps
+  (full-hash verify + Drive large-file note, upfront requirements,
+  fixture caption, plain safety boundaries, benchmark legend) and
+  P0–P2 UI fixes: PROPOSAL ONLY badges + desktop-approval lock
+  note, permanent FIXTURE DATA badge without a real bridge,
+  first-run fix buttons + Setup reopen link, Desktop-full vs
+  Android-lite pairing cheat sheet.
+- Living Mya HUD: breathing, blink, pointer gaze, expression by
+  real state; speaking motion/glow driven only by the real TTS
+  analyser level; reduced-motion stills her.
+
 ## 0.11.31 preview (2026-12-27) — Neon conditional-hold fixes
 
 Neon verification of 0.11.28 (conditional hold) answered: quick-create
