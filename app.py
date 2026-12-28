@@ -435,9 +435,20 @@ def _benchmark_bundle(report):
 
 def memory_search(query):
     from node.memory_search import MemorySearch
+    from node.vector_memory import hybrid_recall
     ms = MemorySearch(NODE_ROOT)
-    return {"matches": ms.search(query), "snapshot": ms.snapshot(),
+    recall = hybrid_recall(NODE_ROOT, query)
+    return {"matches": recall["matches"], "mode": recall["mode"],
+            "recall_label": recall["label"],
+            "vector_status": recall["vector_status"],
+            "snapshot": ms.snapshot(),
             "promotion_queue": ms.promotion_queue()}
+
+def vector_memory_status():
+    from node.vector_memory import VectorMemory
+    from node.render_proof import queue_status
+    return {"vector": VectorMemory(NODE_ROOT).status(),
+            "render": queue_status(NODE_ROOT)}
 
 
 def vault_status():

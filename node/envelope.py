@@ -48,6 +48,7 @@ JOB_TYPES = (
     "web_research",
     "media_edit",
     "html_edit",
+    "memory_index",
 )
 
 # Cloud routes the desktop app already knows (v0.3 online routes).

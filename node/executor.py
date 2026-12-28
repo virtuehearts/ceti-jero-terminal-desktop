@@ -132,6 +132,7 @@ DEFAULT_HANDLERS = {
     "web_research": lambda e: {"dry_run": True, "would_call": "capabilities.run_web_research", "mode": e["payload"].get("mode", "search"), "vm": bool(e["payload"].get("vm"))},
     "media_edit": lambda e: {"dry_run": True, "would_call": "capabilities.run_media_edit", "op": e["payload"].get("op")},
     "html_edit": lambda e: {"dry_run": True, "would_call": "capabilities.run_html_edit", "path": e["payload"].get("path")},
+    "memory_index": lambda e: {"dry_run": True, "would_call": "vector_memory.index", "local_only": True},
     # publish / spend / destructive / custom have no handler in v1:
     # even with a Jero decision they need a wired handler first.
 }

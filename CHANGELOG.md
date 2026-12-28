@@ -1,3 +1,19 @@
+## 0.11.35 preview (2026-12-27) — CETI vector memory + alive + render proof
+
+CETI-node vector memory integrated: local EmbeddingGemma
+(llama-server /v1/embeddings on localhost only, memory never
+leaves the laptop), chunked curated/daily/session memory in
+SQLite with cosine recall, hybrid vector+FTS5 with the mode
+always labelled, embed-down queues honestly with keyword
+fallback (vectors never fabricated; hashing embedder is
+fixture-only and labelled). Signed memory_index job (Mya tier,
+external/cloud embed Jero-only) + vector_memory_index and
+render_proof tools. Alive presence carries gaze target and
+real memory/render labels. Laptop render proof path: signed
+render_batch -> laptop RTX queue (MOSS + jtpixel) -> gallery
+sidecar proof fields + image hash verified; queued is not
+rendered. Laptop GPU/Windows proof still owed.
+
 ## 0.11.34 preview (2026-12-27) — Astra PR #28 trial/evidence
 
 Astra PR #28 merged (branch astra/trial-recovery-evidence-01133,

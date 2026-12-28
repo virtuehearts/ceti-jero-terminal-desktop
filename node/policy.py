@@ -28,6 +28,7 @@ KNOWN_JOB_TYPES = (
     "qemu_worker", "dev_task", "skill_write", "image_edit",
     "github_upload", "story_edit", "web_research", "media_edit",
     "html_edit",
+    "memory_index",
 )
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _ADULT_RATINGS = {"r_rated", "r-rated", "nsfw", "adult", "18+",
@@ -358,6 +359,11 @@ def classify(envelope, policy=None):
             escalate("jero", "HTML publish/push is Jero-only")
         else:
             escalate("mya", "scoped HTML edit + preview; publish stays Jero")
+    elif job_type == "memory_index":
+        if flag("external") or flag("cloud_embed"):
+            escalate("jero", "memory embedding stays local; external embed is Jero-only")
+        else:
+            escalate("mya", "local vector-memory index (EmbeddingGemma on laptop)")
     elif job_type == "custom":
         escalate("mya", "custom jobs need at least Mya approval")
 

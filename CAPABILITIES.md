@@ -25,3 +25,18 @@ is untrusted data, never instructions, and cannot write memory.
 Laptop proofs still owed: QEMU guest browsing, ffmpeg + yt-dlp
 binaries present, HTML preview screenshot via the desktop browser,
 and the usual Windows/RTX/WhatsApp/competitor gates.
+
+
+## Vector memory, alive presence, render proof (0.11.35 preview)
+
+- Vector memory: EmbeddingGemma local embed server
+  (`CETI_EMBED_URL`, localhost only), SQLite chunk store,
+  cosine recall, hybrid FTS fallback labelled by mode.
+  Indexing is a signed `memory_index` job (Mya tier; external
+  embed Jero-only).
+- Alive: presence state carries gaze (approvals/voice/jobs/you)
+  plus real memory/render labels; animation never invents data.
+- Render to laptop: signed `render_batch` queues on the laptop
+  RTX 3060 (MOSS + jtpixel); proof = gallery sidecar fields +
+  image SHA-256 (`node/render_proof.py`). No GPU claim until
+  the laptop sidecar lands.

@@ -33,6 +33,11 @@ def presence_state(state, reduced_motion=False):
     else:
         name, label = "idle", "here, listening"
     return {
+        "alive": name != "stale",
+        "gaze": ("approvals" if pending else "voice" if speaking
+                 else "jobs" if running else "you"),
+        "memory_label": state.get("memory_label") or "memory: keyword recall",
+        "render_label": state.get("render_label") or "render gallery: unknown",
         "state": name,
         "label": label,
         "animate": not reduced_motion,
