@@ -1614,6 +1614,7 @@
               <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Run the dry benchmark first. Comparison and exports use the latest verified run.</p>
               <div class="cc-prompt">
                 <button class="enter" id="reviewRefresh">REVIEW QUEUE</button>
+                <button class="enter" id="longTasksRun">LONG TASKS</button>
                 <button class="enter" id="governorRefresh">GOVERNOR</button>
                 <button class="enter" id="benchmarkRun">BENCHMARK (DRY)</button>
                 <button class="enter" id="comparisonRun">HEAD-TO-HEAD</button>
@@ -1627,6 +1628,7 @@
                 <button class="enter" id="memoryRun">MEMORY SEARCH</button>
               </div>
               <div class="cc-out" id="opsOut" role="status"></div>
+              <div id="longTaskRows"></div>
               <div id="reviewRows"></div>
               <div id="comparisonRows"></div>
             </details>
@@ -3268,6 +3270,40 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!rows || !rows.length)
           box.textContent = "No review or pending rows.";
       }
+      function renderLongTasks(tasks) {
+        const box = $("longTaskRows"); box.textContent = "";
+        (Array.isArray(tasks) ? tasks : []).forEach(task => {
+          const line = document.createElement("div"); line.className = "meta";
+          line.textContent = task.tampered
+            ? `LONG TASK> ${task.task_id} checkpoint tampered — disabled, owner review`
+            : `LONG TASK> ${task.title} · ${task.completed_steps}/${task.total_steps} done · ` +
+              `last completed ${task.last_completed ? "step " + task.last_completed.step + " " + task.last_completed.job_type : "none"} · ` +
+              `next step ${task.next_step ? task.next_step.step + " " + task.next_step.job_type : "complete"} · ${task.state}`;
+          box.appendChild(line);
+          if (task.resumable) {
+            const b = document.createElement("button");
+            b.className = "enter";
+            b.textContent = "RESUME FROM STEP " + task.next_step.step + " (PROPOSAL ONLY)";
+            b.onclick = async () => {
+              const r = await opsCall("longTaskResume", {task_id: task.task_id});
+              if (r) {
+                $("opsOut").textContent = "LONG TASK> resumed from step " +
+                  r.resumed_from_step + ": " + r.proposed.length +
+                  " new signed proposal(s); nothing auto-run, protected steps pending for Jero.";
+                const fresh = await opsCall("longTasks");
+                if (fresh) renderLongTasks(fresh.tasks);
+              }
+            };
+            box.appendChild(b);
+          }
+        });
+        if (!tasks || !tasks.length)
+          box.textContent = "No long-task checkpoints yet.";
+      }
+      $("longTasksRun").onclick = async () => {
+        const r = await opsCall("longTasks");
+        if (r) renderLongTasks(r.tasks);
+      };
       $("reviewRefresh").onclick = async () => {
         const r = await opsCall("reviewList");
         if (r) renderReviewRows(r.rows);

@@ -1,3 +1,24 @@
+## 0.11.38 preview (2026-12-28) — Grok P0 long-task checkpoint/resume
+
+Grok improvement round (harness vs Muse / Dot, measured claim
+bar stated in advance; no rival code run) P0 implemented:
+`node/long_task.py` checkpoints a multi-step signed sequence after
+each successful step — procedure sequence hash + completed step
+index + signed result hash, atomic write, hash-chained to the
+previous checkpoint, tamper disables. Sequential recording only
+(out-of-order/duplicate step refused). Ops LONG TASKS shows last
+completed / next step; "Resume from step N (proposal only)"
+creates NEW signed proposals for the remainder only through
+ordinary policy tiers — nothing auto-runs, protected steps stay
+pending for Jero, and a second resume of the same checkpoint is
+refused so kill/restart cannot silently duplicate side effects.
+Acceptance test: kill after step 2 of 5, resume proposes only
+steps 3-5, ledger shows 2 checkpoints + 3 proposals, publish
+step tier jero/protected. Capture harness adds the Ops
+checkpoint screenshot (fixture-labelled). Grok credited.
+Laptop/Windows/RTX proof still owed; no "better than" claim
+until the frozen same-model laptop protocol is ledgered.
+
 ## 0.11.37 preview (2026-12-28) — Astra PR #30 trial evidence eligibility
 
 Astra PR #30 merged (branch astra/trial-evidence-eligibility,
