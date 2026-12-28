@@ -1,3 +1,34 @@
+## 0.11.42 preview (2026-12-28) — Emotion video loops, static fallback
+
+Jero: render each emotion as video, transition, return to static,
+use video loops. Optional local pack in assets/video/ (manifest v1,
+docs/LIVING-HUD-VIDEO.md + living-hud-video.schema.json): per HUD
+emotion (idle/standing, speaking/explaining, thinking/listening,
+alert/portrait-concerned) an optional enter clip plays once, the
+required loop repeats seamlessly, and an optional exit clip returns
+toward the static portrait before the next emotion. Static portrait
+always underneath; video fades in only once playable. Missing or
+invalid pack, decode/play failure, hidden tab, stale state, or
+reduced motion removes the video and restores the static view; a
+failed clip is not retried until restart. Speaking video is
+ambience only, never lip-sync — mouth movement remains sprite
+layers driven by the real TTS analyser level, drawn transparently
+over the video when both packs are installed. Loader
+(node/hud_video.py) enforces fixed filenames, WebM/MP4 magic,
+loop <=4 MiB, enter/exit <=2 MiB, pack <=24 MiB, size/sha256 pins,
+symlink/redirect refusal; local sprite/video packs are excluded
+from release zips. No video assets ship; render spec (seamless
+2-6s loop, <=1.5s transitions, matching static framing, no audio)
+is in the doc. Tests: tests/test_hud_video.py (6 new; loader,
+pins, magic, oversize/symlink, zip exclusion, Node DOM state
+machine enter->loop->exit->static). Capture harness now proves a
+synthetic fixture clip looping over the portrait and reduced-motion
+static fallback (23 shots, zero errors/overflow; fixture labelled,
+not shipped art). Packaged release remains v0.11.36; laptop
+Windows/WebView2 video proof still owed. Merged over 0.11.41
+(Neon anchors); combined tests 648 passed + 12 skipped
+(629 node/harness + 19 desktop/worker).
+
 ## 0.11.41 preview (2026-12-28) — Neon measured HUD anchors + sprite pack tool
 
 Neon measured eye/mouth anchors and 1:1 crop boxes for all 8

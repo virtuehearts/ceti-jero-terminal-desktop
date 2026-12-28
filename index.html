@@ -1375,6 +1375,16 @@
           animation:none !important; transform:none !important; } }
       body.reduced-motion .cc-portrait, body.reduced-motion .cc-mya-head {
         animation:none !important; transform:none !important; }
+      /* Emotion video over static portrait; removed when calm/stale. */
+      .cc-portrait-stage { position:relative; display:block; }
+      .cc-emotion-video { position:absolute; inset:0; width:100%;
+        height:100%; object-fit:contain; object-position:center;
+        pointer-events:none; opacity:0; transition:opacity .24s ease-out; }
+      .cc-emotion-video.on { opacity:1; }
+      .cc-portrait-stage canvas.cc-portrait { position:relative; z-index:2; }
+      @media (prefers-reduced-motion:reduce) {
+        .cc-emotion-video { display:none !important; } }
+      body.reduced-motion .cc-emotion-video { display:none !important; }
       /* Neon P0/P1/P2 */
       #fixtureBadge { font:bold 11px Consolas,monospace; padding:3px 7px;
         border:2px solid #ffd176; color:#1a1405; background:#ffd176; }
@@ -1544,7 +1554,7 @@
         <div class="cc-hero">
           <div class="cc-mya-wrap">
             <img class="cc-scene" id="ccScene" src="World/assets/logo-banner.webp" alt="Jero Terminal world" />
-            <img class="cc-portrait" id="ccPortrait" src="assets/portrait/mya-standing.webp" alt="Mya, living in this system" />
+            <span class="cc-portrait-stage" id="ccPortraitStage"><img class="cc-portrait" id="ccPortrait" data-sprite="portrait/standing" src="assets/portrait/mya-standing.webp" alt="Mya, living in this system" /></span>
 
             <span class="hud-glow" aria-hidden="true"></span>
             <span class="cc-presence" id="ccPresence">● connecting</span>
@@ -2510,7 +2520,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         { const fx=pills.some(p=>/\[fixture\]/i.test(p.label||"")); document.body.dataset.fixture = fx ? "1" : "0"; const fb=$("fixtureBadge"); if(fb && fx) fb.hidden=false; }
       }
       let ccState = null;
-      let lastHudUpdate = -Infinity, hudSprites;
+      let lastHudUpdate = -Infinity, hudSprites, hudVideo;
       function renderSkills(skills) {
         const list = $("skillsList");
         if (!list) return;
@@ -3043,7 +3053,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             const {image, canvas} = t;
             const key = image.dataset.sprite;
             const set = ready.get(key);
-            const frame = [key, eyes, mouth].join(":");
+            const frame = [key, eyes, mouth,
+              document.body?.dataset?.emotionVideo || "0"].join(":");
             if (!set || still || !image.complete || !image.naturalWidth) {
               if (canvas.isConnected) {
                 canvas.remove();
@@ -3060,7 +3071,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             }
             const ctx = canvas.getContext("2d");
             ctx.clearRect(0, 0, w, h);
-            ctx.drawImage(image, 0, 0);
+            const overVideo = image.id === "ccPortrait" &&
+              document.body?.dataset?.emotionVideo === "1";
+            if (!overVideo) ctx.drawImage(image, 0, 0);
             function layer(name, anchor) {
               const art = set.images[name];
               if (!art) return;
@@ -3102,14 +3115,114 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }};
       }
       /* HUD sprites end */
+      /* HUD video begin */
+      function installEmotionVideo(pack, calm, stale, onActive, doc) {
+        doc = doc || document;
+        if (!pack || !Object.keys(pack).length) return null;
+        const image = doc.getElementById("ccPortrait");
+        const stage = doc.getElementById("ccPortraitStage");
+        if (!image || !stage) return null;
+        const video = doc.createElement("video");
+        video.className = "cc-emotion-video";
+        video.muted = video.playsInline = true; video.preload = "auto";
+        video.setAttribute("aria-hidden", "true");
+        stage.append(video);
+        const failed = new Set();
+        let desired = image.dataset.sprite || "portrait/standing";
+        let active = null, phase = "static", generation = 0;
+        const clips = key => pack[key]?.clips || null;
+        function setOn(on) {
+          video.classList.toggle("on", !!on);
+          if (doc.body) doc.body.dataset.emotionVideo = on ? "1" : "0";
+          onActive?.(!!on);
+        }
+        function toStatic() {
+          generation++; active = null; phase = "static";
+          video.dataset.phase = phase; delete video.dataset.key;
+          try { video.pause(); } catch (e) {}
+          setOn(false);
+          try { video.removeAttribute("src"); video.load(); } catch (e) {}
+        }
+        function start(key, kind) {
+          const set = clips(key);
+          if (!set || !set[kind] || failed.has(key + ":" + kind)) return false;
+          const gen = ++generation;
+          active = key; phase = kind;
+          video.dataset.phase = kind; video.dataset.key = key;
+          video.loop = kind === "loop";
+          if (video.src !== set[kind]) video.src = set[kind];
+          try { video.currentTime = 0; } catch (e) {}
+          setOn(false);
+          let played;
+          try { played = video.play(); } catch (e) { fail(key, kind, gen); return true; }
+          if (played && played.catch) played.catch(() => fail(key, kind, gen));
+          return true;
+        }
+        function enterDesired() {
+          const set = clips(desired);
+          if (!set || failed.has(desired + ":loop")) { toStatic(); return; }
+          if (!start(desired, "enter")) start(desired, "loop");
+        }
+        function fail(key, kind, gen) {
+          if (gen !== undefined && gen !== generation) return;
+          failed.add(key + ":" + kind);
+          if (kind === "enter" && desired === key) start(key, "loop");
+          else if (kind === "exit") enterDesired();
+          else toStatic();
+        }
+        for (const ev of ["canplay", "playing"])
+          video.addEventListener(ev, () => { if (phase !== "static") setOn(true); });
+        video.addEventListener("error", () => {
+          if (active && phase !== "static") fail(active, phase);
+        });
+        video.addEventListener("ended", () => {
+          if (phase === "enter") start(active, "loop");
+          else if (phase === "exit") enterDesired();
+          else if (phase === "loop") start(active, "loop");
+        });
+        function paint() {
+          if (calm() || stale() || doc.hidden) {
+            if (phase !== "static") toStatic();
+            return;
+          }
+          if (phase === "exit") {
+            if (desired === active) start(active, "loop");
+            return;
+          }
+          if (active === desired && (phase === "enter" || phase === "loop")) return;
+          if (active && clips(active)?.exit &&
+              !failed.has(active + ":exit")) {
+            start(active, "exit");
+            return;
+          }
+          enterDesired();
+        }
+        if (doc.addEventListener) doc.addEventListener("visibilitychange", paint);
+        return {
+          paint,
+          setKey(key) { desired = key; paint(); },
+          setState(state) { desired = "portrait/" + ({idle:"standing",
+            speaking:"explaining", thinking:"listening",
+            alert:"portrait-concerned"})[state]; paint(); },
+          stop: toStatic,
+          state: () => ({desired, active, phase,
+                         on: video.classList.contains("on")}),
+          video,
+        };
+      }
+      /* HUD video end */
       /* Living HUD: gaze follows pointer, blink timer, speaking level
          from real analyser only. Reduced motion disables all. */
       (() => {
         const root=document.documentElement;
         const calm=()=>document.body.classList.contains("reduced-motion") ||
           matchMedia("(prefers-reduced-motion: reduce)").matches;
-        hudSprites = installSprites(/*HUD_PACK*/null, calm,
-          ()=>!ccState || ccState.stale || performance.now()-lastHudUpdate > 5000, VoiceWave);
+        const hudStale = ()=>!ccState || ccState.stale ||
+          performance.now()-lastHudUpdate > 5000;
+        hudVideo = installEmotionVideo(/*HUD_VIDEO_PACK*/null, calm, hudStale,
+          ()=>hudSprites?.paint());
+        window.__installEmotionVideo = installEmotionVideo;
+        hudSprites = installSprites(/*HUD_PACK*/null, calm, hudStale, VoiceWave);
         let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;
         const applyGaze=()=>{
           if(calm()){ root.style.setProperty("--gaze-x","0px");
@@ -3192,6 +3305,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             alert:"assets/portrait/mya-portrait-concerned.webp"};
           const cp=$("ccPortrait");if(cp)cp.src=portraits[st];
         }
+        hudVideo?.setState(st);
         hudSprites?.paint();
       },400);
       $("ccEnter").onclick = ccRun;

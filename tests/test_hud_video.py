@@ -1,0 +1,197 @@
+"""Emotion video pack: loader validation + JS state machine fixture.
+
+Clips here are container-magic fixtures only; no shipped video assets.
+"""
+import hashlib
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from node import hud_video as vid
+
+ROOT = Path(__file__).resolve().parents[1]
+WEBM = b"\x1a\x45\xdf\xa3" + b"fixture"
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"fixture"
+
+
+class VideoLoaderTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.folder = self.root / "assets/video"
+        self.folder.mkdir(parents=True)
+        self.item = dict(
+            target="portrait", expression="standing",
+            clips={kind: {"path": f"portrait-standing-{kind}.webm"}
+                   for kind in ("enter", "loop", "exit")})
+
+    def write(self, item=None):
+        for spec in (item or self.item)["clips"].values():
+            raw = MP4 if spec["path"].endswith(".mp4") else WEBM
+            (self.folder / spec["path"]).write_bytes(raw)
+        (self.folder / "manifest.json").write_text(
+            json.dumps(dict(version=1, sets=[item or self.item])))
+
+    def test_validation(self):
+        self.assertEqual(vid.validate(self.item), "portrait/standing")
+        loop_only = dict(self.item, clips={"loop": self.item["clips"]["loop"]})
+        self.assertEqual(vid.validate(loop_only), "portrait/standing")
+        for bad in (
+                dict(self.item, expression="unknown"),
+                dict(self.item, target="heads"),  # standing is portrait-only
+                dict(self.item, clips={"enter": self.item["clips"]["enter"]}),
+                dict(self.item, clips={"loop": {"path": "../loop.webm"}}),
+                dict(self.item, clips={"loop": {
+                    "path": "portrait-standing-loop.mov"}}),
+                dict(self.item, clips={"loop": {
+                    "path": "portrait-standing-loop.webm",
+                    "size": vid.LIMITS["loop"] + 1}}),
+                dict(self.item, clips={"loop": {
+                    "path": "portrait-standing-loop.webm", "sha256": "XYZ"}}),
+                dict(self.item, extra=True)):
+            with self.assertRaises(ValueError):
+                vid.validate(bad)
+
+    def test_load_and_fallback(self):
+        self.assertEqual(vid.load(self.root), {})  # absent dir: static
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(vid.load(self.root), {})  # manifest missing
+        self.write()
+        pack = vid.load(self.root)
+        clips = pack["portrait/standing"]["clips"]
+        self.assertEqual(set(clips), {"enter", "loop", "exit"})
+        self.assertTrue(all(v.startswith("data:video/webm;base64,")
+                            for v in clips.values()))
+
+    def test_pins_magic_and_mp4(self):
+        item = dict(self.item, clips={"loop": {
+            "path": "portrait-standing-loop.mp4", "size": len(MP4),
+            "sha256": hashlib.sha256(MP4).hexdigest()}})
+        self.write(item)
+        pack = vid.load(self.root)
+        self.assertTrue(pack["portrait/standing"]["clips"]["loop"]
+                        .startswith("data:video/mp4;base64,"))
+        for field, bad in (("size", 3), ("sha256", "0" * 64)):
+            item["clips"]["loop"][field] = bad
+            self.write(item)
+            with self.assertLogs(vid.LOG, "WARNING"):
+                self.assertEqual(vid.load(self.root), {})
+        # Wrong container magic rejects the whole pack.
+        item["clips"]["loop"] = {"path": "portrait-standing-loop.webm"}
+        self.write(item)
+        (self.folder / "portrait-standing-loop.webm").write_bytes(b"notwebm!")
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(vid.load(self.root), {})
+
+    def test_oversize_and_symlink_rejected(self):
+        self.write()
+        big = self.folder / "portrait-standing-loop.webm"
+        with big.open("wb") as fh:
+            fh.write(WEBM)
+            fh.truncate(vid.LIMITS["loop"] + 1)
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(vid.load(self.root), {})
+        self.write()
+        target = self.folder / "portrait-standing-enter.webm"
+        target.unlink()
+        try:
+            target.symlink_to(self.folder / "portrait-standing-loop.webm")
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(vid.load(self.root), {})
+
+    def test_release_zip_excludes_local_packs(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "package_release", ROOT / "tools/package_release.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for rel in ("assets/video/manifest.json",
+                    "assets/video/portrait-standing-loop.webm",
+                    "assets/sprites/manifest.json"):
+            self.assertFalse(mod._allowed(Path(rel), ()), rel)
+        self.assertTrue(mod._allowed(
+            Path("assets/portrait/mya-standing.webp"), ()))
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for DOM fixture")
+    def test_state_machine_dom_fixture(self):
+        source = (ROOT / "index.html").read_text("utf8")
+        script = source.split("/* HUD video begin */")[1] \
+            .split("/* HUD video end */")[0]
+        fixture = r"""
+const assert = require('node:assert/strict');
+class FakeVideo {
+  constructor(){ this.dataset={}; this.listeners={}; this.src='';
+    this.loop=false; this.paused=true; this.failPlay=false;
+    const classes=new Set();
+    this.classList={toggle:(c,on)=>on?classes.add(c):classes.delete(c),
+      contains:c=>classes.has(c), add:c=>classes.add(c),
+      remove:c=>classes.delete(c)}; }
+  setAttribute(){} removeAttribute(n){ if(n==='src') this.src=''; }
+  load(){} pause(){ this.paused=true; }
+  play(){ if(this.failPlay) return Promise.reject(Error('nope'));
+    this.paused=false; this.fire('canplay'); return Promise.resolve(); }
+  addEventListener(n,f){ (this.listeners[n] ||= []).push(f); }
+  fire(n){ (this.listeners[n]||[]).forEach(f=>f()); }
+}
+const image={dataset:{sprite:'portrait/standing'}};
+const stage={children:[], append(v){ this.children.push(v); }};
+const doc={hidden:false, body:{dataset:{}},
+  getElementById:id=>id==='ccPortrait'?image:stage,
+  createElement:()=>new FakeVideo(), addEventListener(){}};
+const pack={
+ 'portrait/standing':{clips:{enter:'data:,s-enter',loop:'data:,s-loop',exit:'data:,s-exit'}},
+ 'portrait/explaining':{clips:{loop:'data:,e-loop'}},
+ 'portrait/listening':{clips:{enter:'data:,l-enter',loop:'data:,l-loop'}}};
+let calm=false, stale=false;
+assert.equal(installEmotionVideo(null,()=>calm,()=>stale,null,doc), null);
+assert.equal(installEmotionVideo({},()=>calm,()=>stale,null,doc), null);
+const hud=installEmotionVideo(pack,()=>calm,()=>stale,null,doc);
+const v=hud.video;
+assert.equal(v.muted,true); assert.equal(v.playsInline,true);
+// enter -> loop, static underneath until canplay fades video in
+hud.setState('idle');
+assert.deepEqual([hud.state().phase, v.src, hud.state().on],
+                 ['enter','data:,s-enter',true]);
+v.fire('ended');
+assert.deepEqual([hud.state().phase, v.src, v.loop],
+                 ['loop','data:,s-loop',true]);
+// leave: exit plays, then next emotion loop (no enter clip there)
+hud.setState('speaking');
+assert.deepEqual([hud.state().phase, v.src], ['exit','data:,s-exit']);
+v.fire('ended');
+assert.deepEqual([hud.state().active, hud.state().phase, v.src],
+                 ['portrait/explaining','loop','data:,e-loop']);
+// no exit clip on explaining: direct crossfade to listening enter
+hud.setState('thinking');
+assert.deepEqual([hud.state().phase, v.src], ['enter','data:,l-enter']);
+v.fire('ended'); assert.equal(hud.state().phase,'loop');
+// missing emotion set: static fallback, video off
+hud.setState('alert');
+assert.deepEqual([hud.state().phase, hud.state().on,
+                  doc.body.dataset.emotionVideo], ['static',false,'0']);
+// reduced motion / stale / hidden each force static
+hud.setState('idle'); v.fire('ended'); assert.equal(hud.state().phase,'loop');
+calm=true; hud.paint(); assert.equal(hud.state().phase,'static');
+calm=false; hud.paint(); assert.equal(hud.state().phase,'enter');
+v.fire('ended'); stale=true; hud.paint();
+assert.equal(hud.state().phase,'static');
+stale=false; hud.paint(); v.fire('ended');
+doc.hidden=true; hud.paint(); assert.equal(hud.state().phase,'static');
+doc.hidden=false;
+// decode error on loop disables the set, no retry flicker
+hud.paint(); v.fire('ended'); assert.equal(hud.state().phase,'loop');
+v.fire('error'); assert.equal(hud.state().phase,'static');
+hud.paint(); assert.equal(hud.state().phase,'static');
+"""
+        subprocess.run(["node", "-"], input=script + fixture, text=True,
+                       check=True, timeout=10)
+
+
+if __name__ == "__main__":
+    unittest.main()

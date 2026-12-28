@@ -50,3 +50,7 @@ the measured canvas), `validate manifest.json` checks schema/loader
 rules plus size/sha256 pins, and `pin manifest.json` fills exact size
 and lowercase sha256 from the real layer files. Paint from the lossless
 masters on disk, never from re-encoded copies.
+
+Emotion video loops (enter/loop/exit over the static portrait) are
+specified in LIVING-HUD-VIDEO.md; sprite eye/mouth layers draw
+over the video when both packs are installed.

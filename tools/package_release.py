@@ -83,6 +83,8 @@ def _allowed(rel, lora_files=()):
     if rel.suffix.lower() not in _CODE_SUFFIXES \
             and _SECRET_STEM.search(rel.stem):
         return False
+    if parts[:2] in (("assets", "sprites"), ("assets", "video")):
+        return False  # local HUD art packs never ride a release zip
     if parts[0] == "loras":
         return str(rel) in lora_files
     if rel.suffix in EXCLUDE_SUFFIXES:

@@ -317,6 +317,77 @@ def main(argv):
                 page.wait_for_timeout(400)
                 shot(page, f"{tag}-18-long-task-checkpoint.png",
                      base + "OPS / LONG-TASK CHECKPOINT RESUME")
+                # Emotion video: synthetic fixture clip (canvas-generated,
+                # labelled) fades over the static portrait; reduced
+                # motion returns to the static view. No shipped assets.
+                page.evaluate("document.getElementById('nhome').click()")
+                page.wait_for_timeout(400)
+                vid = page.evaluate("""async () => {
+                  const c = document.createElement('canvas');
+                  c.width = 240; c.height = 360;
+                  const x = c.getContext('2d'); let t = 0;
+                  const draw = () => { t += 1;
+                    const g = x.createLinearGradient(0, 0, 0, 360);
+                    g.addColorStop(0, '#123a4a'); g.addColorStop(1, '#0a1a22');
+                    x.fillStyle = g; x.fillRect(0, 0, 240, 360);
+                    x.fillStyle = 'rgba(57,255,156,.55)';
+                    x.beginPath();
+                    x.arc(120, 150 + Math.sin(t / 6) * 8, 46, 0, 7); x.fill();
+                    x.fillStyle = '#b7f2f1'; x.font = '16px monospace';
+                    x.fillText('FIXTURE VIDEO', 58, 330); };
+                  draw();
+                  const stream = c.captureStream(12);
+                  const rec = new MediaRecorder(stream,
+                    {mimeType: 'video/webm'});
+                  const chunks = [];
+                  rec.ondataavailable = e => chunks.push(e.data);
+                  const done = new Promise(r => rec.onstop = r);
+                  rec.start();
+                  const iv = setInterval(draw, 80);
+                  await new Promise(r => setTimeout(r, 700));
+                  clearInterval(iv); rec.stop(); await done;
+                  const blob = new Blob(chunks, {type: 'video/webm'});
+                  const url = await new Promise(r => {
+                    const fr = new FileReader();
+                    fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+                  const hud = window.__installEmotionVideo(
+                    {'portrait/standing': {clips: {loop: url}}},
+                    () => document.body.classList.contains('reduced-motion'),
+                    () => false, null);
+                  window.__fixtureVideo = hud;
+                  hud.setState('idle');
+                  await new Promise(r => setTimeout(r, 900));
+                  return hud.state();
+                }""")
+                print(tag, "emotion video", vid)
+                if vid["phase"] != "loop" or not vid["on"]:
+                    errors.append(f"emotion video fixture not looping: {vid}")
+                page.evaluate(
+                    "document.getElementById('ccPortraitStage')"
+                    ".scrollIntoView({block:'center'})")
+                page.wait_for_timeout(300)
+                shot(page, f"{tag}-19-emotion-video-loop.png",
+                     base + "HOME / EMOTION VIDEO LOOP (SYNTHETIC FIXTURE)")
+                still = page.evaluate("""() => {
+                  document.body.classList.add('reduced-motion');
+                  window.__fixtureVideo.paint();
+                  const st = window.__fixtureVideo.state();
+                  const img = document.getElementById('ccPortrait');
+                  return {...st, portraitVisible:
+                    !!(img.offsetParent && img.naturalWidth)};
+                }""")
+                print(tag, "emotion video static", still)
+                if still["phase"] != "static" or still["on"] \
+                        or not still["portraitVisible"]:
+                    errors.append(
+                        f"emotion video static fallback failed: {still}")
+                shot(page, f"{tag}-20-emotion-video-static.png",
+                     base + "HOME / EMOTION VIDEO STATIC FALLBACK")
+                page.evaluate("""() => {
+                  document.body.classList.remove('reduced-motion');
+                  window.__fixtureVideo.video.remove();
+                  document.body.dataset.emotionVideo = '0';
+                }""")
                 # World scrolled to MGPU credit.
                 page.evaluate("document.getElementById('nworld').click()")
                 page.wait_for_timeout(500)
