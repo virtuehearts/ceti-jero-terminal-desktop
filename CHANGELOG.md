@@ -1,4 +1,15 @@
-## 0.11.36 preview (2026-12-27) — CETI vector memory + alive + render proof
+## 0.11.36 (2026-12-28) — packaged release: vector memory + alive + render proof
+
+Packaged 2026-12-28 at Jero's word: allowlist zip on Drive
+(125,608,665 bytes, 282 entries, sha256
+7b76356efa21e031cab2169381f36d7a2e9391cd2cafb9a1db5f1c41006de23c;
+JT pixel LoRA inside, hash-verified; no identity/session/
+credential files), release notes, laptop first-run sheet and
+results card on Drive, README download updated, tag v0.11.36.
+Tests on the packaged tree: 617 passed + 11 skipped
+(598 discover + 19 desktop/worker). Laptop proof still owed.
+
+### 0.11.36 preview (2026-12-27) — CETI vector memory + alive + render proof
 
 CETI-node vector memory integrated: local EmbeddingGemma
 (llama-server /v1/embeddings on localhost only, memory never

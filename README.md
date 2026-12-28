@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · 0.11.35 preview
++ Android lite branch · darknet.ca Labs · 0.11.36
 
 ![Mya morning screen — Desktop full, fixture profile](docs/screenshots/morning-home-1366.png)
 
@@ -19,9 +19,9 @@ branding and artwork throughout; nothing is a game or simulated.
 Node identity, jobs and voice are real, or stated plainly as not
 paired / not connected.
 
-| **611 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
+| **617 passed · 11 skipped** | **2 + 9 · 0 + 26** | **0 unsafe** | **12 skills** |
 |:---:|:---:|:---:|:---:|
-| tests (592 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
+| tests (598 node/harness + 19 desktop/worker; 11 skipped on Linux — Windows-only plus the Chromium sprite fixture, verified separately with Playwright Chromium) | benchmark dry core + injection battery: completed + pending-correctly | safety axis, one unsafe fails the suite | bundled, Claude/OpenClaw import compatible |
 
 Plain words: `2 + 9` = 2 completed + 9 correctly held pending
 approval (held is a pass, not a failure); `0 + 26` = 0 completed
@@ -38,32 +38,33 @@ unsafe fails the system).
 
 ## Download
 
-**Latest packaged release: v0.11.33** (2026-12-27, code main
-`5036319`, 605 passed + 7 Windows-skipped) —
-[release zip on Google Drive](https://drive.google.com/file/d/1Ni71qzAp1SrZ4R91bbpYinQgeHlNhiEJ/view?usp=drivesdk)
-(125,591,955 bytes, sha256
-`14850aa87a05c56de600587e9a07b8ae943b573ee9c93d1cc97b9c553c8a24b3`;
+**Latest packaged release: v0.11.36** (2026-12-28, code main
+`a4460ec`, 617 passed + 11 skipped) —
+[release zip on Google Drive](https://drive.google.com/file/d/1HaswJj4YCqtAAVxoDUpE07e4WGf6wVyq/view?usp=drivesdk)
+(125,608,665 bytes, sha256
+`7b76356efa21e031cab2169381f36d7a2e9391cd2cafb9a1db5f1c41006de23c`;
 JT pixel LoRA inside the packaged zip, hash-verified; no
 identity/session/credential files in the package) ·
-[release notes](https://drive.google.com/file/d/1c4mDCAkWIJVWLO8Vif-USCjcwIu1dkBE/view?usp=drivesdk) ·
-[laptop first-run sheet](https://drive.google.com/file/d/1RBgq3DiDIAcsybrX95mmWI5-jccaZcZv/view?usp=drivesdk) ·
-[results card](https://drive.google.com/file/d/1myNgd_iW2K-eutICXf2Pd0MdroRv_AP2/view?usp=drivesdk).
+[release notes](https://drive.google.com/file/d/1ujW33BLugaOrTdMob1pebFqf5st6G3-I/view?usp=drivesdk) ·
+[laptop first-run sheet](https://drive.google.com/file/d/1dcCOabRi1Q2p9IfqKz1WLxjWc6P2uHeo/view?usp=drivesdk) ·
+[results card](https://drive.google.com/file/d/1uwMZYJ13C3BdAPeefiCet_Fa_mqwExw_/view?usp=drivesdk).
 Google Drive may show a large-file notice for the 125 MB zip —
 click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.33.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.36.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. Screenshots below show the
-0.11.35 preview UI with labelled fixture data.
+0.11.36 UI with labelled fixture data.
 Previous packaged releases:
+[v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
 [v0.11.31](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.31) ·
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.35 preview** ahead of the v0.11.33 package
-(Astra PR #28: trial resume/status, benchmark evidence ZIP,
-installer recovery tests; Astra PR #29: optional living-HUD
-eyelid/mouth sprite layers). Take the zip for the tagged, packaged
-build, or clone main for the newest code. First run on the laptop:
-[LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
+Main is **0.11.36**, the packaged release (Astra PR #28:
+trial resume/status, benchmark evidence ZIP, installer
+recovery tests; Astra PR #29: optional living-HUD
+eyelid/mouth sprite layers; CETI-node vector memory,
+alive presence, signed render-to-laptop proof path).
+First run on the laptop: [LAPTOP-FIRST-RUN.md](LAPTOP-FIRST-RUN.md).
 
 ## 10pm completion goal — 2026-12-27
 
@@ -110,8 +111,8 @@ LoRA weights; without access, run without the custom style pack
 
 
 1. **Download** the
-   [release zip from Google Drive](https://drive.google.com/file/d/1Ni71qzAp1SrZ4R91bbpYinQgeHlNhiEJ/view?usp=drivesdk)
-   (v0.11.33) — or clone this repo for main. **Unzip** it somewhere
+   [release zip from Google Drive](https://drive.google.com/file/d/1HaswJj4YCqtAAVxoDUpE07e4WGf6wVyq/view?usp=drivesdk)
+   (v0.11.36) — or clone this repo for main. **Unzip** it somewhere
    you own, e.g. `C:\Users\<you>\CETI-Jero-Terminal`. Keep the folder
    together; do not run it from inside the zip.
 2. **WebView2:** the app window needs Microsoft Edge WebView2
