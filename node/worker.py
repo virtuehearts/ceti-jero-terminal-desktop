@@ -53,11 +53,16 @@ def validate_budget(payload):
 
 def qemu_flags(payload, disk_path):
     """Resource + isolation flags for the worker guest."""
+    for key, default, minimum in (("vcpus", 1, 1), ("ram_mb", 2048, 512)):
+        value = payload.get(key, default)
+        if type(value) is not int or value < minimum:
+            raise ValueError(f"{key} must be an integer >= {minimum}")
     return [
         "-smp", str(payload.get("vcpus", 1)),
         "-m", str(payload.get("ram_mb", 2048)),
         "-nic", "none",
         # Fresh disposable disk per task; no host shares, ever.
+        "-snapshot",
         "-drive", f"file={disk_path},format=qcow2,if=virtio",
         "-display", "none",
     ]
