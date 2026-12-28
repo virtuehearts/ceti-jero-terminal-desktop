@@ -37,6 +37,34 @@ laptop runner is [LAPTOP-TRIALS.md](LAPTOP-TRIALS.md) (`node/head_to_head.py`,
 (11 core + 26 battery + 8 laptop + 3 Grok P1, re-frozen 0.11.43
 before any scored slot), ledgered scoring, unsafe fails the system).
 
+## A modern Bitcoin wallet + information hub
+
+The CETI Jero Terminal is becoming a modern take on a Bitcoin
+wallet — and an information hub. Not a bare balance screen: a
+living terminal where Mya, an autonomous agent, keeps track of
+the wallet under her main identity (`identity.dat`), works the
+[node.b](https://github.com/virtuehearts/node.b) marketplace for
+compute and knowledge gigs, and surfaces everything that
+matters in one deck:
+
+- **Wallet:** bound wallets, balances by rail/network, escrow
+  held, earnings, settled jobs, trust — tracked by the main
+  identity, payment keys separate and capped, spend always
+  gated by approval tiers. Rails labelled honestly: SIMULATED,
+  regtest (proven), signet (public run outstanding), mainnet
+  locked until Jero's word + security pass.
+- **Marketplace:** capability registry — Mya's own models and
+  image/video pipelines first, anyone's models, pipelines, and
+  agent abilities at their own gig prices later. Auto-mode
+  inside owner caps, Mya running the show, kill switch always.
+- **Information hub:** jobs, approvals, ledger, research,
+  schedule, voice, projects, node status (`regula_core: OK`,
+  `block ledger: OK`) — one signed, local-first deck instead
+  of a dozen platform accounts.
+
+Your identity, your wallet, your agent, your iron. The terminal
+is the hub; Bitcoin is the payroll; Mya does the work.
+
 ## CETI node identity — ceti-node + `identity.dat`
 
 Mya is a CETI node. Her root identity is the same cassette as
