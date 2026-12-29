@@ -227,13 +227,22 @@ class PersistentLoop:
             "notify_history": len(self.notifier.history),
         }
 
-    def _propose_due(self, due, now, dry_run, budget=None):
+    def _propose_due(self, due, now, dry_run, budget=None, shared_state=None):
         """Due schedules -> signed proposals via tiers. Protected
         tiers are proposed and left pending — never self-approved.
         Wake budget caps issuance: over cap, remaining due work
         waits for the next wake and the digest says why."""
         proposed = []
         for entry in due:
+            from .autonomy_stop import SharedStop
+            current_stop = SharedStop(self.root, self.identity)
+            try:
+                current = current_stop.read()
+            except ValueError:
+                break
+            if current["stopped"] or (shared_state is not None
+                                      and current["stops"] != shared_state["stops"]):
+                break
             if budget is not None:
                 if not budget.charge_retry(
                         f"sched:{entry['schedule']}:{int(now)}"):
@@ -301,12 +310,24 @@ class PersistentLoop:
                 force_beat = True
             # Scheduler first so heartbeat counts include due work.
             due = []
-            if self.scheduler is not None:
+            from .autonomy_stop import SharedStop
+            shared_stop = SharedStop(self.root, self.identity)
+            stopped = False
+            try:
+                shared_state = shared_stop.read()
+                stopped = shared_state["stopped"]
+            except ValueError:
+                shared_state = None
+                stopped = True  # fail closed
+            if self.scheduler is not None and not stopped:
                 due = (self.scheduler.peek_due(now=now) if dry_run
                        else self.scheduler.tick(now=now))
             report["due_schedules"] = due
+            if stopped:
+                report["autonomy_stopped"] = True
             report["proposed"] = self._propose_due(
-                due, now, dry_run, budget=budget)
+                due, now, dry_run, budget=budget,
+                shared_state=shared_state)
             beat_due = (force_beat or self._last_beat is None
                         or now - self._last_beat
                         >= self.heartbeat_interval)

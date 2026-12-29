@@ -2199,12 +2199,27 @@ class Bridge:
         """Local owner UI only. No tool, remote or worker dispatch."""
         from node.autonomy import Writing
         try:
+            from node.autonomy_memory import ReadOnlyMemory
+            from node.autonomy_stop import DesktopChannel
             runner = Writing(NODE_ROOT, load_identity())
-            if command == "stop":
+            if command == "stop-all":
+                runner.shared.stop()
+            elif command == "release-all":
+                if window.create_confirmation_dialog(
+                        "Release shared autonomy stop",
+                        "Allow scheduled work to resume? Writing and general autonomy "
+                        "still need to be enabled separately.") is not True:
+                    raise ValueError()
+                runner.shared.release(DesktopChannel())
+            elif command == "stop":
                 runner.configure()
             elif command == "enable":
                 runner.configure(args["cap"])
             elif command == "queue":
+                from node.autonomy import CLOUD
+                if args["route"] != CLOUD:
+                    # Local writing only: private memory is not sent to cloud.
+                    runner.memory = ReadOnlyMemory(NODE_ROOT)
                 runner.queue(args["route"], args["brief"])
             elif command == "run":
                 if not _writing_lock.acquire(False):
@@ -2213,7 +2228,7 @@ class Bridge:
                     runner.run(args["id"], writing_reply)
                 finally:
                     _writing_lock.release()
-            elif command in ("approve", "recover", "discard"):
+            elif command in ("approve", "recover", "discard", "accept"):
                 t = runner.status()["task"]
                 if t["id"] != args["id"] or _writing_lock.locked():
                     raise ValueError()
@@ -2222,6 +2237,7 @@ class Bridge:
                                "The cloud service may select different models.",
                     "recover": "An interrupted call may have completed. Allow manual retry?",
                     "discard": "Discard this writing run and its saved text?",
+                    "accept": "Accept the final text saved after the stop?",
                 }[command]
                 if window.create_confirmation_dialog("Review writing run",
                         f'{question}\n{t["id"]} · {t["route"]} · max {t["limit"]} calls\n'

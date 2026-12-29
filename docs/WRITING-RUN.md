@@ -15,8 +15,9 @@ A lower budget is useful for stopping early to inspect the work.
 3. Queue the brief, then **Run / resume**. The three steps are outline,
    draft and final check. Output is inert text. No tool calls, publishing,
    spending, board actions or model-selected changes to policy.
-4. **Stop writing** prevents another step after the reserved call. It cannot
-   recall a request already sent. Enable and explicitly resume after checking
+4. **Stop writing** triggers the shared autonomy stop and prevents another step
+   after the reserved call. It cannot recall a request already sent. If it
+   happens during the final call, accept or discard the saved text. Enable and explicitly resume after checking
    the last answer. A provider error consumes a call and waits for you.
    The lower of the signed queue limit and current limit applies. If the
    original limit is exhausted, copy the work before discarding and requeue.
@@ -33,8 +34,14 @@ node-state/sysop-audit.log records events, counts, route and IDs, without
 the brief or answers. Audit append follows the state commit. A crash between
 the two can leave an audit gap. Refresh after a storage error.
 
-This switch applies to writing only. Existing proposal-only Long Tasks and
-SIM marketplace controls are separate. No payment rails participate.
+Stopping writing also stops general autonomy and scheduled work. Enabling
+writing enables writing only and releases the hold on the existing desktop
+scheduler; general autonomy must be enabled separately. Existing proposal-only
+Long Tasks and SIM marketplace controls are separate. No payment rails
+participate.
+
+Local desktop writing reads a bounded, trust-tagged snapshot of local memory
+as reference data. Cloud writing does not receive this memory.
 
 ## Reproduce
 

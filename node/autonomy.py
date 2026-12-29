@@ -6,6 +6,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
+from .autonomy_stop import SharedStop
 from .identity import verify
 
 STEPS = ("Outline a response", "Draft the response", "Check the draft and return the final text")
@@ -18,9 +19,11 @@ def _message(state):
 
 
 class Writing:
-    def __init__(self, root, identity):
+    def __init__(self, root, identity, memory=None):
         self.directory = root / "node-state"
         self.identity = identity
+        self.shared = SharedStop(root, identity)
+        self.memory = memory
 
     @contextmanager
     def transaction(self):
@@ -56,11 +59,15 @@ class Writing:
 
     def status(self):
         with self.transaction() as (s, _):
+            if self.shared.blocked(s):
+                s["enabled"] = False
             t = s["task"]
             if not t or t["state"] == "discarded":
                 tip = "Queue a brief to start." if s["enabled"] else "Choose a call limit and enable writing."
             elif t["state"] == "done":
                 tip = "Read the final text before sharing."
+            elif t["state"] == "review stopped result":
+                tip = "Stopped during the final call. Review and accept or discard the saved text."
             elif t["state"] == "running":
                 tip = "Call reserved. If interrupted, review before retrying."
             elif t["state"] == "approval":
@@ -78,22 +85,31 @@ class Writing:
     def configure(self, cap=None):
         if cap is not None and (type(cap) is not int or not 1 <= cap <= 8):
             raise ValueError("Expected 1 to 8 calls")
+        if cap is None:
+            self.shared.stop()
         with self.transaction() as (s, events):
             s["epoch"] += 1
             s["enabled"] = cap is not None
             if cap is not None:
                 s["cap"] = cap
+                self.shared.enable_loop(s)
             events.append("enabled" if s["enabled"] else "stop")
 
     def queue(self, route, brief):
         if route not in ROUTES or not isinstance(brief, str) or not 1 <= len(brief.strip()) <= 1600:
             raise ValueError("Invalid route or brief")
+        memory = []
+        if self.memory is not None:
+            from .autonomy_memory import bounded_recall
+            memory = bounded_recall(self.memory, brief)
         with self.transaction() as (s, events):
-            if not s["enabled"] or s["task"] and s["task"]["state"] not in ("done", "discarded"):
+            if not s["enabled"] or self.shared.blocked(s) or s["task"] and s["task"]["state"] not in ("done", "discarded"):
                 raise ValueError("Disabled or unfinished")
             task_id = secrets.token_hex(12)
             s["task"] = dict(id=task_id, route=route, brief=brief.strip(), calls=0,
                              limit=s["cap"], answers=[], state="approval" if route == CLOUD else "ready")
+            if memory:
+                s["task"]["memory"] = memory
             events.append("queued")
             return task_id
 
@@ -108,10 +124,13 @@ class Writing:
                 t["cloud_consent"] = True
             elif action == "recover" and t["state"] == "running":
                 t["state"] = "paused"
+            elif action == "accept" and t["state"] == "review stopped result":
+                t["state"] = "done"
             elif action == "discard" and t["state"] != "running":
                 t["state"] = "discarded"
                 t["answers"] = []
                 t["brief"] = ""
+                t.pop("memory", None)
             else:
                 raise ValueError("Review unavailable")
             s["epoch"] += 1
@@ -120,10 +139,14 @@ class Writing:
     def run(self, task_id, generate):
         """One reservation per attempt. Never resume an ambiguous call automatically."""
         epoch = None
+        stop_generation = None
         while True:
             with self.transaction() as (s, events):
                 t = s["task"]
+                shared = self.shared.read()
                 if (not t or t["id"] != task_id or not s["enabled"]
+                        or self.shared.blocked(s, shared)
+                        or stop_generation is not None and stop_generation != shared["stops"]
                         or t["state"] not in ("ready", "paused", "provider unavailable")
                         or t["route"] == CLOUD and not t.get("cloud_consent")
                         or epoch is not None and epoch != s["epoch"]):
@@ -132,6 +155,7 @@ class Writing:
                     events.append("cap")
                     return
                 epoch = s["epoch"]
+                stop_generation = shared["stops"]
                 t["calls"] += 1
                 t["state"] = "running"
                 events.append("reserved")
@@ -139,6 +163,9 @@ class Writing:
                 messages = [dict(role="system", content=STEPS[len(t["answers"])] +
                                  ". Return text only. No tools or external actions."),
                             dict(role="user", content=t["brief"])]
+                if t.get("memory"):
+                    from .autonomy_memory import memory_message
+                    messages.insert(1, memory_message(t["memory"]))
                 if t["answers"]:
                     messages.append(dict(role="user", content="Previous work:\n" + t["answers"][-1]))
             try:
@@ -151,12 +178,17 @@ class Writing:
                 t = s["task"]
                 if not t or (t["id"], t["calls"], t["state"]) != (task_id, attempt, "running"):
                     return  # superseded by explicit recovery
+                shared = self.shared.read()
+                stopped = (epoch != s["epoch"] or not s["enabled"]
+                           or shared["stops"] != stop_generation)
                 if answer is None:
                     t["state"] = "provider unavailable"
                 else:
                     t["answers"].append(answer)
                     t["state"] = ("done" if len(t["answers"]) == len(STEPS) else
-                                  "paused" if epoch != s["epoch"] or not s["enabled"] else "ready")
+                                  "paused" if stopped else "ready")
+                    if stopped and len(t["answers"]) == len(STEPS):
+                        t["state"] = "review stopped result"
                 events.append(t["state"])
                 if t["state"] != "ready":
                     return

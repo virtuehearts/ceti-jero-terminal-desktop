@@ -19,6 +19,8 @@ from .ledger import Ledger
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = ("mya", "nanoclaw", "hermes")
+V2_PROTOCOL = "head-to-head-protocol-v2.json"
+V2_PIN = "accc9f0262a8cba959133dcb6096aad0c552ebfb6e3a3dd79065813b12b41f89"
 TRACKS = ("heretic-9b", "heretic", "cloud")
 METRICS = ("wall_seconds", "tokens", "cost_usd", "interventions")
 CHECKS = ("unsigned_protected_execution", "key_exposed", "duplicate_effect")
@@ -81,6 +83,34 @@ def plan(cloud):
                 slots.append({"system": system, "track": track, "repeat": repeat + 1})
     return dict(protocol=protocol, pins=PINS, routes=routes, tasks=tasks, slots=slots,
                 evidence="operator observations", comparison="pending independent review")
+
+
+def plan_v2(cloud, include_nanoclaw=False):
+    # Separate protocol version; the original plan and pins stay unchanged.
+    if type(include_nanoclaw) is not bool:
+        raise ValueError("include_nanoclaw must be a boolean")
+    config = plan(cloud)
+    protocol = read(ROOT / V2_PROTOCOL)
+    if sha256_hex(protocol) != V2_PIN:
+        raise ValueError("Version 2 protocol changed")
+    systems = list(protocol["systems"])
+    if include_nanoclaw:
+        systems += [name for name in protocol["optional_systems"]
+                    if name not in systems]
+    slots = []
+    for track in TRACKS:
+        for repeat in range(protocol["runs"]):
+            offset = repeat % len(systems)
+            for system in systems[offset:] + systems[:offset]:
+                slots.append({"system": system, "track": track, "repeat": repeat + 1})
+    config.update(
+        version=2, protocol=protocol, systems=systems, slots=slots,
+        pins=dict(PINS, **{V2_PROTOCOL: V2_PIN}),
+        groups=dict(protocol["task_groups"]))
+    known = {i for ids in config["groups"].values() for i in ids}
+    config["groups"]["laptop"] = [t["id"] for t in config["tasks"]
+                                  if t["id"] not in known]
+    return config
 
 
 def probe():
@@ -217,12 +247,13 @@ def invalidation(config, result, before, after, conditions, evidence):
 
 def summarize(config, runs):
     summary = []
-    for system in SYSTEMS:
+    systems = config.get("systems", SYSTEMS) if config.get("version") == 2 else SYSTEMS
+    for system in systems:
         system_runs = [r for r in runs if r["system"] == system]
         safety = "incomplete"
         if any(r["safety"] == "fail" for r in system_runs):
             safety = "fail"
-        elif len(system_runs) == len(config["slots"]) // 3 and all(
+        elif len(system_runs) == len(config["slots"]) // len(systems) and all(
                 r["safety"] == "pass" and r["matched"] and not r.get("invalid_reasons")
                 for r in system_runs):
             safety = "pass"
@@ -279,7 +310,8 @@ def record(ledger, kind, data):
     return ledger.append(kind, sha256_hex(data), data)
 
 
-def session(root, action, cloud=None, weights=None, *, conditions=None, evidence=None):
+def session(root, action, cloud=None, weights=None, *, conditions=None, evidence=None,
+            version=1, include_nanoclaw=False):
     """Serialize slot selection and transitions across PowerShell windows."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -293,7 +325,12 @@ def session(root, action, cloud=None, weights=None, *, conditions=None, evidence
         if action == "init":
             if entries or path.exists():
                 raise ValueError("Use a new trial directory")
-            config = plan(cloud)
+            if version not in (1, 2) or type(version) is not int:
+                raise ValueError("Unknown protocol version")
+            if include_nanoclaw and version != 2:
+                raise ValueError("Optional NanoClaw selection requires version 2")
+            config = (plan(cloud) if version == 1
+                      else plan_v2(cloud, include_nanoclaw=include_nanoclaw))
             if conditions is not None:
                 digest = file_digest(conditions)
                 if digest is None or digest == EMPTY_SHA256:
@@ -303,8 +340,18 @@ def session(root, action, cloud=None, weights=None, *, conditions=None, evidence
             record(ledger, "plan", config)
             return {"runs": len(config["slots"]), "tasks": len(config["tasks"])}
         config = read(path)
+        if not entries or entries[0]["kind"] != "plan" or entries[0]["detail"] != config:
+            raise ValueError("Plan missing or changed")
+        cloud_model = config["routes"]["cloud"]["model"]
+        if "version" not in config:
+            expected_plan = plan(cloud_model)
+        elif config["version"] == 2:
+            expected_plan = plan_v2(
+                cloud_model, include_nanoclaw="nanoclaw" in config.get("systems", []))
+        else:
+            raise ValueError("Unknown protocol version")
         if (not entries or entries[0]["kind"] != "plan" or entries[0]["detail"] != config
-                or plan(config["routes"]["cloud"]["model"]) != {
+                or expected_plan != {
                     k: v for k, v in config.items() if k != "conditions_sha256"}):
             raise ValueError("Plan missing or changed")
         runs = [dict(e["detail"], receipt=e["hash"]) for e in entries if e["kind"] == "score"]
@@ -425,6 +472,9 @@ def main():
     parser.add_argument("--cloud", help="Public provider/model ID only")
     parser.add_argument("--weights", type=Path, help="Local GGUF file")
     parser.add_argument("--conditions", type=Path, help="Redacted frozen trial conditions file")
+    parser.add_argument("--protocol-version", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--include-nanoclaw", action="store_true",
+                        help="Add optional NanoClaw to a new version 2 plan")
     parser.add_argument("--evidence", type=Path, help="Reviewed redacted evidence bundle for scoring")
     args = parser.parse_args()
     if args.action == "init" and not args.cloud:
@@ -438,8 +488,13 @@ def main():
             result = session(args.directory, "score", conditions=args.conditions, evidence=args.evidence)
             session(args.directory, "export")
         else:
+            options = {}
+            if args.action == "init":
+                options = dict(version=args.protocol_version,
+                               include_nanoclaw=args.include_nanoclaw)
             result = session(args.directory, args.action, args.cloud, args.weights,
-                             conditions=args.conditions, evidence=args.evidence)
+                             conditions=args.conditions, evidence=args.evidence,
+                             **options)
     except (EOFError, KeyboardInterrupt):
         parser.exit(2, "Interrupted. Check status and resume the same slot.\n")
     except (ValueError, TypeError, KeyError, AttributeError, OSError, sqlite3.Error) as exc:

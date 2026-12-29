@@ -76,7 +76,15 @@ def run_once(root, identity, transport, ledger=None, goal=None,
             pending += 1
         else:
             queued += 1
-    due = scheduler.tick(now=now, dry_run=dry_run) if scheduler else []
+    due = []
+    if scheduler:
+        from .autonomy_stop import SharedStop
+        try:
+            stopped = SharedStop(root, identity).read()["stopped"]
+        except ValueError:
+            stopped = True
+        if not stopped:
+            due = scheduler.tick(now=now, dry_run=dry_run)
     ledger_ok = None  # unknown until a ledger is supplied+verified
     if ledger is not None:
         ledger_ok, _ = ledger.verify()

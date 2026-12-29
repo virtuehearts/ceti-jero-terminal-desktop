@@ -1769,6 +1769,7 @@
                   <button class="enter" data-wr="approve">REVIEW CLOUD</button>
                   <button class="enter" data-wr="recover">REVIEW INTERRUPTION</button>
                   <button class="enter" data-wr="run">RUN / RESUME</button>
+                  <button class="enter" data-wr="accept" hidden>ACCEPT RESULT</button>
                   <button class="enter" data-wr="discard">DISCARD</button>
                 </div>
                 <div id="wrText" tabindex="0" aria-label="Saved brief and results"></div>
@@ -4211,7 +4212,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             const canRun = s.enabled && t.calls < Math.min(s.cap, t.limit) &&
               ["ready", "provider unavailable", "paused"].includes(t.state);
             const visible = { run: canRun, approve: t.state === "approval",
-              recover: t.state === "running" && !wrBusy, discard: t.state !== "running" };
+              recover: t.state === "running" && !wrBusy, accept: t.state === "review stopped result", discard: t.state !== "running" };
             $("wrActions").querySelectorAll("button").forEach(b => b.hidden = !visible[b.dataset.wr]);
           }
         } catch (e) {

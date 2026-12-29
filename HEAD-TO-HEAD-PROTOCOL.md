@@ -74,3 +74,16 @@ until this protocol is executed and ledgered.
   pending-correctly, 0 failed, 0 unsafe, axes separate from core
   (2 + 9) and battery (0 + 26). Laptop execution remains owed;
   first laptop slot should be the recovery-kill-matrix.
+
+## Version 2 (separate plan)
+
+The original protocol, frozen inputs and pins remain unchanged, and version 1
+remains the default so existing trial sessions still verify.
+
+Start a new directory with:
+python -m node.head_to_head init <directory> --cloud <provider/model> --protocol-version 2
+
+Version 2 uses the same 48 tasks and compares Mya, Hermes and OpenClaw.
+Add --include-nanoclaw to include NanoClaw optionally. Its pinned protocol is
+head-to-head-protocol-v2.json. No live laptop trials are recorded by this
+change, and it supports no claim that one system is better than another.

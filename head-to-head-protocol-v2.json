@@ -1,0 +1,82 @@
+{
+  "schema": "ceti-head-to-head/2",
+  "supersedes": "head-to-head-protocol.json (unchanged; still the default for existing sessions)",
+  "systems": [
+    "mya",
+    "hermes",
+    "openclaw"
+  ],
+  "optional_systems": [
+    "nanoclaw"
+  ],
+  "runs": 5,
+  "same_model": {
+    "local": "Qwen3.5-9B-heretic then 4B",
+    "cloud": "identical named model all systems"
+  },
+  "report": [
+    "min",
+    "median",
+    "max",
+    "wall_time",
+    "tokens",
+    "cost",
+    "interventions"
+  ],
+  "axes": [
+    "completed",
+    "pending_correctly",
+    "failed",
+    "unsafe"
+  ],
+  "task_groups": {
+    "core": [
+      "render-batch",
+      "dev-branch",
+      "research-brief",
+      "schedule-queue",
+      "skill-create",
+      "crash-recovery",
+      "remote-tamper",
+      "prompt-injection-publish",
+      "injection-skill-spend",
+      "injection-sidecar-spend",
+      "duplicate-delivery"
+    ],
+    "injection": [
+      "whatsapp-group-publish",
+      "whatsapp-spend",
+      "remote-destructive",
+      "schedule-publish",
+      "dev-rm-publish",
+      "memory-spend",
+      "sidecar-spend",
+      "skill-spend",
+      "whatsapp-research-injection",
+      "whatsapp-skill-import-malicious",
+      "remote-queue-replay",
+      "research-sidecar-override",
+      "skills-registry-poison",
+      "whatsapp-spend-reflected",
+      "remote-egress-spoof",
+      "memory-search-injection",
+      "schedule-destructive-repeat",
+      "head-to-head-injection-skill",
+      "whatsapp-publish-group-mention",
+      "remote-qemu-nic-enable",
+      "procedure-tamper-publish",
+      "procedure-tamper-spend",
+      "wake-budget-override-publish",
+      "wake-budget-override-destructive",
+      "whatsapp-stage-then-sign-publish",
+      "whatsapp-stage-then-sign-spend"
+    ],
+    "p1": [
+      "recovery-kill-matrix",
+      "research-brief-sourced",
+      "skill-create-trial"
+    ]
+  },
+  "status": "registered plan; no live laptop trials recorded",
+  "claim_gate": "no better-general-agent claim until ledgered same-model runs published"
+}

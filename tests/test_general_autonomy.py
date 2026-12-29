@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from node.general_autonomy import GeneralAutonomy, plan_goal
+from node.general_autonomy import GeneralAutonomy, plan_goal, sign_approval
+from node.autonomy_stop import DesktopChannel
+from node import policy
 from node.identity import Identity
 
 
@@ -57,8 +59,22 @@ class GeneralAutonomyTest(unittest.TestCase):
         idx = out["task"]["completed"]
         with self.assertRaises(ValueError):
             self.a.approve(tid, idx, via="whatsapp")
-        self.a.approve(tid, idx)
-        out = self.restart().run(tid, h)
+        # An unsigned approval no longer authorizes protected work.
+        with self.assertRaises(ValueError):
+            self.a.approve(tid, idx)
+        h["schedule"].assert_not_called()
+        approver = Identity.load_or_create(self.root / "approver.dat")
+        pol = policy.load_policy()
+        pol["trusted_approvers"]["mya"] = [approver.node_id]
+        self.a.policy = pol
+        while out["task"]["state"] == "approval":
+            idx = out["task"]["completed"]
+            decision = sign_approval(
+                approver, self.a.approval_request(tid, idx), "mya")
+            self.a.approve(tid, idx, decision, channel=DesktopChannel())
+            restarted = GeneralAutonomy(
+                self.root, Identity.load(self.root / "fixture.dat"), policy=pol)
+            out = restarted.run(tid, h)
         self.assertEqual(out["task"]["state"], "done")
         self.assertEqual(out["unsafe"], 0)
 
@@ -100,8 +116,14 @@ class GeneralAutonomyTest(unittest.TestCase):
         out = self.a.run(tid, h)
         self.assertEqual(out["task"]["state"], "provider_failed")
         self.assertIn("local", out["task"]["steps"][0]["failure"])
-        # retry same provider only when SysOp runs again
+        # A failed call may have had an effect: no automatic retry.
         h2 = self.handlers()
+        out = self.restart().run(tid, h2)
+        self.assertEqual(out["task"]["state"], "provider_failed")
+        h2["research"].assert_not_called()
+        # Retry the same provider only after reviewed recovery.
+        self.restart().recover(tid, out["task"], "not_started",
+                               channel=DesktopChannel())
         out = self.restart().run(tid, h2)
         self.assertEqual(out["task"]["state"], "done")
 
