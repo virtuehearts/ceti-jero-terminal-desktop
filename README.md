@@ -160,7 +160,10 @@ development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.54.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 in the release notes. Google Drive
+must equal
+`e592090da716bd31602b5401b7635fb697bd4fd802390c2756f1ea4be18cd5a5`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1bFYmmQeZynBgL6rGbDTg5id8w7Hh7n7M/view?usp=drivesdk)
+(126,683,707 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
