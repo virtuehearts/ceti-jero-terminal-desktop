@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.52
++ Android lite branch · darknet.ca Labs · packaged v0.11.53
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,13 +131,15 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.52** (2026-12-29,
-734 passed + 2 environment-dependent failures + 12 skipped;
-the 2 failures expect the JT pixel LoRA absent, it is present
-and hash-verified in this packaging tree) — Astra PR #34-36:
-SIM scan guard, CI green, signed writing checkpoints, kill/caps
-persistent, parked approvals, dry benchmark 40/40 unsafe 0.
-Previous v0.11.51 Neon P0 fixes, v0.11.50: — command center first: Mya agent +
+**Latest packaged release: v0.11.53** (2026-12-29,
+786 passed + 12 skipped, 0 failed; 767 discover + 19
+desktop/worker) — PR #37 general autonomy plus drkkrobot
+autonomy controls: signed trusted approvals per protected
+step, idempotent recovery, shared stop/caps, autonomy queue,
+head-to-head protocol v2. No superiority claim; real handler
+wiring and laptop proof owed.
+Previous v0.11.52 Astra PR #34-36, v0.11.51 Neon P0 fixes,
+v0.11.50: — command center first: Mya agent +
 local LLM, jobs/approvals queue leading the deck, MODELS //
 ON THIS IRON (Qwen heretic + MOSS-Image), RENDERS, then
 marketplace/board inside. Mya motion upgrade (Astra PR #33:
@@ -153,13 +155,14 @@ Google Drive: [release zip](https://drive.google.com/file/d/167AcxX0lth75sQCEWmQ
 (126,593,828 bytes, sha256
 `7f9d859a85b55315b47be19b6226c70e153ac6eff22572cad025a2cf984a7e62`).
 Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.52.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.53.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
 data.
 Previous packaged releases:
+[v0.11.52](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.52) ·
 [v0.11.51](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.51) ·
 [v0.11.50](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.50) ·
 [v0.11.49](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.49) ·
@@ -172,7 +175,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.52 packaged** — command center first (jobs
+Main is **0.11.53 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

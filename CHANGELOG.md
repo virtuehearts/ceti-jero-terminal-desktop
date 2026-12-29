@@ -1,3 +1,23 @@
+## 0.11.53 (2026-12-29) — PR #37 + drkkrobot autonomy controls
+
+PR #37: general autonomy beyond writing — planner signed
+proposals (research/schedule/skill/tool/code/render/board),
+caps, checkpoint/kill/park (Grok/drkkrobot spec).
+drkkrobot autonomy controls: signed trusted approval per
+protected step, idempotent execution + signed journal +
+reviewed recovery, shared persistent stop/caps across
+writing/general/scheduler/queue, read-only signed-dispatch
+adapter, bounded trust-tagged memory, persistent autonomy
+queue, head-to-head protocol v2 (Mya/Hermes/OpenClaw,
+NanoClaw optional; v1 default unchanged). SIM sats, signet
+first, mainnet locked, identity signs never spends.
+Tests 786 passed + 12 skipped, 0 failed (767 discover +
+19 desktop/worker). Honest gaps: desktop does not yet
+instantiate GeneralAutonomy or attach real handlers, queue
+is caller-ticked, stop is cooperative; laptop
+Windows/WebView2/motion/voice/RTX proof and same-model
+head-to-head owed. No superiority claim.
+
 ## 0.11.52 (2026-12-29) — Astra PR #34-36 harness/autonomy
 
 Astra PR #34: SIM scan checkpoint guard, signed reviews, Mya
