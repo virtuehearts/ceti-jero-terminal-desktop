@@ -144,7 +144,7 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Release zip on
-Google Drive: link added here after upload (parent)
+Google Drive: [release zip](https://drive.google.com/file/d/17BA3kMXv718ltSdJ0gE3n2k5CZSZrkAG/view?usp=drivesdk)
 (126,574,093 bytes, sha256
 `9817fbe8b63ddd502156174d4870eeb7daace67966c7464e70c3cb38c8d5ea63`).
 Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
