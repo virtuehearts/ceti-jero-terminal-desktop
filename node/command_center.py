@@ -464,6 +464,7 @@ def panels(state):
 # Jero Terminal world artwork is the visual soul (v0.3 build assets).
 # Panels carry scene art headers; function stays a real system.
 PANEL_ART = {
+    "mya-home": "World/assets/memorytree.webp",
     "machines": "World/assets/city.webp",
     "jobs": "World/assets/relay.webp",
     "models": "World/assets/memorytree.webp",
