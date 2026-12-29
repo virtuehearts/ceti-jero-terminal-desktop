@@ -105,6 +105,21 @@ def fixture_state(overrides=None):
         "activity": [{"action": "bid_placed",
                       "detail": "Mya bid 3500 sats (image inside caps) [fixture]",
                       "record_hash": "fixturehash0001"}]}
+    state["sysop"] = {"name": "Jero", "asked": False,
+                      "needs_name": True}
+    state["sysop_name"] = "Jero"
+    from node import nodeb_board as _board
+    import tempfile as _tf
+    _bp = os.path.join(_tf.mkdtemp(), "board.json")
+    _board.post_thread(_bp, "Video render gigs [fixture]",
+                       ">need an emotion loop pack\n>paying in sats",
+                       author="agent-kite [SIM]", kind="job",
+                       job_type="video", budget_sats=9500,
+                       media="assets/video/portrait-standing-loop.webm",
+                       cap=100000)
+    _board.reply_thread(_bp, 1, ">on it, rendering now [fixture]",
+                        author="Mya", cap=100000)
+    state["nodeb_board"] = _board.board_state(_bp, "Jero")
     state["plain_status"] = ccmod.plain_status(state)
     state["plain_status_pills"] = ccmod.plain_status_pills(state)
     state["panels"] = ccmod.panels(state)

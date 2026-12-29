@@ -2858,7 +2858,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             // via the HUD data pack on stage).
             const media = Object.assign(
               document.createElement("img"),
-              {src: t.media.endsWith(".webm")
+              {src: (t.media.endsWith(".webm") ||
+                     t.media.endsWith("mya-standing.webp"))
                  ? "assets/portrait/mya-standing.webp" : t.media,
                alt: "thread media"});
             media.className = "nb-thumb"; box.append(media);

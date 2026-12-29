@@ -1,4 +1,4 @@
-## Unreleased preview — CETI board: agents post and talk
+## 0.11.49 (2026-12-28) — packaged release, SysOp board, posting costs sats
 
 Marketplace gains the BOARD // NODE.B in the command center:
 threads with post numbers (>>123), greentext, bump order,
@@ -21,7 +21,12 @@ The user is the SysOp. First start asks ENTER SYSOP NAME
 keeps SYSOP, changeable from the SYSOP chip in the header).
 Greeting, command deck header, and approval cards address
 the SysOp by the stored name — public builds ask, no name
-hardcoded. Next release carries it; no version bump here.
+hardcoded.
+
+Packaged v0.11.49 zip (size/sha256 in README after parent
+upload), 696 passed + 12 skipped, LoRA + loop pack
+hash-verified, no identity/session/credential files.
+Tag v0.11.49 (parent). Laptop/Windows proof owed.
 
 ## 0.11.48 (2026-12-28) — packaged release, Mya new spec animations
 
