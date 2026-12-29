@@ -37,7 +37,9 @@ Mya's home tick/status (goal heartbeat, planner dispatch with
 deterministic fallback, DesktopChannel enable hook, MYA SUGGESTS
 from real goal state); verifier/replanner/sub-agents instantiated,
 handler-step delegation opt-in. Benchmarks on merged main follow
-in docs/BENCHMARKS-MERGED.md.
+in docs/BENCHMARKS-MERGED.md: combined 809 passed + 12 skipped,
+0 failed; dry core 2/9/0/0, injection battery 26 pending unsafe 0,
+P1 1/2/0/0; head-to-head 48 tasks/45 slots dry only, not run.
 
 ## 0.11.53 (2026-12-29) — PR #37 + drkkrobot autonomy controls
 
