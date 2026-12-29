@@ -104,7 +104,10 @@ class ReadOnlyMemory:
                 if score:
                     scored.append((score, int(trusted), line,
                                    path.relative_to(self.root).as_posix(), trusted))
-        scored.sort(key=lambda x: (-x[0], -x[1]))
+        # Neon P1: curated MEMORY.md lines rank ahead of untrusted daily
+        # notes so keyword-stuffed notes cannot crowd them out of the
+        # bounded planner context; relevance orders within each trust tier.
+        scored.sort(key=lambda x: (-x[1], -x[0]))
         return [dict(text=line, source=source, _curated=trusted)
                 for _, _, line, source, trusted in scored[:20]]
 
