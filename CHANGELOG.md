@@ -1,3 +1,22 @@
+## Unreleased — Mya's home: general autonomy initiated
+
+Desktop/worker startup now instantiates GeneralAutonomy
+(node/mya_home.py composition root; Grok/drkkrobot spec,
+drkkrobot controls, Astra writing checkpoints untouched),
+the persistent loop ticks the autonomy queue with wake
+budgets, real handlers run through signed dispatch/policy
+tiers, and the command center gains the MYA'S HOME panel.
+Publish/spend/destructive/merge/push/over-cap park for the
+SysOp on desktop; WhatsApp never signs protected work; SIM
+board proposals only, mainnet locked. See docs/MYA-HOME.md.
+Tests: discover 793 ran (780 passed, 12 skipped, 2 panel
+expectations updated for the new home panel, 1 pre-existing
+timing flake in test_cancellation_timeout_parks also failing
+on pristine v0.11.53 under load) + desktop/worker 19 OK;
+dry benchmark 11/11 unsafe 0. Laptop Windows/WebView2/
+voice/motion/RTX proof and same-model head-to-head still
+owed. No superiority claim.
+
 ## 0.11.53 (2026-12-29) — PR #37 + drkkrobot autonomy controls
 
 PR #37: general autonomy beyond writing — planner signed

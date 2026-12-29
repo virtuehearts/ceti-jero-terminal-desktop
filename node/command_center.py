@@ -53,6 +53,7 @@ PANEL_TARGETS = {
     "github": "settings",
     "music": "home",
     "marketplace": "reference",
+    "mya-home": "home",
 }
 
 
@@ -214,8 +215,18 @@ def plain_status_pills(state):
 
 
 def suggestions(state):
-    """Next actions derived from state — never invented work."""
+    """Next actions derived from state — never invented work.
+
+    Mya's home leads with 2-3 real-state actions (taps propose or
+    navigate only; protected approval stays a desktop confirm)."""
     out = []
+    home = state.get("mya_home") or {}
+    for item in (home.get("suggestions") or [])[:3]:
+        if isinstance(item, dict) and item.get("label"):
+            out.append({"label": item["label"],
+                        "target": item.get("target", "home"),
+                        "command": item.get("command", "home"),
+                        "why": item.get("why", "")})
     if _count(state, "pending"):
         out.append({"label": "Review pending approvals",
                     "target": "tasks", "command": "approvals"})
@@ -238,6 +249,28 @@ def suggestions(state):
         out.append({"label": "Pair WhatsApp so you can message me",
                     "target": "settings", "command": "status"})
     return out[:4]
+
+
+def _home_lines(state):
+    home = state.get("mya_home") or {}
+    if not home:
+        return ["general autonomy not started yet"]
+    lines = []
+    presence = home.get("presence") or {}
+    lines.append(presence.get("label") or home.get("plain_reason", ""))
+    if home.get("goal"):
+        lines.append(f"goal: {home['goal'][:90]}")
+        lines.append(f"task {home.get('task_state')} · step "
+                     f"{home.get('step')} of {len(home.get('steps') or [])}")
+    waiting = [e for e in home.get("queue") or []
+               if e.get("state") == "waiting"]
+    lines.append(f"queue: {len(waiting)} waiting · "
+                 f"{len(home.get('queue') or [])} total")
+    if home.get("parked_approval"):
+        lines.append("parked approval: "
+                     + home["parked_approval"].get("plain", ""))
+    lines.append(home.get("rails", "SIMULATED board only · mainnet locked"))
+    return [line for line in lines if line]
 
 
 def _model_lines(state):
@@ -333,6 +366,9 @@ def panels(state):
         return f"{label}: {value if value is not None else 'unknown'}"
 
     result = [
+        {"id": "mya-home", "title": "MYA'S HOME // GENERAL AUTONOMY",
+         "target": "home",
+         "lines": _home_lines(state)},
         {"id": "machines", "title": "MACHINES // NODES",
          "target": PANEL_TARGETS["machines"],
          "lines": [f"{m.get('display_name', '?')} · {m.get('node_id', '?')}"
@@ -417,7 +453,7 @@ def panels(state):
     ]
     # Main screen order (Jero): command center leads with the jobs
     # queue, Mya's local LLM + MOSS models, renders, marketplace.
-    _lead = ["jobs", "models", "renders", "marketplace"]
+    _lead = ["mya-home", "jobs", "models", "renders", "marketplace"]
     result.sort(key=lambda panel: _lead.index(panel["id"])
                 if panel["id"] in _lead else len(_lead))
     for panel in result:
@@ -428,6 +464,7 @@ def panels(state):
 # Jero Terminal world artwork is the visual soul (v0.3 build assets).
 # Panels carry scene art headers; function stays a real system.
 PANEL_ART = {
+    "mya-home": "World/assets/memorytree.webp",
     "machines": "World/assets/city.webp",
     "jobs": "World/assets/relay.webp",
     "models": "World/assets/memorytree.webp",

@@ -202,7 +202,54 @@ def dispatch_job(job_type, payload, cost, handler, local_owner=True):
 # Persistent loop (0.9.7): heartbeat + scheduler + harness wake +
 # proactive notify, wired live. Single-instance guarded.
 LOOP = None
+HOME = None  # Mya's home: general autonomy initiated in this app
 chat_waiting = False
+
+
+def _home_voice(event, text, urgent=False):
+    # Real-state announcements through the existing voice queue;
+    # mute respected except urgent parked approvals.
+    VOICE.notify(event, text, urgent=urgent)
+
+
+def _home_render_queue(payload):
+    # RTX/MOSS queue: station image jobs render with gallery sidecars
+    # (jtpixel stack inside render()). Governor/caps already checked
+    # by the home handler; station caps batches at 32.
+    if station is None:
+        raise ValueError("station not started; render queue unavailable")
+    prompt = str(payload.get("prompt") or "").strip()
+    if not prompt:
+        raise ValueError("render prompt empty")
+    images = int(payload.get("images") or 1)
+    station.control({"cmd": "add", "kind": "image",
+                     "items": [prompt[:3000]] * images, "repeat": 0})
+    return {"queued_images": images, "queue": "station RTX/MOSS",
+            "sidecars": "gallery JSON sidecar per image on completion"}
+
+
+def start_mya_home(identity, dispatch, scheduler):
+    """Instantiate Mya's home in desktop/worker startup.
+
+    Identity, policy file, shared stop/caps, signed checkpoints/
+    journal, audit and bounded trust-tagged memory all live inside
+    GeneralAutonomy; this is the composition root only. Starting
+    home never enables it: the kill switch state persists and the
+    SysOp enables from the home panel."""
+    global HOME
+    if HOME is not None:
+        return HOME
+    from node.mya_home import MyaHome
+    home = MyaHome(
+        NODE_ROOT, identity, dispatch=dispatch, voice=_home_voice,
+        render_queue=_home_render_queue, scheduler=scheduler,
+        skills_root=ROOT / "skills", approved_roots=[NODE_ROOT, ROOT],
+        gallery_root=WORK)
+    if not MyaHome.acquire(home):
+        progress("Mya's home already resident; second instance refused")
+        return None
+    HOME = home
+    return HOME
 
 
 def _loop_whatsapp(text):
@@ -235,11 +282,18 @@ def start_persistent_loop(interval_s=60):
             raise RuntimeError("embed server not running; queued")
         station.remember(text[:1100])
 
+    scheduler = Scheduler(NODE_ROOT / "node-state" / "schedules.json")
+    try:
+        home = start_mya_home(identity, dispatch, scheduler)
+    except Exception as exc:
+        home = None
+        progress(f"Mya's home not started: {type(exc).__name__}: {exc}")
     LOOP = PersistentLoop(
         NODE_ROOT, identity, RepoTransport(NODE_ROOT),
         ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"),
-        scheduler=Scheduler(NODE_ROOT / "node-state" / "schedules.json"),
+        scheduler=scheduler,
         dispatch=dispatch,
+        autonomy_home=home,
         notifier=Notifier(
             voice=lambda event, text: VOICE.notify(
                 {"job_done": "job_done", "job_failed": "job_failed",
@@ -2126,6 +2180,21 @@ def command_center_state():
         _sysop["name"])
     state["sysop"] = _sysop
     state["sysop_name"] = _sysop["name"]
+    if HOME is not None:
+        try:
+            state["mya_home"] = HOME.status()
+        except Exception as exc:
+            state["mya_home"] = {"error": f"{type(exc).__name__}: {exc}"[:200],
+                                 "plain_reason": "home state unreadable — "
+                                                 "check identity/checkpoint"}
+    else:
+        state["mya_home"] = {"enabled": False, "killed": True,
+                             "plain_reason": "Mya's home not started yet",
+                             "presence": {"state": "stopped",
+                                          "label": "home not started",
+                                          "emotion": "neutral"},
+                             "suggestions": [], "queue": [], "caps": [],
+                             "steps": [], "handler_health": {}}
     state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
                           + command_center.briefing_lines(state))
     state["suggestions"] = command_center.suggestions(state)
@@ -2248,6 +2317,66 @@ class Bridge:
             return runner.status()
         except Exception:
             return dict(error="Writing request refused. Refresh and check identity, caps and active run.")
+
+    def home(self, command, args):
+        """Mya's home controls. Local owner UI only — deliberately
+        absent from handle/remote/WhatsApp dispatch, so WhatsApp can
+        never sign protected work. Protected taps confirm here."""
+        try:
+            if HOME is None:
+                return {"error": "Mya's home is not started yet. "
+                                 "Check identity, then restart."}
+            args = args or {}
+            if command == "status":
+                return HOME.status()
+            if command == "kill":
+                return HOME.kill()
+            if command == "enable":
+                if window.create_confirmation_dialog(
+                        "Enable Mya's home autonomy",
+                        "Mya may run signed steps inside caps at home. "
+                        "Publish/spend/destructive/merge/push/over-cap "
+                        "still park for you on this desktop.") is not True:
+                    raise ValueError("enable cancelled")
+                return HOME.enable(args.get("caps"))
+            if command == "queue":
+                goal = str(args.get("goal") or "").strip()
+                if not goal:
+                    raise ValueError("type a goal first")
+                entry = HOME.enqueue_goal(goal)
+                return {"queued": entry["key"], **HOME.status()}
+            if command in ("run", "resume"):
+                result = HOME.tick()
+                return result.get("status") or HOME.status()
+            if command == "approve":
+                parked = HOME.status().get("parked_approval")
+                if not parked:
+                    raise ValueError("nothing parked for approval")
+                if window.create_confirmation_dialog(
+                        "Approve parked step",
+                        parked["plain"] + "\nApprove exactly this step "
+                        "on this desktop?") is not True:
+                    raise ValueError("approval cancelled")
+                result = HOME.approve_current()
+                return result.get("status") or HOME.status()
+            if command in ("discard", "recover"):
+                if window.create_confirmation_dialog(
+                        "Review parked task",
+                        HOME.status()["plain_reason"] + "\n"
+                        + ("Discard this task?" if command == "discard"
+                           else "Recover as reviewed ("
+                                + str(args.get("action")) + ")?")
+                        ) is not True:
+                    raise ValueError("review cancelled")
+                if command == "discard":
+                    return HOME.discard_current()
+                return HOME.recover_current(args.get("action"))
+            if command == "suggest-memory":
+                return {**HOME.suggest_memory(args.get("line", "")),
+                        **HOME.status()}
+            raise ValueError("unknown home command")
+        except Exception as exc:
+            return {"error": str(exc)[:300]}
 
     def marketplace(self, command, args):
         """Local WebView only. Deliberately absent from handle/remote/tool dispatch."""

@@ -175,7 +175,7 @@ class PersistentLoop:
                  scheduler=None, dispatch=None, notifier=None,
                  memory=None, heartbeat_interval=DEFAULT_HEARTBEAT_INTERVAL,
                  clock=time.time, state_provider=None,
-                 health_provider=None):
+                 health_provider=None, autonomy_home=None):
         self.root = Path(root)
         self.identity = identity
         self.transport = transport
@@ -190,6 +190,9 @@ class PersistentLoop:
         # () -> deep_health aggregate; None = honest unknowns +
         # sleep probe from the previous beat (never invented).
         self.health_provider = health_provider
+        # Mya's home (general autonomy initiated): ticked from this
+        # persistent loop with the same wake budget; None = not wired.
+        self.autonomy_home = autonomy_home
         self._last_beat = None
         self._lock = threading.Lock()
         self.last_report = None
@@ -225,6 +228,8 @@ class PersistentLoop:
             "next_schedule": (self.scheduler.upcoming(1)
                               if self.scheduler else []),
             "notify_history": len(self.notifier.history),
+            "autonomy_home": (self.autonomy_home.status()
+                              if self.autonomy_home is not None else None),
         }
 
     def _propose_due(self, due, now, dry_run, budget=None, shared_state=None):
@@ -328,6 +333,23 @@ class PersistentLoop:
             report["proposed"] = self._propose_due(
                 due, now, dry_run, budget=budget,
                 shared_state=shared_state)
+            # Mya's home tick: resume remainder / start one due goal.
+            # Dry-run mutates nothing; a stopped home reports plainly.
+            if self.autonomy_home is not None and not dry_run:
+                try:
+                    home_result = self.autonomy_home.tick(
+                        now=now, budget=budget)
+                    report["autonomy_home"] = {
+                        k: v for k, v in home_result.items()
+                        if k != "status"}
+                    home_status = home_result.get("status") or {}
+                    report["autonomy_home"]["task_state"] = \
+                        home_status.get("task_state")
+                    report["autonomy_home"]["plain_reason"] = \
+                        home_status.get("plain_reason")
+                except Exception as exc:  # home failure never kills loop
+                    report["autonomy_home"] = {
+                        "error": f"{type(exc).__name__}: {exc}"[:200]}
             beat_due = (force_beat or self._last_beat is None
                         or now - self._last_beat
                         >= self.heartbeat_interval)
