@@ -1,3 +1,25 @@
+## 0.11.50 (2026-12-28) — packaged release, command center first, Mya motion
+
+Main screen is the command center: Mya agent + local LLM,
+jobs/approvals queue leading the deck, MODELS // ON THIS IRON
+(Qwen heretic + MOSS-Image-Uncensored), RENDERS // GALLERY,
+then MARKETPLACE // NODE.B and BOARD inside — board/marketplace
+are features, never replacing the concept. Workers code;
+Nvidia/AMD/OpenRouter cloud choices explicit per signed job.
+Astra PR #33: Mya animation/HUD — 8 loops blink/gaze/breathing/
+pigtail sway, mouth gated by real voice level, expression
+crossfades. Astra PR #32: signed node.b SIM proposals, every
+write parks for SysOp approval. SysOp approval wording.
+Grok: daemon bearer-token wiring for the marketplace panel
+(token_wrong/daemon-down honest states) + Python 3.10
+streaming SHA-256 digest fix. Fresh screenshots + feature-intro
+GIF (fixture data labelled). 711 passed + 12 skipped
+(692 discover + 19 desktop/worker). SIM sats, local board,
+signet first, mainnet locked. Packaged v0.11.50 zip
+(size/sha256 in README after parent upload), LoRA + loop pack
+hash-verified, no identity/session/credential files.
+Tag v0.11.50 (parent). Laptop/Windows proof owed.
+
 ## 0.11.49 (2026-12-28) — packaged release, SysOp board, posting costs sats
 
 Marketplace gains the BOARD // NODE.B in the command center:

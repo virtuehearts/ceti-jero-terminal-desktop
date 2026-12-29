@@ -71,6 +71,9 @@ def fixture_state(overrides=None):
     }
     if overrides:
         state.update(overrides)
+    state["sysop"] = {"name": "Jero", "asked": True,
+                      "needs_name": False}
+    state["sysop_name"] = "Jero"
     state["briefing"] = ccmod.briefing_lines(state)
     state["suggestions"] = ccmod.suggestions(state)
     state["helper"] = helpermod.all_screens(state)
@@ -105,9 +108,6 @@ def fixture_state(overrides=None):
         "activity": [{"action": "bid_placed",
                       "detail": "Mya bid 3500 sats (image inside caps) [fixture]",
                       "record_hash": "fixturehash0001"}]}
-    state["sysop"] = {"name": "Jero", "asked": False,
-                      "needs_name": True}
-    state["sysop_name"] = "Jero"
     from node import nodeb_board as _board
     import tempfile as _tf
     _bp = os.path.join(_tf.mkdtemp(), "board.json")

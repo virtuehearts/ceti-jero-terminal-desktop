@@ -415,6 +415,11 @@ def panels(state):
          "lines": [f"WhatsApp: {links.get('whatsapp', 'not paired')}",
                    f"Drive sync: {links.get('drive', 'not paired')}"]},
     ]
+    # Main screen order (Jero): command center leads with the jobs
+    # queue, Mya's local LLM + MOSS models, renders, marketplace.
+    _lead = ["jobs", "models", "renders", "marketplace"]
+    result.sort(key=lambda panel: _lead.index(panel["id"])
+                if panel["id"] in _lead else len(_lead))
     for panel in result:
         panel["art"] = PANEL_ART.get(panel["id"], "")
     return result
