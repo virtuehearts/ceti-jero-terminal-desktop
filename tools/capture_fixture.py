@@ -20,6 +20,25 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 
+_HOME_FIXTURE = None
+
+
+def home_fixture_state():
+    """Idle Mya's-home state from the real runtime, labelled fixture."""
+    global _HOME_FIXTURE
+    if _HOME_FIXTURE is None:
+        import tempfile
+        from node.identity import Identity
+        from node.mya_home import MyaHome
+        root = tempfile.mkdtemp(prefix="mya-home-fixture-")
+        home = MyaHome(root, Identity.load_or_create(
+            os.path.join(root, "fixture.dat")), fixture=True,
+            fetch=lambda url: "fixture source text")
+        home.enable()
+        _HOME_FIXTURE = home.status()
+    return _HOME_FIXTURE
+
+
 def fixture_state(overrides=None):
     from node import command_center as ccmod, helper as helpermod
 
@@ -68,6 +87,7 @@ def fixture_state(overrides=None):
         "last_decision": "",
         "remote_label": "Remote: node-to-node ready · tunnel off (fixture)",
         "branch_label": "Desktop full branch · Android lite branch",
+        "mya_home": home_fixture_state(),
     }
     if overrides:
         state.update(overrides)
@@ -152,6 +172,7 @@ window.pywebview = {api: {
   metrics: async () => "fixture profile",
   poll: async () => "Ready · fixture profile", persist: async () => {},
   manage: async () => ({ok: true}), stop: async () => {},
+  home: async () => ({error: "Fixture state — home controls need the desktop app."}),
   preview: async () => "",
   execute: async (d) => {
     if (d.action === "voiceNext") return {ok: true, clip: null};

@@ -35,8 +35,9 @@ from .autonomy_dispatch import dispatched_handlers
 from .autonomy_memory import ReadOnlyMemory, bounded_recall
 from .autonomy_queue import AutonomyQueue
 from .autonomy_stop import DesktopChannel
-from .general_autonomy import (Cancelled, GeneralAutonomy,
-                               plan_goal, sign_approval)
+from .general_autonomy import (DEFAULT_MAX_TOKENS, Cancelled,
+                               GeneralAutonomy, plan_goal,
+                               sign_approval)
 from .loop import MemoryWriter
 from .scheduler import Scheduler, make_schedule
 from .wake_budget import WakeBudget
@@ -567,7 +568,8 @@ class MyaHome:
                                ("max_tool_calls", "tool_calls"),
                                ("max_tokens", "tokens"),
                                ("max_sim_sats", "sim_sats")):
-            cap = caps.get(name)
+            cap = caps.get(name, DEFAULT_MAX_TOKENS
+                           if name == "max_tokens" else None)
             if used_key:
                 used = actual.get(used_key, 0)
             elif name == "max_steps":
@@ -575,8 +577,10 @@ class MyaHome:
             else:
                 used = (task or {}).get("calls", 0)
             cap_rows.append({
-                "name": name, "used": used, "cap": cap,
-                "remaining": (max(0, cap - used)
+                "name": name,
+                "used": round(used, 2) if isinstance(used, float) else used,
+                "cap": cap,
+                "remaining": (round(max(0, cap - used), 2)
                               if isinstance(cap, (int, float)) else None)})
         steps = []
         last_result = None
