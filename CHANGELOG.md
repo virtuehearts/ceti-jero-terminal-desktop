@@ -1,3 +1,12 @@
+## Unreleased preview — SysOp first-run
+
+The user is the SysOp. First start asks ENTER SYSOP NAME
+(2-12 chars, stored locally in node-state/sysop.json, skip
+keeps SYSOP, changeable from the SYSOP chip in the header).
+Greeting, command deck header, and approval cards address
+the SysOp by the stored name — public builds ask, no name
+hardcoded. Next release carries it; no version bump here.
+
 ## 0.11.48 (2026-12-28) — packaged release, Mya new spec animations
 
 Mya updated to Jero's new spec across every visual asset:

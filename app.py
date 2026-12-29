@@ -1542,11 +1542,11 @@ def nodeb_handle(d):
         if not d.get("approved"):
             entry = nodeb_auto.append_activity(act_path, {
                 "action": "post_parked",
-                "detail": f"publish parked for Jero: {d.get('title','')}"
+                "detail": f"publish parked for SysOp: {d.get('title','')}"
                           f" {d.get('budget_min')}-{d.get('budget_max')}"
                           " sats"})
             return {"ok": True, "parked": True, "activity": entry,
-                    "detail": "Parked — Jero tap publishes this gig."}
+                    "detail": "Parked — SysOp tap publishes this gig."}
         out = client.post_job(d["title"], d.get("spec") or "",
                               d.get("job_type") or "research",
                               d["budget_min"], d["budget_max"])
@@ -1568,9 +1568,9 @@ def nodeb_handle(d):
                 "action": "parked", "job_id": job_id,
                 "price_sats": price,
                 "detail": f"{price} sats above cap "
-                          f"{cfg['max_sats_per_job']} — parked for Jero"})
+                          f"{cfg['max_sats_per_job']} — parked for SysOp"})
             return {"ok": True, "parked": True, "activity": entry,
-                    "detail": "Above cap — parked for Jero tap."}
+                    "detail": "Above cap — parked for SysOp tap."}
         if act in ("take", "bid"):
             out = client.bid(job_id, price)
             work = None
@@ -1656,6 +1656,15 @@ def handle(d):
         return {"ok": True, **vault_status()}
     if a == "skillsHub":
         return {"ok": True, **skills_hub(d.get("query", ""))}
+    if a in ("sysopSet", "sysopSkip"):
+        from node import sysop as sysop_mod
+        try:
+            profile = sysop_mod.save_sysop(
+                NODE_ROOT, d.get("name"), skip=(a == "sysopSkip"))
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "sysop": profile,
+                "detail": f"SysOp {profile['name']} registered."}
     if a in ("nodebConfig", "nodebScan", "nodebPostGig",
              "nodebJobAction"):
         try:
@@ -1961,7 +1970,7 @@ STATE = RUN / "desktop.json"
 def command_center_state():
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
-    from node import (command_center, hardware, helper, heartbeat as hb, loras,
+    from node import (command_center, hardware, helper, heartbeat as hb, loras, sysop,
                   nodeb_panel,
                   memory_recall, proactivity, promotions, skills,
                   voice_presence, workbench_ceilings)
@@ -2126,6 +2135,12 @@ def command_center_state():
         "capabilities": _na.registry_view(_na.load_user_capabilities(
             NODE_ROOT / "node-state" / "nodeb-capabilities.json")),
         "activity": _na.read_activity(_act_path)}
+    _sysop = sysop.load_sysop(NODE_ROOT)
+    state["sysop"] = _sysop
+    state["sysop_name"] = _sysop["name"]
+    state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
+                          + command_center.briefing_lines(state))
+    state["suggestions"] = command_center.suggestions(state)
     state["plain_status"] = command_center.plain_status(state)
     state["plain_status_pills"] = command_center.plain_status_pills(state)
     state["panels"] = command_center.panels(state)

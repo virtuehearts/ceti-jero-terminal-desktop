@@ -74,6 +74,12 @@ Your agent, your command center, your wallet, your iron.
 Mya does the work; Bitcoin is the payroll; the terminal is
 where you command it all.
 
+- **SysOp first-run:** first start asks `ENTER SYSOP NAME` —
+  you command this terminal, Mya greets you as SysOp <name>.
+  Stored locally (`node-state/sysop.json`), skippable (default
+  SYSOP), changeable anytime from the SYSOP chip. Public
+  builds ask; no name is hardcoded.
+
 ## CETI node identity — ceti-node + `identity.dat`
 
 Mya is a CETI node. Her root identity is the same cassette as

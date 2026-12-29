@@ -1541,6 +1541,7 @@
         <span class="jt98">JT-98</span><span class="jt98sub">NODE CONSOLE</span>
         <span class="jt98mock">MYA // DESKTOP SYSTEM</span>
         <span id="fixtureBadge" hidden>FIXTURE DATA</span>
+        <button id="sysopChip" type="button" title="Change SysOp name">SYSOP</button>
         <button id="setupReopen" type="button" hidden>Setup</button>
         <select id="theme" aria-label="Workstation">
           <option value="sun">Theme: SUN</option>
@@ -1565,6 +1566,15 @@
       </div>
 
       <section id="home">
+        <div class="first-run" id="sysopPrompt" hidden>
+          <b>ENTER SYSOP NAME</b>
+          <p class="meta">You command this terminal. Mya will greet you as SysOp. 2–12 characters, letters, numbers, spaces.</p>
+          <p class="meta"><input id="sysopName" maxlength="12" autocomplete="off" placeholder="e.g. JERO" aria-label="SysOp name" />
+          <button class="mini" id="sysopSave" type="button">REGISTER SYSOP</button>
+          <button class="mini" id="sysopSkip" type="button">Skip — use SYSOP</button></p>
+          <p class="meta" id="sysopError" role="status"></p>
+        </div>
+
         <div class="first-run" id="firstRun" role="status">
           <b>START HERE — 3 QUICK CHECKS</b>
           <button class="mini" id="firstRunDismiss" type="button">Hide checklist</button>
@@ -2856,6 +2866,24 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const dismiss = $("firstRunDismiss");
           if (dismiss && !dismiss.dataset.wired) { dismiss.dataset.wired = "1";
             dismiss.onclick = () => { lsSet("firstRunDismissed", "1"); fr.hidden = true; }; }
+        }
+        const sysop = cc.sysop || {};
+        const chip = $("sysopChip");
+        if (chip) chip.textContent = "SYSOP " + String(sysop.name || "SYSOP").toUpperCase();
+        const sp = $("sysopPrompt");
+        if (sp && !sp.dataset.force) sp.hidden = !sysop.needs_name;
+        if (sp && !sp.dataset.wired) { sp.dataset.wired = "1";
+          const save = async (action, name) => {
+            const r = await api.execute({action, name});
+            if (r && r.ok) { sp.hidden = true; delete sp.dataset.force;
+              $("sysopError").textContent = r.detail || "";
+              const b = await api.dashboard(); renderHome(b.command_center, revision, b.voice); }
+            else $("sysopError").textContent = (r && r.error) || "Could not save SysOp name.";
+          };
+          $("sysopSave").onclick = () => save("sysopSet", $("sysopName").value.trim());
+          $("sysopSkip").onclick = () => save("sysopSkip");
+          $("sysopName").addEventListener("keydown", e => { if (e.key === "Enter") $("sysopSave").click(); });
+          if (chip) chip.onclick = () => { sp.dataset.force = "1"; sp.hidden = false; $("sysopName").focus(); };
         }
         renderSkills(cc.skills || []);
         renderMarketplace(cc);

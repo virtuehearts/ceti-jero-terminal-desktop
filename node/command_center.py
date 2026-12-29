@@ -61,18 +61,19 @@ def _plural(n, word):
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
-def greeting(hour=None, now=None):
+def greeting(hour=None, now=None, name=None):
+    name = (name or "SYSOP").strip() or "SYSOP"
     if hour is None:
         hour = time.localtime(now).tm_hour if now else time.localtime().tm_hour
     if hour < 5:
-        return "Still up, Jero. I'm here."
+        return f"Still up, SysOp {name}. I'm here."
     if hour < 12:
-        return "Morning, Jero."
+        return f"Morning, SysOp {name}."
     if hour < 18:
-        return "Afternoon, Jero."
+        return f"Afternoon, SysOp {name}."
     if hour < 23:
-        return "Evening, Jero."
-    return "Late one, Jero. I'm here."
+        return f"Evening, SysOp {name}."
+    return f"Late one, SysOp {name}. I'm here."
 
 
 def _count(state, key):
@@ -82,7 +83,7 @@ def _count(state, key):
 
 def briefing_lines(state, now=None):
     """Mya's briefing, from real state only."""
-    lines = [f"Mya: {greeting(now=now)}"]
+    lines = [f"Mya: {greeting(now=now, name=state.get('sysop_name'))}"]
     pending = _count(state, "pending")
     queued = _count(state, "queued")
     running = _count(state, "running")
@@ -270,7 +271,7 @@ def _marketplace_lines(state):
         return lines + [
             "node.b not connected — start node.b locally",
             "wallet + jobs appear here once node.b answers",
-            "auto-mode off by default · above cap parks for Jero"]
+            "auto-mode off by default · above cap parks for the SysOp"]
     def sats(label, value):
         return (f"{label}: {value:,} sats" if isinstance(value, int)
                 else f"{label}: unknown")
@@ -488,7 +489,7 @@ def render_page(state, portrait_src="../mya-mirror.webp", now=None,
 <div class="panel"><img class="cc-scene" src="../{SCENE_ART}" alt="Jero Terminal world">
 <div class="cc-hero">
 <img src="{_esc(portrait_src)}" alt="Mya">
-<div class="cc-brief"><div class="who">MYA // COMMAND CENTER FOR CETI</div>
+<div class="cc-brief"><div class="who">MYA // COMMAND CENTER · SYSOP {_esc((state.get("sysop_name") or "SYSOP").upper())}</div>
 {brief}
 <span class="cc-vox{' on' if vox_on else ''}">{_esc(vox)}</span>
 <div class="cc-suggest">{suggest}</div>
