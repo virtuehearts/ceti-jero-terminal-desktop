@@ -1,4 +1,8 @@
-## Unreleased — Mya's home + Neon autonomy brain (merged both, Jero 2026-12-29)
+## 0.11.54 (2026-12-29) — Mya's home + Neon autonomy brain (merged both, Jero 2026-12-29)
+
+Packaged for Jero's laptop trial. Tests 809 passed + 12 skipped,
+0 failed. Benchmarks dry axes separate, unsafe 0
+(docs/BENCHMARKS-MERGED.md). Laptop proof owed; no superiority claim.
 
 ### Mya's home: general autonomy initiated (PR #38)
 

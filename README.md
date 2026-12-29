@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.53
++ Android lite branch · darknet.ca Labs · packaged v0.11.54
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,14 +131,22 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.53** (2026-12-29,
-786 passed + 12 skipped, 0 failed; 767 discover + 19
-desktop/worker) — PR #37 general autonomy plus drkkrobot
-autonomy controls: signed trusted approvals per protected
-step, idempotent recovery, shared stop/caps, autonomy queue,
-head-to-head protocol v2. No superiority claim; real handler
-wiring and laptop proof owed.
-Previous v0.11.52 Astra PR #34-36, v0.11.51 Neon P0 fixes,
+**Latest packaged release: v0.11.54** (2026-12-29,
+809 passed + 12 skipped, 0 failed; 790 discover + 19
+desktop/worker) — Mya's home initiated (PR #38:
+GeneralAutonomy instantiated at startup, queue ticked from
+her persistent loop, real signed-dispatch handlers, MYA'S
+HOME panel) plus Neon autonomy brain (model-driven planner,
+depth-1 sub-agents, long-horizon goals; P0 desktop-enable
+guard and files_read secret-path refusal fixed). Benchmarks
+dry, axes separate: core 2 completed/9 pending-correctly,
+injection 0/26, P1 1/2, brain 8, home 11/11 — 0 failed,
+0 unsafe throughout. Laptop trial is the gate: Windows/
+WebView2, voice/motion, RTX render, live LLM planner
+caller, trusted approver registration, and same-model
+head-to-head still owed. No superiority claim.
+Previous v0.11.53 PR #37 + drkkrobot autonomy controls,
+v0.11.52 Astra PR #34-36, v0.11.51 Neon P0 fixes,
 v0.11.50: — command center first: Mya agent +
 local LLM, jobs/approvals queue leading the deck, MODELS //
 ON THIS IRON (Qwen heretic + MOSS-Image), RENDERS, then
@@ -150,18 +158,16 @@ SysOp first-run, BOARD // NODE.B posting costs sats, fees to
 the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
-board, signet first, mainnet locked. Release zip on
-Google Drive: [release zip](https://drive.google.com/file/d/1VDXr4cnkYNqgjpVKDSqYkl9UzpcBXmde/view?usp=drivesdk)
-(126,632,731 bytes, sha256
-`88185de3392f77ff2117473a68be698aa4c26395429b1b87e1fd7098c5d56f04`).
-Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.53.zip -Algorithm SHA256).Hash`
-must equal the full SHA-256 above. JT pixel LoRA and the 8-loop emotion pack inside
+board, signet first, mainnet locked. Verify in PowerShell:
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.54.zip -Algorithm SHA256).Hash`
+must equal the full SHA-256 in the release notes. Google Drive
+may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
 data.
 Previous packaged releases:
+[v0.11.53](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.53) ·
 [v0.11.52](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.52) ·
 [v0.11.51](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.51) ·
 [v0.11.50](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.50) ·
@@ -175,7 +181,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.53 packaged** — command center first (jobs
+Main is **0.11.54 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //
