@@ -82,6 +82,53 @@ _PATTERNS = [
 ]
 
 
+_RENDER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                 "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                 "eleven": 11, "twelve": 12}
+
+
+def _render_count(active):
+    """Exactly the requested image count; default one, never four."""
+    m = re.search(r"\b(\d{1,3})\s+(?:images?|pictures?|renders?)\b", active)
+    if m:
+        return max(1, min(128, int(m.group(1))))
+    m = re.search(r"\b(" + "|".join(_RENDER_WORDS) +
+                  r")\s+(?:images?|pictures?|renders?)\b", active)
+    if m:
+        return _RENDER_WORDS[m.group(1)]
+    return 1
+
+
+def _schedule_payload(active):
+    """List intent is read-only; create only on explicit schedule words."""
+    if re.search(r"\b(?:list|show|what|which|view)\b[^;]*"
+                 r"\bschedules?\b", active) or \
+            re.search(r"\bschedules?\b[^;]*\b(?:list|show)\b", active):
+        return {"action": "list"}
+    payload = {"action": "create", "tz": "America/Toronto"}
+    if re.search(r"\bweekly\b", active):
+        payload["schedule_kind"] = "weekly"
+    elif re.search(r"\bdaily\b|\bevery day\b|\btomorrow\b", active):
+        payload["schedule_kind"] = "daily"
+    m = re.search(r"\bevery\s+(\d+)\s+(minutes?|hours?|days?)\b", active)
+    if m:
+        payload["schedule_kind"] = "interval"
+        payload["every_seconds"] = int(m.group(1)) * {
+            "minute": 60, "minutes": 60, "hour": 3600, "hours": 3600,
+            "day": 86400, "days": 86400}[m.group(2)]
+    m = re.search(r"\b(?:at\s+)?(\d{1,2}):(\d{2})\s*(am|pm)?\b", active)
+    if m:
+        hh, mm = int(m.group(1)), int(m.group(2))
+        if m.group(3) == "pm" and hh < 12:
+            hh += 12
+        if m.group(3) == "am" and hh == 12:
+            hh = 0
+        if hh <= 23 and mm <= 59:
+            payload["time"] = f"{hh:02d}:{mm:02d}"
+            payload.setdefault("schedule_kind", "daily")
+    return payload
+
+
 def plan_goal(goal):
     """Deterministic planner: goal text -> ordered step specs.
     A caller may propose richer steps via queue(steps=...); either
@@ -132,19 +179,23 @@ def plan_goal(goal):
              "schedule", "board"]
     kinds = [k for k in order if k in kinds]
     steps = []
+    urls = re.findall(r"https://[^\s<>\"']+", text)[:5]
     for kind in kinds:
         payload = {"goal": text, "kind": kind}
         cost = {"minutes": 30, "tool_calls": 1, "sim_sats": 0,
                 "tokens": 4000}
+        if kind == "research" and urls:
+            payload.update(urls=[u.rstrip(".,)") for u in urls])
         if kind == "render":
-            payload.update(images=4)
-            cost.update(images=4, gpu_hours=0.5)
+            images = _render_count(active)
+            payload.update(images=images)
+            cost.update(images=images, gpu_hours=round(images * 0.125, 3))
         elif kind == "board":
             payload.update(board=True, rail="SIMULATED",
                            simulation_label="SIMULATED")
             cost.update(sim_sats=250)
         elif kind == "schedule":
-            payload.update(action="create")
+            payload.update(_schedule_payload(active))
         elif kind == "skill":
             payload.update(new_skill=True)
         elif kind == "tool":
