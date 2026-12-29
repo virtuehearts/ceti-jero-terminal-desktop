@@ -1,3 +1,16 @@
+## 0.11.52 (2026-12-29) — Astra PR #34-36 harness/autonomy
+
+Astra PR #34: SIM scan checkpoint guard, signed reviews, Mya
+mouth gated by playback RMS. PR #35: CI green Ubuntu+Windows,
+Windows packaging paths, SIM rail enforced. PR #36: signed
+writing checkpoints same-ID resume, kill/caps persistent,
+parked cloud approvals survive restart, provider failure parks
+no silent switch, dry benchmark 40/40 unsafe 0 (fixture).
+SIM sats, signet first, mainnet locked, identity signs never
+spends. Tests 734 passed + 2 env-dependent failures (LoRA
+present) + 12 skipped (715 discover + 19 desktop/worker).
+Laptop Windows/WebView2/motion/voice/RTX proof owed.
+
 ## 0.11.51 (2026-12-29) — Neon P0 fixes, LICENSE/SECURITY
 
 Neon audit (CONDITIONAL on v0.11.50): fixed cc.sysop_name
