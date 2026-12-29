@@ -1,0 +1,152 @@
+{
+  "portrait/standing": {
+    "source": "assets/portrait/mya-standing.webp",
+    "grid": [
+      450,
+      720
+    ],
+    "eyes": [
+      [
+        237,
+        101
+      ],
+      [
+        266,
+        101
+      ]
+    ],
+    "mouth": null
+  },
+  "portrait/listening": {
+    "source": "assets/portrait/mya-listening.webp",
+    "grid": [
+      450,
+      720
+    ],
+    "eyes": [
+      [
+        242,
+        101
+      ],
+      [
+        269,
+        108
+      ]
+    ],
+    "mouth": null
+  },
+  "portrait/portrait-concerned": {
+    "source": "assets/portrait/mya-listening.webp",
+    "grid": [
+      450,
+      720
+    ],
+    "eyes": [
+      [
+        242,
+        101
+      ],
+      [
+        269,
+        108
+      ]
+    ],
+    "mouth": null
+  },
+  "portrait/explaining": {
+    "source": "assets/portrait/mya-explaining.webp",
+    "grid": [
+      450,
+      720
+    ],
+    "eyes": [
+      [
+        202,
+        101
+      ],
+      [
+        229,
+        98
+      ]
+    ],
+    "mouth": [
+      222,
+      125
+    ]
+  },
+  "heads/neutral": {
+    "source": "assets/heads/mya-neutral.webp",
+    "grid": [
+      256,
+      256
+    ],
+    "eyes": [
+      [
+        149,
+        103
+      ],
+      [
+        178,
+        101
+      ]
+    ],
+    "mouth": null
+  },
+  "heads/listening": {
+    "source": "assets/heads/mya-listening.webp",
+    "grid": [
+      256,
+      256
+    ],
+    "eyes": [
+      [
+        146,
+        110
+      ],
+      [
+        177,
+        107
+      ]
+    ],
+    "mouth": null
+  },
+  "heads/worried": {
+    "source": "assets/heads/mya-worried.webp",
+    "grid": [
+      256,
+      256
+    ],
+    "eyes": [
+      [
+        148,
+        110
+      ],
+      [
+        180,
+        107
+      ]
+    ],
+    "mouth": null
+  },
+  "heads/speaking": {
+    "source": "assets/heads/mya-speaking.webp",
+    "grid": [
+      256,
+      256
+    ],
+    "eyes": [
+      [
+        139,
+        110
+      ],
+      [
+        169,
+        107
+      ]
+    ],
+    "mouth": [
+      159,
+      138
+    ]
+  }
+}

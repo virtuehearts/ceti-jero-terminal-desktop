@@ -8,6 +8,15 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app
 
+def wait(page, expression, arg=None):
+    # Direct evaluation works under the desktop content security policy.
+    for _ in range(160):
+        if page.evaluate(expression, arg):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(expression)
+
+
 with TemporaryDirectory() as folder, sync_playwright() as pl:
     app.WORK = Path(folder)
     bridge = app.Bridge()
@@ -40,19 +49,19 @@ with TemporaryDirectory() as folder, sync_playwright() as pl:
         });
         autoVoice();
     }""", names[1:])
-    p.wait_for_function("VoiceWave.level>0 && presenceRail.dataset.state==='alert'")
+    wait(p, "VoiceWave.level>0 && presenceRail.dataset.state==='alert'")
     assert p.evaluate("railState.textContent.includes('1 approval')")
     if os.getenv('CAPTURE'):
         p.screenshot(path=os.environ['CAPTURE'])
     p.click('#cutVoice', timeout=1000) if p.is_visible('#cutVoice') else p.evaluate('document.querySelector("#cutVoice").click()')
-    p.wait_for_function('!VoiceWave.speaking && !VoiceWave.active')
+    wait(p, '!VoiceWave.speaking && !VoiceWave.active')
     p.evaluate("VoiceWave.acknowledgements")
     assert events[-1][1] == 'interrupt'
     assert not app.SPEECH.playing
     p.evaluate("src=>clips.forEach(a=>a.src=src)", bridge.preview())
     for i in (0, 1, 0):
         p.evaluate("i=>clips[i].play()", i)
-        p.wait_for_function('i=>VoiceWave.active.audio===clips[i] && VoiceWave.level>0', arg=i)
+        wait(p, 'i=>VoiceWave.active.audio===clips[i] && VoiceWave.level>0', arg=i)
         assert p.evaluate("""i=>{
           const a=clips[i];
           a.firstAnalyser ||= VoiceWave.analyser;
@@ -62,7 +71,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pl:
         p.evaluate("VoiceWave.acknowledgements")
         assert app.SPEECH.playing == names[i+1]
     p.evaluate("clips[0].currentTime=clips[0].duration-0.15")
-    p.wait_for_function('!VoiceWave.speaking')
+    wait(p, '!VoiceWave.speaking')
     p.evaluate("VoiceWave.acknowledgements")
     assert events[-1][1]=='ended' and not app.SPEECH.playing
     assert len({e[2] for e in events if e[1]=='playing'})==4
