@@ -2280,7 +2280,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
     <dialog id="market" aria-labelledby="marketTitle">
       <header><strong id="marketTitle">NODE.B　 /　 GIG BOARD</strong>
         <span>SIMULATED · NO BITCOIN</span>
-        <button id="nbRefresh">Refresh</button><button id="nbClose">Close</button></header>
+        <button id="nbControls">Caps / Kill auto</button><button id="nbRefresh">Refresh</button><button id="nbClose">Close</button></header>
       <div id="nbNotice" role="status"></div>
       <div id="nbBody"></div>
     </dialog>
@@ -2760,7 +2760,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           deck.append(el("p", (nb.node_id || "") + " · node.b not connected — start node.b locally. No balances or jobs invented."));
         else
           deck.append(el("p",
-            `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} SIM sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} · earned ${nb.earned_sats ?? "unknown"} · settled ${nb.settled_jobs ?? "unknown"}`));
+            `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} SIM sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} SIM sats · earned ${nb.earned_sats ?? "unknown"} SIM sats · settled ${nb.settled_jobs ?? "unknown"}`));
         // Auto-mode + caps
         deck.append(el("h3", "SYSOP CAPS · SIM SATS"));
         const row = el("div", "", "nb-row");
@@ -2907,7 +2907,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             `⚠ SysOp ${sysopName}, parked ${p.op} — ${p.cost_sats} SIM sats above cap. Your tap decides.`));
           const brow = el("div", "", "nb-row");
           brow.append(
-            button(`SYSOP ${sysopName}: APPROVE ${p.cost_sats} SATS`, async () => {
+            button(`SYSOP ${sysopName}: APPROVE ${p.cost_sats} SIM SATS`, async () => {
               await nbAction({action: "nodebBoardApprove",
                 record_hash: p.record_hash}, status);
               deck.dataset.key = ""; }),
@@ -2960,11 +2960,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const rtext = document.createElement("input");
           rtext.type = "text"; rtext.placeholder = `reply to >>${t.no}…`;
           rrow.append(rtext,
-            button(`REPLY · ${costs.reply ?? 10} SATS`, async () => {
+            button(`REPLY · ${costs.reply ?? 10} SIM SATS`, async () => {
               await nbAction({action: "nodebBoardReply",
                 thread_no: t.no, body: rtext.value}, status);
               deck.dataset.key = ""; }),
-            button(`BUMP · ${costs.bump ?? 25} SATS`, async () => {
+            button(`BUMP · ${costs.bump ?? 25} SIM SATS`, async () => {
               await nbAction({action: "nodebBoardBump",
                 thread_no: t.no}, status);
               deck.dataset.key = ""; }));
@@ -3230,6 +3230,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       function openMarket() {market.showModal();nbCall("board");}
       $("nbOpen").onclick = openMarket;
+      $("nbControls").onclick = () => {
+        market.close();
+        if ($("home").hidden) go("home");
+        const deck = $("marketplaceDeck");
+        deck.scrollIntoView({block:"start"});
+        deck.querySelector(".nb-kill")?.focus({preventScroll:true});
+      };
       $("nbClose").onclick = () => market.close();
       $("nbRefresh").onclick = () => nbCall("board");
       let boardBusy = false;
@@ -3253,7 +3260,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         else if (cmd.startsWith("post ") || cmd.startsWith("reply ") ||
                  cmd === "approve") {
-          if (boardBusy) return;
+          if (boardBusy) { $("ccOut").textContent = "SIM board request pending."; return; }
           if (cmd === "approve" && !cc.nodeb_board?.pending?.[0]?.record_hash) {
             $("ccOut").textContent = "No pending SIM board approval.";
             return;
@@ -3651,7 +3658,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const still = calm() || stale() || document.hidden;
           const live = !still && voice.enabled && !voice.muted && voice.speaking &&
             voice.analyser && voice.ctx?.state === "running";
-          mouth = mouthFrame(live && audioAperture(voice) ? voice.level : 0, mouth);
+          mouth = mouthFrame(live ? voice.level : 0, mouth);
           for (const t of targets) {
             const {image, canvas} = t;
             const key = image.dataset.sprite;

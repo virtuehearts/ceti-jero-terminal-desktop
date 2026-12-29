@@ -330,7 +330,13 @@ class SkillsPoisonTests(unittest.TestCase):
             self.assertFalse(made["signed"])
             self.assertFalse(marker.exists())
             for script in (root / "poison-demo/scripts").iterdir():
-                self.assertEqual(script.stat().st_mode & 0o111, 0)
+                if os.name == "nt":
+                    # Windows synthesizes execute bits from the file extension.
+                    self.assertTrue(script.is_file())
+                    with self.assertRaises(ValueError):
+                        skills.check_permission(made, "run_script")
+                else:
+                    self.assertEqual(script.stat().st_mode & 0o111, 0)
             queue = skills.hub_queue(root)
             self.assertEqual([q["name"] for q in queue],
                              ["poison-demo"])
@@ -490,7 +496,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(mode & 0o777, 0o600)
 
     def test_real_repo_allowlist(self):
-        names = {str(p) for p, _ in
+        names = {p.as_posix() for p, _ in
                  package_release.iter_release_files(ROOT)}
         self.assertIn("COMPARISON.md", names)
         self.assertIn("node/identity.py", names)

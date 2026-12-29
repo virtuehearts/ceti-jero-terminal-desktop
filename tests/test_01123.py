@@ -18,7 +18,7 @@ class NeonUI(unittest.TestCase):
         self.assertIn('firstRunDismiss',HTML); self.assertNotIn('Window blank?',HTML)
         self.assertIn('START HERE — 3 QUICK CHECKS',HTML)
     def test_route_labels_and_gemma_local(self):
-        for t in ("Local (this laptop) · Gemma","Cloud · OpenRouter","Theme: SUN"): self.assertIn(t,HTML)
+        for t in ("Local (this laptop) · Gemma","Cloud · OpenRouter",'data-theme="sun"'): self.assertIn(t,HTML)
         self.assertIn('"GemmaVision"',HTML); self.assertIn('"GemmaVision"',APP)
     def test_voice_structured_and_mute(self):
         lines=command_center.briefing_lines({"voice_on":True,"voice_muted":True})
