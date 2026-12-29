@@ -19,7 +19,9 @@ class NeonSignoff(unittest.TestCase):
         self.assertIn('Approve on desktop only — WhatsApp cannot sign protected actions.', HTML)
         self.assertIn('class="helper-lock"', HTML)
     def test_header_stable_and_clearance(self):
-        for s in ['#theme { width:128px', 'width:118px',
+        self.assertNotIn('id="theme"', HTML)
+        self.assertNotIn('$("theme")', HTML)
+        for s in ['#route { grid-column:5;', '#route { grid-column:1/-1;',
                   'padding-bottom:84px', 'scroll-padding-bottom:84px',
                   '#sidebarHelper { overflow-y:auto']:
             self.assertIn(s, HTML)

@@ -14,6 +14,7 @@ log records every auto action with its envelope/record hash.
 """
 
 import hashlib
+import uuid
 import json
 import time
 import urllib.request
@@ -109,7 +110,7 @@ def default_config(registry=None):
     return {
         "auto_scan": False, "auto_bid": False, "auto_accept": False,
         "max_sats_per_job": 10000, "max_sats_per_day": 50000,
-        "min_accept_sats": 1000,
+        "min_accept_sats": 1000, "max_in_flight": 3, "max_queue_seconds": 60,
         "capabilities": {k: {"enabled": k in ("image", "research"),
                              "price_sats": v["price_sats"]}
                          for k, v in (registry or CAPABILITIES).items()},
@@ -129,7 +130,10 @@ def sanitise_config(raw, registry=None):
     if not isinstance(raw, dict):
         return cfg
     for key in ("auto_scan", "auto_bid", "auto_accept"):
-        cfg[key] = bool(raw.get(key, False))
+        cfg[key] = raw.get(key) is True
+    for key, limit in (("max_in_flight", 32), ("max_queue_seconds", 300)):
+        cfg[key] = _clamp_int(raw.get(key), 1, limit, cfg[key])
+    cfg["revision"] = str(raw.get("revision", ""))
     # Auto actions require the master scan switch; kill switch wins.
     if not cfg["auto_scan"]:
         cfg["auto_bid"] = cfg["auto_accept"] = False
@@ -162,6 +166,7 @@ def load_config(path):
 
 def save_config(path, raw):
     cfg = sanitise_config(raw)
+    cfg["revision"] = uuid.uuid4().hex
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
