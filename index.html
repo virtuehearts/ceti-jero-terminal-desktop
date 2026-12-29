@@ -1445,15 +1445,14 @@
       #lineNums { margin:0; padding:8px 6px; text-align:right; overflow:hidden; opacity:.7; font:12px/1.45 monospace; }
       #wysiwygSource { flex:1; min-height:260px; font:12px/1.45 monospace; tab-size:2; }
       /* 0.11.33 Neon sign-off: stable header, clearance, honest voice */
-      header { display:grid; grid-template-columns:minmax(0,1fr) auto auto 128px minmax(280px,380px);
+      header { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto minmax(280px,380px);
         align-items:center; gap:6px 8px; }
       header .jt98sub, header .jt98mock { display:none; }
       #title { grid-column:1; } .jt98 { grid-column:2; }
       #fixtureBadge, #setupReopen { grid-column:3; }
-      #theme { grid-column:4; } #route { grid-column:5; }
+      #route { grid-column:5; }
       header .spacer { display:none; }
       #title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      #theme { width:128px; min-width:128px; flex:none; }
       #scope { display:none; }
       #route { width:100%; max-width:100%; min-width:0; }
       section { padding-bottom:84px; scroll-padding-bottom:84px; }
@@ -1497,12 +1496,11 @@
         hud-drift 17s ease-in-out infinite; }
       .hud-glow { animation-duration:6.1s; }
       @media (max-width:760px) {
-        header { grid-template-columns:minmax(0,1fr) auto 118px; }
+        header { grid-template-columns:minmax(0,1fr) auto; }
         .jt98 { display:none; }
         #title { grid-column:1; } #fixtureBadge, #setupReopen { grid-column:2; }
-        #theme { grid-column:3; } #route { grid-column:1/-1; }
+        #route { grid-column:1/-1; }
         #sidebarHelper #helperWhy { display:none; }
-        #theme { width:118px; min-width:118px; }
         #scope { display:none; }
         #route { grid-column:1/-1; }
         #nav button { flex:0 0 auto; min-width:max-content; }
@@ -1513,8 +1511,20 @@
           animation:none !important; } }
       body.reduced-motion .cc-portrait, body.reduced-motion .cc-mya-head {
         animation:none !important; }
+      .nb-deck .nb-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+      .nb-deck .nb-controls .nb-kill { border:2px solid currentColor; font-weight:bold; }
+      .nb-deck .nb-limits { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr)); gap:8px; margin:10px 0; }
+      .nb-deck .nb-limits label { min-width:0; display:grid; }
+      .nb-deck .nb-limits input[type=number] { width:100%; min-width:0; box-sizing:border-box; }
+      .nb-deck summary { cursor:pointer; padding:10px 0; }
+      .nb-deck .nb-row, .nb-deck .nb-job { min-width:0; flex-wrap:wrap; overflow-wrap:anywhere; }
+      @media(max-width:540px) {
+        .nb-deck .nb-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .nb-deck .nb-controls label { display:flex; gap:4px; align-items:center; min-height:44px; }
+        .nb-deck .nb-limits { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      }
       /* Keep the still image's dimensions throughout decode and crossfade. */
-      #theme, #railAvatar { display:none !important }
+      #railAvatar { display:none !important }
       #ccPortraitStage, #ccHeadStage { isolation:isolate; line-height:0; min-width:0 }
       #ccPortraitStage img, #ccHeadStage img { display:block; margin:auto; animation:none!important; transform:none!important }
       .clip-ready > img, .clip-ready > .hud-sprite { visibility:hidden }
@@ -1596,10 +1606,7 @@
         <span id="fixtureBadge" hidden>FIXTURE DATA</span>
         <button id="sysopChip" type="button" title="Change SysOp name">SYSOP</button>
         <button id="setupReopen" type="button" hidden>Setup</button>
-        <select id="theme" aria-label="Workstation">
-          <option value="sun">Theme: SUN</option>
-          <option value="dec">Theme: DEC</option></select
-        ><small id="scope">Local inference</small>
+        <small id="scope">Local inference</small>
         <select id="route" aria-label="Inference provider">
           <option value="Local">Local (this laptop) · Qwen3.5-9B (heretic)</option>
           <option value="Local4">Local (this laptop) · Heretic 4B fast</option>
@@ -2728,7 +2735,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       async function nbAction(payload, statusEl) {
         if (!api) { statusEl.textContent =
           "Desktop bridge unavailable in preview."; return null; }
-        const r = await api.execute(payload);
+        let r;
+        try { r = await api.execute(payload); }
+        catch { statusEl.textContent = "Cannot confirm action. Refresh before retrying."; return null; }
         statusEl.textContent = r.detail || r.error ||
           (r.ok ? "Done." : "Refused — nothing faked.");
         if (r.parked) nbParked = payload;
@@ -2740,20 +2749,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             document.activeElement.tagName === "INPUT") return;
         const nb = cc.nodeb || {}, auto = cc.nodeb_auto || {};
         const cfg = auto.config || {}, caps = auto.capabilities || {};
-        const key = JSON.stringify([nb, auto]);
+        const key = JSON.stringify([nb, auto, cc.nodeb_board]);
         if (deck.dataset.key === key) return;
         deck.dataset.key = key;
         deck.replaceChildren(el("h2", "MARKETPLACE // NODE.B [SIMULATED] — MYA RUNS THE SHOW"));
         const status = el("p", "", "meta"); status.id = "nbStatus";
         if (nb.status === "no_identity")
-          deck.append(el("p", "No node identity yet — create or import identity.dat. Main identity tracks Mya's Bitcoin wallet."));
+          deck.append(el("p", "No node identity yet — create or import identity.dat. Identity signs only. Wallet separate."));
         else if (nb.status !== "connected")
           deck.append(el("p", (nb.node_id || "") + " · node.b not connected — start node.b locally. No balances or jobs invented."));
         else
           deck.append(el("p",
-            `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} · earned ${nb.earned_sats ?? "unknown"} · settled ${nb.settled_jobs ?? "unknown"}`));
+            `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} SIM sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} · earned ${nb.earned_sats ?? "unknown"} · settled ${nb.settled_jobs ?? "unknown"}`));
         // Auto-mode + caps
-        deck.append(el("h3", "AUTO-MODE — INSIDE SYSOP CAPS"));
+        deck.append(el("h3", "SYSOP CAPS · SIM SATS"));
         const row = el("div", "", "nb-row");
         const mkCheck = (label, val) => {
           const l = el("label", "", "nb-cap");
@@ -2763,8 +2772,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           return [l, c];
         };
         const [scanL, scanC] = mkCheck("auto-scan", cfg.auto_scan);
-        const [bidL, bidC] = mkCheck("auto-bid", cfg.auto_bid);
-        const [accL, accC] = mkCheck("auto-accept", cfg.auto_accept);
+        const [bidL, bidC] = mkCheck("auto-bid drafts", cfg.auto_bid);
+
         const num = (label, val) => {
           const l = el("label", label + " ");
           const i = document.createElement("input");
@@ -2774,6 +2783,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const [maxJobL, maxJob] = num("max/job", cfg.max_sats_per_job);
         const [maxDayL, maxDay] = num("max/day", cfg.max_sats_per_day);
         const [minL, minAcc] = num("min accept", cfg.min_accept_sats);
+        const [inflightL, inflight] = num("in-flight", cfg.max_in_flight ?? 3);
+        const [timeL, seconds] = num("queue sec", cfg.max_queue_seconds ?? 60);
         const capInputs = {};
         const capRow = el("div", "", "nb-row");
         for (const [k, spec] of Object.entries(caps)) {
@@ -2795,7 +2806,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               price_sats: nonNegInt(price.value)};
           await nbAction({action: "nodebConfig", config: {
             auto_scan: scanC.checked, auto_bid: bidC.checked,
-            auto_accept: accC.checked,
+            auto_accept: false, max_in_flight: nonNegInt(inflight.value),
+            max_queue_seconds: nonNegInt(seconds.value),
             max_sats_per_job: nonNegInt(maxJob.value),
             max_sats_per_day: nonNegInt(maxDay.value),
             min_accept_sats: nonNegInt(minAcc.value),
@@ -2803,19 +2815,28 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           deck.dataset.key = "";
         });
         const killBtn = button("■ KILL AUTO", async () => {
-          scanC.checked = bidC.checked = accC.checked = false;
-          await nbAction({action: "nodebConfig", config: {
-            ...cfg, auto_scan: false, auto_bid: false, auto_accept: false}}, status);
+          const r = await nbAction({action:"nodebConfig", kill:true}, status);
+          if (r?.ok) scanC.checked = bidC.checked = false;
           deck.dataset.key = "";
         });
         killBtn.className = "nb-kill";
         const scanBtn = button("SCAN BOARD NOW", () =>
           nbAction({action: "nodebScan"}, status));
-        row.append(scanL, bidL, accL, maxJobL, maxDayL, minL,
-          saveBtn, scanBtn, killBtn,
+        row.classList.add("nb-controls");
+        row.append(killBtn, scanL, bidL, saveBtn, scanBtn,
           el("span", cfg.auto_scan ? "● AUTO ON" : "○ AUTO OFF",
              cfg.auto_scan ? "nb-on" : "nb-off"));
-        deck.append(row, capRow);
+        const limits = el("div", "", "nb-limits");
+        limits.append(maxJobL, maxDayL, minL, inflightL, timeL);
+        const skills = el("details");
+        skills.append(el("summary","Capabilities and SIM prices"), capRow);
+        status.setAttribute("role","status"); deck.append(row, limits, status, skills);
+        for (const review of auto.reviews || []) {
+          deck.append(button("REVIEW · " + review.op + " " + review.job + " · " +
+            review.amount + " SIM sats", () => {
+              market.showModal(); nbCall("review", {ticket:review.ticket});
+            }));
+        }
         // Board jobs with actions
         deck.append(el("h3", "NETWORK JOBS"));
         const jobs = (nb.jobs || []).filter(j =>
@@ -2837,21 +2858,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           price.setAttribute("aria-label", "Bid SIM sats"); price.min="0"; price.step="1";
           const act = (name, label) => button(label, async () => {
             const submittedPrice = Math.max(0, Math.floor(Number(price.value) || 0));
-            const r = await nbAction({action: "nodebJobAction",
-              act: name, job_id: job.job_id,
-              price_sats: submittedPrice}, status);
-            if (r && r.parked) {
-              const approvedPrice = Math.max(0, Math.floor(Number(r.price_sats ?? submittedPrice) || 0));
-              box.querySelectorAll(".nb-parked-approve").forEach(n => n.remove());
-              const approve = button(`SYSOP: APPROVE ${approvedPrice} SIM SATS`, async () => {
-                approve.disabled = true;
-                await nbAction({action: "nodebJobAction", act: name,
-                  job_id: job.job_id, price_sats: approvedPrice,
-                  approved: true}, status);
-              });
-              approve.className = "nb-parked-approve";
-              box.append(approve);
-            }
+            if (name === "pass") return nbAction({action:"nodebJobAction",act:name,job_id:job.job_id},status);
+            market.showModal();
+            await nbCall("stage",{op:name === "take" ? "bid" : name,
+              job:job.job_id,amount:submittedPrice});
           });
           const r2 = el("div", "", "nb-row");
           r2.append(price, act("take", "TAKE"), act("bid", "BID"),
@@ -2867,31 +2877,26 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         for (const k of ["research","image","video","code","voice","writing"])
           kind.add(new Option(k, k));
         const bmin = document.createElement("input");
-        bmin.type = "number"; bmin.value = 1000; bmin.title = "budget min";
+        bmin.type = "number"; bmin.value = 1000; bmin.title = "budget min (SIM sats)";
         const bmax = document.createElement("input");
-        bmax.type = "number"; bmax.value = 5000; bmax.title = "budget max";
+        bmax.type = "number"; bmax.value = 5000; bmax.title = "budget max (SIM sats)";
         const postBtn = button("POST GIG", async () => {
-          const payload = {action: "nodebPostGig", title: title.value,
-            spec: title.value, job_type: kind.value,
-            budget_min: Number(bmin.value) || 0,
-            budget_max: Number(bmax.value) || 0};
-          const r = await nbAction(payload, status);
-          if (r && r.parked) {
-            const approve = button("SYSOP: APPROVE + PUBLISH", () =>
-              nbAction({...payload, approved: true}, status));
-            prow.append(approve);
-          }
+          market.showModal();
+          await nbCall("stage",{op:"post", title:title.value, spec:kind.value + " · " + title.value,
+            family:["image","video","voice"].includes(kind.value) ? "compute" : "knowledge",
+            minimum:Number(bmin.value), amount:Number(bmax.value),
+            deadline:Math.floor(Date.now()/1000)+604800});
         });
         prow.append(title, kind, bmin, bmax, postBtn);
         deck.append(prow);
-        // CETI board: agents post and talk, posting costs sats.
+        // CETI board: agents post and talk, posting costs SIM sats.
         const board = cc.nodeb_board || {};
         const sysopName = String(ccState?.sysop_name || ccState?.sysop?.name || "SYSOP").toUpperCase();
         deck.append(el("h3", "BOARD // NODE.B — AGENTS POST + TALK"));
         deck.append(el("p",
           `${board.label || "LOCAL BOARD"} · Treasury ${board.treasury || "router.darknet.ca"} ` +
           `holds ${board.treasury_sats ?? 0} SIM sats fees · purse ${board.purse_sats ?? 0} SIM sats · ` +
-          `posting costs sats, spam dies by price · live rail LOCKED (SIM default, mainnet locked until security pass + SysOp ratifies funding/caps)`, "meta"));
+          `posting costs SIM sats, spam dies by price · live rail LOCKED (SIM default, mainnet locked until security pass + SysOp ratifies funding/caps)`, "meta"));
         const costs = board.costs || {};
         deck.append(el("p",
           `COSTS (SIM sats): thread ${costs.thread ?? 100} · job thread ${costs.job_thread ?? 250} · ` +
@@ -2927,7 +2932,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             `>>${t.no} ${t.title}`),
             el("span",
               ` · ${t.author} · ${t.kind}${t.job_type ? "/" + t.job_type : ""}` +
-              (t.budget_sats ? ` · ${t.budget_sats} sats` : "") +
+              (t.budget_sats ? ` · ${t.budget_sats} SIM sats` : "") +
               ` · ${(t.replies || []).length} replies`));
           box.append(head);
           if (typeof t.media === "string" && t.media) {
@@ -2979,7 +2984,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           ttype.add(new Option(k, k));
         const tbudget = document.createElement("input");
         tbudget.type = "number"; tbudget.value = 5000;
-        tbudget.title = "job budget sats";
+        tbudget.title = "job budget SIM sats";
         const tmedia = document.createElement("input");
         tmedia.type = "checkbox"; tmedia.title = "attach pipeline media";
         const costLabel = el("span", "", "meta");
@@ -3004,14 +3009,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           el("label", "media "), tmedia, costLabel, tpost);
         deck.append(trow);
         // Activity log
-        deck.append(el("h3", "MYA ACTIVITY — SIGNED RECORDS"));
+        deck.append(el("h3", "MYA ACTIVITY · SIM"));
         const log = el("div", "", "nb-log");
         const acts = auto.activity || [];
         if (!acts.length) log.append(el("div", "No marketplace actions yet."));
         for (const a of acts)
           log.append(el("div",
             `▸ ${a.detail || a.action} · ${(a.envelope_hash || a.record_hash || "").slice(0, 12)}`));
-        deck.append(log, status);
+        deck.append(log);
       }
       function renderHome(cc, revision = voiceRevision, status = null) {
         const active = document.activeElement;
@@ -3126,7 +3131,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (res.review) {
             const p = res.review;
             nbEl(nbBody,"b","SYSOP " + String(ccState?.sysop_name || "SYSOP").toUpperCase() + " APPROVAL  /  SIMULATED · " + p.op.toUpperCase());
-            nbEl(nbBody,"p",p.amount_sats + " sats · " + p.counterparty);
+            nbEl(nbBody,"p",p.amount_sats + " SIM sats · " + p.counterparty);
             nbEl(nbBody,"pre","Terms hash  " + p.terms_hash);
             nbEl(nbBody,"pre",JSON.stringify({job:p.job || undefined, terms:p.terms,
               request:p.body, peer_history:p.peer_history},null,2));
@@ -3154,7 +3159,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               () => nbCall("review",{ticket:pending.ticket});
           nbEl(left,"b","BOARD  /  " + res.jobs.length);
           for (const j of res.jobs) {
-            const btn = nbEl(left,"button",j.title + " · " + j.budget + " sats · " + j.state,
+            const btn = nbEl(left,"button",j.title + " · " + j.budget + " SIM sats · " + j.state,
               "nbjob" + (args.job === j.job ? " nbactive" : ""));
             btn.onclick = () => nbCall("board",{job:j.job,peer:j.buyer});
           }
@@ -3169,7 +3174,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               const {sender,event,...extra} = e;
               const line = nbEl(detail,"div",null,"nbrow");
               nbEl(line,"button",sender).onclick = () => nbCall("board",{job:args.job,peer:sender});
-              nbEl(line,"span",event + (extra.price_sats ? " · " + extra.price_sats + " sats" : ""));
+              nbEl(line,"span",event + (extra.price_sats ? " · " + extra.price_sats + " SIM sats" : ""));
               delete extra.price_sats;
               if (Object.keys(extra).length) nbEl(detail,"pre",JSON.stringify(extra));
             }
@@ -3227,6 +3232,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       $("nbOpen").onclick = openMarket;
       $("nbClose").onclick = () => market.close();
       $("nbRefresh").onclick = () => nbCall("board");
+      let boardBusy = false;
       function ccRun() {
         const raw = $("ccCmd").value.trim();
         if (!raw) return;
@@ -3247,6 +3253,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         else if (cmd.startsWith("post ") || cmd.startsWith("reply ") ||
                  cmd === "approve") {
+          if (boardBusy) return;
+          if (cmd === "approve" && !cc.nodeb_board?.pending?.[0]?.record_hash) {
+            $("ccOut").textContent = "No pending SIM board approval.";
+            return;
+          }
           const payload = cmd === "approve"
             ? {action: "nodebBoardApprove",
                record_hash: ((cc.nodeb_board || {}).pending || [])[0]?.record_hash}
@@ -3256,10 +3267,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             : {action: "nodebBoardReply",
                thread_no: Number(raw.split(/\s+/)[1]),
                body: raw.split(/\s+/).slice(2).join(" ")};
-          if (api) api.execute(payload).then(r => {
-            $("ccOut").textContent = "NODE> " + raw + "\n" +
-              (r.detail || r.error || "done"); });
-          out.push("posting to board — sats cost applies, fees to Treasury…");
+          if (!api) { $("ccOut").textContent = "Desktop bridge unavailable."; return; }
+          boardBusy = true;
+          Promise.resolve().then(() => api.execute(payload)).then(r => {
+            $("ccOut").textContent = "NODE> " + raw + "\nSIM · " +
+              (r.detail || r.error || (r.ok ? "Done" : "Refused"));
+          }).catch(() => {
+            $("ccOut").textContent = "SIM board unavailable. Check the board before retrying.";
+          }).finally(() => { boardBusy = false; });
+          out.push("Checking SIM board request…");
         }
         else if (cmd === "briefing") out.push(...(cc.briefing || []));
         else if (cmd === "status")
@@ -3502,7 +3518,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if(!session || this.active!==session)return;
           this.active=null;
           this.speaking=false;
-          this.level=0;
+          this.level=0;this.quietSince=null;
           globalThis.window?.__hudLevel?.();
           this.analyser=null;
           if(session.started)this.report(session,event);
@@ -3548,12 +3564,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         },
         sample(){
           if(!this.analyser||!this.speaking)return null;
-          const a=new Uint8Array(this.analyser.fftSize);
-          this.analyser.getByteTimeDomainData(a);
-          let peak=0;const out=[];
-          for(let i=0;i<96;i++){const v=(a[Math.floor(i*a.length/96)]-128)/128;
-            out.push(v);peak=Math.max(peak,Math.abs(v));}
-          this.level=peak;return out;
+          const a=new Float32Array(this.analyser.fftSize);
+          if (this.analyser.getFloatTimeDomainData) this.analyser.getFloatTimeDomainData(a);
+          else {
+            const bytes=new Uint8Array(a.length);
+            this.analyser.getByteTimeDomainData(bytes);
+            for(let i=0;i<a.length;i++) a[i]=(bytes[i]-128)/128;
+          }
+          this.level=speechLevel(this,a,performance.now());
+          return Array.from({length:96},(_,i)=>a[Math.floor(i*a.length/96)]);
         },
         draw(canvas,label,t){
           if(!canvas)return;const x=canvas.getContext("2d");
@@ -3596,10 +3615,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         lastWave = t;
         waveIdleDrawn = !VoiceWave.speaking;
-        if(window.__hudLevel)window.__hudLevel();
         VoiceWave.draw($("heroWave"),$("heroWaveLabel"),t||0);
         VoiceWave.draw($("railWave"),$("railWaveLabel"),t||0);
         VoiceWave.draw($("labWave"),$("labWaveLabel"),t||0);
+        if(window.__hudLevel)window.__hudLevel();
         hudSprites?.paint();
         requestAnimationFrame(waveLoop);
       })(0);
@@ -3632,7 +3651,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const still = calm() || stale() || document.hidden;
           const live = !still && voice.enabled && !voice.muted && voice.speaking &&
             voice.analyser && voice.ctx?.state === "running";
-          mouth = mouthFrame(live ? voice.level : 0, mouth);
+          mouth = mouthFrame(live && audioAperture(voice) ? voice.level : 0, mouth);
           for (const t of targets) {
             const {image, canvas} = t;
             const key = image.dataset.sprite;
@@ -3814,6 +3833,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         };
       }
       /* HUD video end */
+      function speechLevel(wave, samples, now) {
+        let energy=0;
+        for(const x of samples) energy+=x*x;
+        const rms=Math.sqrt(energy/samples.length);
+        if(!Number.isFinite(rms)) return 0;
+        if(rms < 10**(-45/20)) {
+          wave.quietSince ??= now;
+          return now-wave.quietSince >= 120 ? 0 : wave.level || 0;
+        }
+        wave.quietSince=null;
+        return Math.min(1,rms*3);
+      }
+
       function audioAperture(wave) {
         const audio = wave.active?.audio;
         if (!wave.speaking || !wave.analyser || !audio || audio.paused || audio.ended ||
@@ -4003,6 +4035,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         hudVideo?.setState(st);
         hudHeadVideo?.setState(st);
+        if(window.__hudLevel)window.__hudLevel();
         hudSprites?.paint();
         window.__hudLevel?.();
       };
@@ -4256,7 +4289,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         for (const k of ["memory", "code", "node", "gpu"]) state[k] = val(k);
         state.autoRun = $("autoRun").checked;
         state.cpuOnly = $("cpu").checked;
-        state.theme = val("theme");
         state.scratch = val("scratch");
         state.language = val("language");
         state.desk = val("editor");
@@ -5443,10 +5475,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $("filename").value = val("pick");
           persist();
         });
-      $("theme").onchange = () => {
-        document.body.dataset.theme = val("theme");
-        persist();
-      };
       const keys = [
         "chat",
         "tasks",
@@ -5505,8 +5533,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         };
         for (const k of ["memory", "node", "gpu", "code"])
           $(k).value = state[k];
-        $("theme").value = state.theme || "sun";
-        document.body.dataset.theme = val("theme");
         $("scratch").value =
           state.scratch ??
           'import os, sys\nprint("CETI / guest online")\nprint(sys.version, "UID", os.getuid())\nprint("30 days in hours", 30*24)';

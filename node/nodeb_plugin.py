@@ -176,8 +176,10 @@ class Marketplace:
             deadline = args["deadline"]
             require(type(deadline) is int and time.time() < deadline <= time.time()+31536000,
                     "Choose a future deadline within a year.")
+            minimum = sats(args.get("minimum", amount))
+            require(minimum <= amount, "Minimum exceeds maximum.")
             body = dict(title=field(args["title"]), spec=field(args["spec"], 2000),
-                        job_type=args["family"], budget_min=amount, budget_max=amount,
+                        job_type=args["family"], budget_min=minimum, budget_max=amount,
                         deadline_ts=deadline, deliverable_format="text", acceptance="",
                         auto_release_window_sec=86400)
         else:
@@ -274,7 +276,9 @@ class Marketplace:
         return ""
 
     def stage(self, args):
-        plan = self.plan(args)
+        return self.park(self.plan(args))
+
+    def park(self, plan):
         kind = "spend" if plan["op"] == "accept" else "publish"
         env = envelope.make_envelope(self.dispatch.identity, kind, plan, ttl_seconds=600)
         self.dispatch.transport.put_proposal(env)
@@ -315,7 +319,7 @@ class Marketplace:
         p = env["payload"]
         op, job, body = p["op"], p["job"], p["body"]
         args = dict(body, op=op, job=job, amount=p["amount_sats"],
-                    deadline=body.get("deadline_ts"), family=body.get("job_type"))
+                    minimum=body.get("budget_min"), deadline=body.get("deadline_ts"), family=body.get("job_type"))
         if op == "card":
             args["eta"] = body["note"].split(" · ", 2)[2]
         require(self.plan(args) == p, "Terms or local state changed. Review again.")

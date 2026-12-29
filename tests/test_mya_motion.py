@@ -39,3 +39,22 @@ for(const off of [{active:null},{speaking:false},{analyser:null},{muted:true}])
 for(const off of [{ended:true},{paused:true},{muted:true},{volume:0},{readyState:0}])
   assert.equal(audioAperture({...w,active:{audio:{...audio,...off}}}),0);
 """, text=True, check=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js required')
+    def test_rms_gate(self):
+        page = (ROOT / 'index.html').read_text(encoding='utf8')
+        fn = page[page.index('function speechLevel'):page.index('function drawLips')]
+        subprocess.run(['node', '-'], input=fn + """
+const assert=require('node:assert/strict');
+const w={level:0};
+const sample=(x,t)=>w.level=speechLevel(w,x,t);
+assert.equal(sample([.1,-.1],0)>.29,true);
+const prior=w.level;
+assert.equal(sample([.005,-.005],10),prior);
+assert.equal(sample([.005],129),prior);
+assert.equal(sample([.005],130),0);
+assert.ok(sample([.006],150)>0);
+sample([0],160);sample([.1],250);
+assert.ok(sample([0],290)>0);
+assert.equal(sample([0],410),0);
+""", text=True, check=True, timeout=10)

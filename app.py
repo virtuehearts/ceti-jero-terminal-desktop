@@ -1510,16 +1510,20 @@ def _nodeb_paths():
     return base / "nodeb-auto.json", base / "nodeb-activity.jsonl"
 
 
+def desktop_market():
+    from node.nodeb_plugin import Marketplace
+    return Marketplace(signed_dispatch(), market_skills,
+                       policy_file=station.home / "policy.json")
+
+
 def nodeb_handle(d):
-    """Marketplace deck actions. Inside-cap auto work proceeds;
-    publish/spend/above-cap parks for Jero, then approved=true
-    (his tap in the deck) executes against local node.b."""
-    from node import nodeb_auto
+    """Local board and SIM proposal controls. Decisions use Bridge.marketplace."""
+    from node import nodeb_auto, market_guard
     cfg_path, act_path = _nodeb_paths()
     cfg = nodeb_auto.load_config(cfg_path)
     a = d["action"]
     if a == "nodebConfig":
-        cfg = nodeb_auto.save_config(cfg_path, d.get("config") or {})
+        cfg = market_guard.configure(cfg_path, d.get("config") or {}, d.get("kill") is True)
         entry = nodeb_auto.append_activity(act_path, {
             "action": "config",
             "detail": ("Mya auto-mode ON inside caps"
@@ -1538,16 +1542,16 @@ def nodeb_handle(d):
                 d.get("job_type") or "",
                 d.get("budget_sats") or 0, d.get("media") or "",
                 author=f"SysOp {sysop_name}", cap=cap,
-                approved=bool(d.get("approved")))
+                approved=False)
         elif a == "nodebBoardReply":
             out = nodeb_board.reply_thread(
                 board_path, d.get("thread_no"), d.get("body") or "",
                 author=f"SysOp {sysop_name}", cap=cap,
-                approved=bool(d.get("approved")))
+                approved=False)
         elif a == "nodebBoardBump":
             out = nodeb_board.bump_thread(
                 board_path, d.get("thread_no"), cap=cap,
-                approved=bool(d.get("approved")))
+                approved=False)
         elif a == "nodebBoardApprove":
             out = nodeb_board.approve_pending(
                 board_path, d.get("record_hash") or "", sysop_name)
@@ -1560,74 +1564,12 @@ def nodeb_handle(d):
             "record_hash": out.get("record_hash", "")})
         return {"ok": not out.get("error"), **out,
                 "activity": entry}
-    client = nodeb_auto.NodebClient(
-        os.environ.get("NODEB_URL") or nodeb_auto.DEFAULT_URL)
-    def route(spec):
-        # Signed desktop job into our own pipeline (render_batch
-        # MOSS+jtpixel etc.); queued record, never fake completion.
-        detail = dispatch_job(
-            spec["job_type"], spec["payload"], spec["cost"],
-            lambda env: {"queued": True, "pipeline": spec["skill"],
-                         "note": "queued in CETI pipeline"})
-        return {"job_type": spec["job_type"], "skill": spec["skill"],
-                "envelope_hash": detail.get("envelope_hash", "")}
     if a == "nodebScan":
-        result = nodeb_auto.auto_scan(
-            cfg, client, activity_path=act_path, work_router=route)
-        return {"ok": result["status"] == "scanned", **result}
-    if a == "nodebPostGig":
-        if not d.get("approved"):
-            entry = nodeb_auto.append_activity(act_path, {
-                "action": "post_parked",
-                "detail": f"publish parked for SysOp: {d.get('title','')}"
-                          f" {d.get('budget_min')}-{d.get('budget_max')}"
-                          " sats"})
-            return {"ok": True, "parked": True, "activity": entry,
-                    "detail": "Parked — SysOp tap publishes this gig."}
-        out = client.post_job(d["title"], d.get("spec") or "",
-                              d.get("job_type") or "research",
-                              d["budget_min"], d["budget_max"])
-        entry = nodeb_auto.append_activity(act_path, {
-            "action": "post_published",
-            "detail": f"published gig {out.get('job_id','')}"})
-        return {"ok": True, "job_id": out.get("job_id"),
-                "activity": entry}
-    if a == "nodebJobAction":
-        act, job_id = d.get("act"), d.get("job_id")
-        price = int(d.get("price_sats") or 0)
-        if act == "pass":
-            entry = nodeb_auto.append_activity(act_path, {
-                "action": "pass", "job_id": job_id,
-                "detail": "passed on job"})
-            return {"ok": True, "activity": entry}
-        if price > cfg["max_sats_per_job"] and not d.get("approved"):
-            entry = nodeb_auto.append_activity(act_path, {
-                "action": "parked", "job_id": job_id,
-                "price_sats": price,
-                "detail": f"{price} sats above cap "
-                          f"{cfg['max_sats_per_job']} — parked for SysOp"})
-            return {"ok": True, "parked": True, "activity": entry,
-                    "detail": "Above cap — parked for SysOp tap."}
-        if act in ("take", "bid"):
-            out = client.bid(job_id, price)
-            work = None
-            jobs = {j.get("job_id"): j for j in client.jobs()}
-            if job_id in jobs:
-                work = route(nodeb_auto.route_work(jobs[job_id]))
-            entry = nodeb_auto.append_activity(act_path, {
-                "action": "bid_placed", "job_id": job_id,
-                "price_sats": price, "work": work,
-                "detail": f"bid {price} sats, work queued in "
-                          "CETI pipeline"})
-            return {"ok": True, "activity": entry, "work": work}
-        if act == "counter":
-            out = client.counter(job_id, price)
-            entry = nodeb_auto.append_activity(act_path, {
-                "action": "counter", "job_id": job_id,
-                "price_sats": price,
-                "detail": f"countered {price} sats"})
-            return {"ok": True, "activity": entry}
-        raise ValueError("Unknown marketplace action")
+        return market_guard.scan(cfg_path, desktop_market())
+    if a == "nodebJobAction" and d.get("act") == "pass":
+        return {"ok": True, "detail": "Passed on job."}
+    if a in ("nodebPostGig", "nodebJobAction"):
+        raise ValueError("Use signed marketplace review.")
     raise ValueError("Unknown marketplace action")
 
 
@@ -2169,7 +2111,10 @@ def command_center_state():
         node_id=state["node_id"], fingerprint=state["fingerprint"])
     from node import nodeb_auto as _na
     _cfg_path, _act_path = _nodeb_paths()
+    from node import market_guard
+    reviews = list(market_guard.tickets(signed_dispatch())) if state.get("node_id") else []
     state["nodeb_auto"] = {
+        "reviews": reviews,
         "config": _na.load_config(_cfg_path),
         "capabilities": _na.registry_view(_na.load_user_capabilities(
             NODE_ROOT / "node-state" / "nodeb-capabilities.json")),
@@ -2209,19 +2154,24 @@ def market_skills():
 class Bridge:
     def marketplace(self, command, args):
         """Local WebView only. Deliberately absent from handle/remote/tool dispatch."""
-        from node.nodeb_plugin import Marketplace
+        from node import market_guard
         try:
-            market = Marketplace(signed_dispatch(), market_skills,
-                                 policy_file=station.home / "policy.json")
+            market = desktop_market()
             if command == "board":
                 return market.board(args.get("job", ""), args.get("peer", ""))
             if command == "review":
                 env = market.review(args["ticket"])
                 return dict(ticket=env["envelope_hash"], review=env["payload"], rail="SIMULATED")
             if command == "stage":
-                return market.stage(args)
+                draft = market.stage(args)
+                market_guard.audit(_nodeb_paths()[0], "parked", ticket=draft["ticket"])
+                return draft
             if command in ("approve", "reject"):
-                return market.decide(args["ticket"], command == "approve")
+                market.review(args["ticket"])
+                market_guard.audit(_nodeb_paths()[0], command + "_requested", ticket=args["ticket"])
+                result = market.decide(args["ticket"], command == "approve")
+                market_guard.audit(_nodeb_paths()[0], command + "_returned", ticket=args["ticket"])
+                return result
             return {"error": "Unknown marketplace command."}
         except ValueError as exc:
             return {"error": str(exc)[:220]}
