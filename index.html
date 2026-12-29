@@ -3117,7 +3117,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           nbNotice.textContent = "";
           if (res.review) {
             const p = res.review;
-            nbEl(nbBody,"b","JERO APPROVAL  /  SIMULATED · " + p.op.toUpperCase());
+            nbEl(nbBody,"b","SYSOP " + String(cc.sysop_name || "SYSOP").toUpperCase() + " APPROVAL  /  SIMULATED · " + p.op.toUpperCase());
             nbEl(nbBody,"p",p.amount_sats + " sats · " + p.counterparty);
             nbEl(nbBody,"pre","Terms hash  " + p.terms_hash);
             nbEl(nbBody,"pre",JSON.stringify({job:p.job || undefined, terms:p.terms,
@@ -3175,7 +3175,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           nbEl(comp,"pre",JSON.stringify(t.components,null,2));
           nbEl(trust,"button","My trust").onclick = () => nbCall("board",{job:args.job});
           const draft = nbEl(nbBody,"article");
-          nbEl(draft,"b","PROPOSE  /  JERO SIGNS EVERY WRITE");
+          nbEl(draft,"b","PROPOSE  /  SYSOP " + String(cc.sysop_name || "SYSOP").toUpperCase() + " SIGNS EVERY WRITE");
           const form = nbEl(draft,"form",null,"nbrow"), op = nbEl(form,"select");
           op.setAttribute("aria-label","Action");
           for (const key of (args.job ? ["bid","counter","accept","deliver","rate","post","card"] : ["post","card"]))
