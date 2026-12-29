@@ -53,9 +53,15 @@ class VoiceQueue:
     def _drain_queue_muted(self):
         # Queued lines must not speak stale after a later unmute:
         # muting marks them muted and clears the queue (0.11.11).
+        # Urgent approval/system lines survive mute (Mya's home:
+        # a parked approval must still be announced).
+        kept = []
         for line in self._queue:
-            line["state"] = "muted"
-        self._queue = []
+            if line.get("urgent"):
+                kept.append(line)
+            else:
+                line["state"] = "muted"
+        self._queue = kept
 
     def set_muted(self, muted):
         with self._lock:
@@ -78,12 +84,16 @@ class VoiceQueue:
             return volume
 
     # -- queue ---------------------------------------------------------
-    def enqueue(self, text, kind="reply", message_id=None):
+    def enqueue(self, text, kind="reply", message_id=None,
+                urgent=False):
         """Queue a line to speak. Returns the line record.
 
         When muted / not always-on the line is still recorded (text is
         always shown) with state 'muted' and never synthesized.
+        Urgent approval/system lines are the one exception: mute is
+        respected for everything else, a parked approval still speaks.
         """
+        urgent = bool(urgent) and kind in URGENT
         if kind not in KINDS:
             raise ValueError(f"unknown voice kind {kind!r}")
         text = " ".join(str(text).split())[:700]
@@ -95,7 +105,8 @@ class VoiceQueue:
                 "seq": self._seq,
                 "kind": kind,
                 "text": text,
-                "state": "muted" if self.muted else "queued",
+                "state": "muted" if self.muted and not urgent else "queued",
+                "urgent": urgent,
                 "volume": self.config["volume"],
                 "voice": self.config["voice"],
                 "message_id": message_id,
@@ -106,21 +117,21 @@ class VoiceQueue:
             self.history.append(line)
             return dict(line)
 
-    def notify(self, event, text):
+    def notify(self, event, text, urgent=False):
         """Material notifications: job/approval/heartbeat events."""
         kind = {"job_done": "job", "job_failed": "job",
                 "approval_needed": "approval",
                 "heartbeat": "heartbeat"}.get(event, "system")
-        return self.enqueue(text, kind=kind)
+        return self.enqueue(text, kind=kind, urgent=urgent)
 
     def next_line(self, kind=None, seq=None, message_id=None):
         """Pop the next matching line (Astra #9): a reply clip binds
         to its originating message/seq; notifications drain
         separately and can never attach to a chat reply."""
         with self._lock:
-            if self.muted:
-                return None
             for i, line in enumerate(self._queue):
+                if self.muted and not line.get("urgent"):
+                    continue
                 if kind is not None and line["kind"] != kind:
                     continue
                 if seq is not None and line["seq"] != seq:
@@ -144,9 +155,9 @@ class VoiceQueue:
         """
         if seq is None and message_id is None:
             with self._lock:
-                if self.muted:
-                    return None
                 for i, line in enumerate(self._queue):
+                    if self.muted and not line.get("urgent"):
+                        continue
                     if line["kind"] != "reply":
                         line = self._queue.pop(i)
                         line["state"] = "speaking"

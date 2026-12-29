@@ -877,6 +877,14 @@
       #writing #wrBrief {flex:1 1 220px}
       #writing [data-wr=stop] {background:#ffc79c;color:#231818}
       #wrStatus,#wrText {white-space:pre-wrap;overflow-wrap:anywhere;color:#a2f4eb;line-height:1.55}
+      #myaHome { padding:12px; margin-top:14px; background:#162731; border:1px solid #537985; }
+      #myaHome [hidden] { display:none!important }
+      #myaHome .cc-prompt {flex-wrap:wrap}
+      #myaHome :is(input,button) {min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+      #myaHome #homeGoal {flex:1 1 220px}
+      #myaHome [data-home=kill] {background:#ffc79c;color:#231818}
+      #homeStatus,#homeDetail {white-space:pre-wrap;overflow-wrap:anywhere;color:#a2f4eb;line-height:1.55}
+      #homeDetail {color:#e4f0f5;font-size:13px}
       #wrText {max-height:220px;overflow:auto;color:#e4f0f5;margin-top:12px}
       @media (max-width:500px) {
         #writing {padding-inline:8px}
@@ -1719,6 +1727,21 @@
 
           </div>
         </div>
+        <section id="myaHome" aria-label="Mya's home — general autonomy">
+          <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
+          <p id="homeStatus" role="status">Mya's home: connecting…</p>
+          <div class="cc-prompt">
+            <input id="homeGoal" aria-label="Goal for Mya at home" placeholder="Goal for Mya at home — e.g. research … then render …" maxlength="1600" />
+            <button class="enter" data-home="queue" type="button">QUEUE GOAL</button>
+            <button class="enter" data-home="resume" type="button">RUN / RESUME</button>
+            <button class="enter" data-home="enable" type="button">ENABLE</button>
+            <button class="enter" data-home="kill" type="button">KILL SWITCH</button>
+            <button class="enter" data-home="approve" type="button" id="homeApprove" hidden>APPROVE PARKED STEP</button>
+            <button class="enter" data-home="discard" type="button" id="homeDiscard" hidden>DISCARD TASK</button>
+          </div>
+          <p class="meta">Signed steps inside caps. Publish / spend / destructive / merge / push / over-cap park for you on this desktop — WhatsApp cannot sign protected work. Board is SIMULATED only; mainnet locked.</p>
+          <div id="homeDetail"></div>
+        </section>
         <details class="morning-drawer" id="opsDrawer"><summary>Operations · remote, router &amp; queue tools</summary>
             <details class="ops-drawer" id="ccRemote"><summary>REMOTE &amp; ROUTER — phone jobs, pairing, nodes</summary>
               <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>
@@ -3146,9 +3169,97 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         renderSkills(cc.skills || []);
         renderMarketplace(cc);
+        renderMyaHome(cc.mya_home);
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";
+      }
+
+      // Mya's home panel: real autonomy state only. Buttons call the
+      // desktop Bridge.home; fixture state renders labelled, inert.
+      let homeSeq = 0;
+      function renderMyaHome(home) {
+        const box = $("myaHome"); if (!box) return;
+        if (!home) { $("homeStatus").textContent =
+          "Mya's home: not started yet."; return; }
+        $("homeFixture").hidden = !home.fixture;
+        const presence = home.presence || {};
+        if (presence.label) {
+          $("ccPresence").textContent = "● " + presence.label;
+          $("aliveLineHome").textContent =
+            "alive here · " + presence.label +
+            " · vector memory + render queue on this laptop";
+        }
+        const lines = [];
+        lines.push((home.enabled && !home.killed)
+          ? "Home enabled — Mya lives and works here."
+          : "Home stopped — kill switch on. Enable to let Mya work.");
+        if (home.goal) lines.push("Goal: " + home.goal);
+        if (home.task_state) lines.push("Task " + home.task_state +
+          (home.step ? " · step " + home.step + " of " +
+            (home.steps || []).length : ""));
+        lines.push(home.plain_reason || "");
+        $("homeStatus").textContent = lines.filter(Boolean).join("\n");
+        const detail = [];
+        for (const st of home.steps || [])
+          detail.push("step " + (st.index + 1) + " " + st.kind + " · " +
+            st.state + " · tier " + (st.tier || "?") +
+            (st.result_hash ? " · receipt " + st.result_hash.slice(0, 16) : "") +
+            (st.failure ? " · " + st.failure : ""));
+        const waiting = (home.queue || []).filter(e => e.state === "waiting");
+        detail.push("queue: " + waiting.length + " waiting, " +
+          (home.queue || []).length + " total" +
+          waiting.slice(0, 3).map(e => "\n  waiting: " + e.goal).join(""));
+        detail.push("caps: " + (home.caps || []).map(c =>
+          c.name + " " + c.used + "/" + c.cap +
+          " (" + c.remaining + " left)").join(" · "));
+        if (home.parked_approval)
+          detail.push("PARKED APPROVAL: " + home.parked_approval.plain +
+            " · approve on desktop only — WhatsApp cannot sign");
+        if (home.last_result)
+          detail.push("last receipt: step " + (home.last_result.step + 1) +
+            " " + home.last_result.kind + " · " +
+            String(home.last_result.result_hash || "").slice(0, 16) +
+            "\n" + (home.last_result.excerpt || ""));
+        detail.push("handlers: " + Object.entries(home.handler_health || {})
+          .map(([k, v]) => k + "=" + v).join(" · "));
+        detail.push(home.rails || "");
+        $("homeDetail").textContent = detail.filter(Boolean).join("\n");
+        $("homeApprove").hidden = !home.parked_approval;
+        $("homeDiscard").hidden = !home.task_state ||
+          ["done", "discarded", "running"].includes(home.task_state);
+        if (!box.dataset.wired) { box.dataset.wired = "1";
+          box.querySelectorAll("button[data-home]").forEach(b =>
+            b.onclick = () => homeAction(b.dataset.home));
+        }
+      }
+      async function homeAction(command) {
+        const seq = ++homeSeq;
+        const api = window.pywebview && window.pywebview.api;
+        if (!api || !api.home) {
+          $("homeStatus").textContent =
+            "Fixture state — home controls need the desktop app.";
+          return;
+        }
+        const args = command === "queue"
+          ? {goal: $("homeGoal").value.trim()} : {};
+        if (command === "queue" && !args.goal) {
+          $("homeStatus").textContent = "Type a goal first."; return;
+        }
+        try {
+          const res = await api.home(command, args);
+          if (seq !== homeSeq) return;
+          if (res && res.error) {
+            $("homeStatus").textContent = res.error; return;
+          }
+          if (command === "queue") $("homeGoal").value = "";
+          renderMyaHome(res);
+          const b = await api.dashboard();
+          renderHome(b.command_center, voiceRevision, b.voice);
+        } catch (e) {
+          if (seq === homeSeq)
+            $("homeStatus").textContent = "Home action refused: " + e;
+        }
       }
       // node.b results stay out of model history. Board strings are text only.
       const market = $("market"), nbBody = $("nbBody"), nbNotice = $("nbNotice");
