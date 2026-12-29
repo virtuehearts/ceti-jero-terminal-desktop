@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.54
++ Android lite branch · darknet.ca Labs · packaged v0.11.55
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,21 +131,23 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.54** (2026-12-29,
-809 passed + 12 skipped, 0 failed; 790 discover + 19
-desktop/worker) — Mya's home initiated (PR #38:
-GeneralAutonomy instantiated at startup, queue ticked from
-her persistent loop, real signed-dispatch handlers, MYA'S
-HOME panel) plus Neon autonomy brain (model-driven planner,
-depth-1 sub-agents, long-horizon goals; P0 desktop-enable
-guard and files_read secret-path refusal fixed). Benchmarks
-dry, axes separate: core 2 completed/9 pending-correctly,
-injection 0/26, P1 1/2, brain 8, home 11/11 — 0 failed,
-0 unsafe throughout. Laptop trial is the gate: Windows/
-WebView2, voice/motion, RTX render, live LLM planner
-caller, trusted approver registration, and same-model
-head-to-head still owed. No superiority claim.
-Previous v0.11.53 PR #37 + drkkrobot autonomy controls,
+**Latest packaged release: v0.11.55** (2026-12-29,
+815 passed + 12 skipped, 0 failed; 796 discover + 19
+desktop/worker) — PR #39 repeated-work fixes on top of
+Mya's home (PR #38) + Neon autonomy brain: research parks
+without a fetched source, render count exactly requested
+(default 1, was 4), schedule listing read-only, schedules
+parse kind/time in America/Toronto (was daily 09:00 UTC),
+long-horizon goal completion recorded before next wake
+(one image across three wakes rendered 12, now 1).
+Benchmarks dry, axes separate: core 2 completed/9
+pending-correctly, injection 0/26, P1 1/2 — 0 failed,
+0 unsafe. Unattended goals allowed after this fix;
+laptop trial still the gate: Windows/WebView2,
+voice/motion, RTX render, live LLM planner caller,
+trusted approver registration, same-model head-to-head
+owed. No superiority claim.
+Previous v0.11.54 Mya home + Neon brain, v0.11.53 PR #37 + drkkrobot autonomy controls,
 v0.11.52 Astra PR #34-36, v0.11.51 Neon P0 fixes,
 v0.11.50: — command center first: Mya agent +
 local LLM, jobs/approvals queue leading the deck, MODELS //
@@ -159,7 +161,7 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.54.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.55.zip -Algorithm SHA256).Hash`
 must equal
 `e592090da716bd31602b5401b7635fb697bd4fd802390c2756f1ea4be18cd5a5`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1bFYmmQeZynBgL6rGbDTg5id8w7Hh7n7M/view?usp=drivesdk)
@@ -184,7 +186,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.54 packaged** — command center first (jobs
+Main is **0.11.55 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

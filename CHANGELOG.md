@@ -1,4 +1,4 @@
-## Unreleased — autonomy repeated-work fixes
+## 0.11.55 (2026-12-29) — autonomy repeated-work fixes (PR #39, Jero 2026-12-29)
 
 Assessment relayed by Jero (2026-12-29) confirmed against
 v0.11.54 and fixed; architecture Jero, High Commander.
