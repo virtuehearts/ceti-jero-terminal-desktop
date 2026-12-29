@@ -151,9 +151,9 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Release zip on
-Google Drive: [release zip](https://drive.google.com/file/d/167AcxX0lth75sQCEWmQwNxlnZxMDyxlm/view?usp=drivesdk)
-(126,593,828 bytes, sha256
-`7f9d859a85b55315b47be19b6226c70e153ac6eff22572cad025a2cf984a7e62`).
+Google Drive: [release zip](https://drive.google.com/file/d/1VDXr4cnkYNqgjpVKDSqYkl9UzpcBXmde/view?usp=drivesdk)
+(126,632,731 bytes, sha256
+`88185de3392f77ff2117473a68be698aa4c26395429b1b87e1fd7098c5d56f04`).
 Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.53.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. JT pixel LoRA and the 8-loop emotion pack inside
