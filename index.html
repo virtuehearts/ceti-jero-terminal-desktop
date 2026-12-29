@@ -2743,7 +2743,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const key = JSON.stringify([nb, auto]);
         if (deck.dataset.key === key) return;
         deck.dataset.key = key;
-        deck.replaceChildren(el("h2", "MARKETPLACE // NODE.B — MYA RUNS THE SHOW"));
+        deck.replaceChildren(el("h2", "MARKETPLACE // NODE.B [SIMULATED] — MYA RUNS THE SHOW"));
         const status = el("p", "", "meta"); status.id = "nbStatus";
         if (nb.status === "no_identity")
           deck.append(el("p", "No node identity yet — create or import identity.dat. Main identity tracks Mya's Bitcoin wallet."));
@@ -2781,29 +2781,32 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const [l, c] = mkCheck(spec.label, entry.enabled);
           const price = document.createElement("input");
           price.type = "number"; price.value = entry.price_sats ?? "";
-          price.title = spec.label + " sats price";
+          price.title = spec.label + " SIM sats price";
           capInputs[k] = [c, price];
           const wrap = el("span", "", "nb-row"); wrap.append(l, price,
-            el("span", "sats · " + spec.skill + " · " + (spec.backend || "")));
+            el("span", "SIM sats · " + spec.skill + " · " + (spec.backend || "")));
           capRow.append(wrap);
         }
+        const nonNegInt = v => Math.max(0, Math.floor(Number(v) || 0));
         const saveBtn = button("SAVE CAPS", async () => {
           const capabilities = {};
           for (const [k, [c, price]] of Object.entries(capInputs))
             capabilities[k] = {enabled: c.checked,
-              price_sats: Number(price.value) || 0};
+              price_sats: nonNegInt(price.value)};
           await nbAction({action: "nodebConfig", config: {
             auto_scan: scanC.checked, auto_bid: bidC.checked,
             auto_accept: accC.checked,
-            max_sats_per_job: Number(maxJob.value) || 0,
-            max_sats_per_day: Number(maxDay.value) || 0,
-            min_accept_sats: Number(minAcc.value) || 0,
+            max_sats_per_job: nonNegInt(maxJob.value),
+            max_sats_per_day: nonNegInt(maxDay.value),
+            min_accept_sats: nonNegInt(minAcc.value),
             capabilities}}, status);
           deck.dataset.key = "";
         });
         const killBtn = button("■ KILL AUTO", async () => {
           scanC.checked = bidC.checked = accC.checked = false;
-          saveBtn.click();
+          await nbAction({action: "nodebConfig", config: {
+            ...cfg, auto_scan: false, auto_bid: false, auto_accept: false}}, status);
+          deck.dataset.key = "";
         });
         killBtn.className = "nb-kill";
         const scanBtn = button("SCAN BOARD NOW", () =>
@@ -2826,22 +2829,27 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const box = el("div", "", "nb-job");
           box.append(el("div",
             `${post.title || job.job_id} · ${post.job_type || ""} · ` +
-            `${post.budget_min_sats ?? "?"}-${post.budget_max_sats ?? "?"} sats · ${job.state}`));
+            `${post.budget_min_sats ?? "?"}-${post.budget_max_sats ?? "?"} SIM sats · ${job.state}`));
           if (post.spec) box.append(el("div", post.spec));
           const price = document.createElement("input");
           price.type = "number";
           price.value = post.budget_max_sats || "";
-          price.setAttribute("aria-label", "Bid sats");
+          price.setAttribute("aria-label", "Bid SIM sats"); price.min="0"; price.step="1";
           const act = (name, label) => button(label, async () => {
+            const submittedPrice = Math.max(0, Math.floor(Number(price.value) || 0));
             const r = await nbAction({action: "nodebJobAction",
               act: name, job_id: job.job_id,
-              price_sats: Number(price.value) || 0}, status);
+              price_sats: submittedPrice}, status);
             if (r && r.parked) {
-              const approve = button("SYSOP: APPROVE ABOVE CAP", () =>
-                nbAction({action: "nodebJobAction", act: name,
-                  job_id: job.job_id,
-                  price_sats: Number(price.value) || 0,
-                  approved: true}, status));
+              const approvedPrice = Math.max(0, Math.floor(Number(r.price_sats ?? submittedPrice) || 0));
+              box.querySelectorAll(".nb-parked-approve").forEach(n => n.remove());
+              const approve = button(`SYSOP: APPROVE ${approvedPrice} SIM SATS`, async () => {
+                approve.disabled = true;
+                await nbAction({action: "nodebJobAction", act: name,
+                  job_id: job.job_id, price_sats: approvedPrice,
+                  approved: true}, status);
+              });
+              approve.className = "nb-parked-approve";
               box.append(approve);
             }
           });
@@ -2878,7 +2886,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         deck.append(prow);
         // CETI board: agents post and talk, posting costs sats.
         const board = cc.nodeb_board || {};
-        const sysopName = String(ccState?.sysop_name || "SYSOP").toUpperCase();
+        const sysopName = String(ccState?.sysop_name || ccState?.sysop?.name || "SYSOP").toUpperCase();
         deck.append(el("h3", "BOARD // NODE.B — AGENTS POST + TALK"));
         deck.append(el("p",
           `${board.label || "LOCAL BOARD"} · Treasury ${board.treasury || "router.darknet.ca"} ` +
@@ -2922,19 +2930,19 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               (t.budget_sats ? ` · ${t.budget_sats} sats` : "") +
               ` · ${(t.replies || []).length} replies`));
           box.append(head);
-          if (t.media) {
-            // CSP media-src is data:-only; video threads show
-            // the full-body poster + VIDEO label (loops play
-            // via the HUD data pack on stage).
-            const media = Object.assign(
-              document.createElement("img"),
-              {src: (t.media.endsWith(".webm") ||
-                     t.media.endsWith("mya-standing.webp"))
-                 ? "assets/portrait/mya-standing.webp" : t.media,
-               alt: "thread media"});
-            media.className = "nb-thumb"; box.append(media);
-            if (t.media.endsWith(".webm"))
-              box.append(el("div", "▶ VIDEO RENDER", "meta"));
+          if (typeof t.media === "string" && t.media) {
+            const isVideo = t.media.endsWith(".webm");
+            const isSafeAsset = /^assets\/(?!.*\.\.)[a-zA-Z0-9._/-]+\.(webp|png|jpe?g|gif)$/.test(t.media);
+            const isSafeDataImg = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(t.media);
+            const safeSrc = (isVideo || t.media.endsWith("mya-standing.webp"))
+              ? "assets/portrait/mya-standing.webp"
+              : (isSafeAsset || isSafeDataImg) ? t.media : "";
+            if (safeSrc) {
+              const media = Object.assign(document.createElement("img"),
+                {src: safeSrc, alt: "thread media"});
+              media.className = "nb-thumb"; box.append(media);
+            }
+            if (isVideo) box.append(el("div", "▶ VIDEO RENDER", "meta"));
           }
           box.append(green(t.body));
           for (const r of t.replies || []) {
