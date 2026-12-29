@@ -2151,7 +2151,88 @@ def market_skills():
     return skills
 
 
+_writing_lock = threading.Lock()
+
+
+def writing_reply(route, messages):
+    """Reuse a loaded local server or the explicitly approved free cloud route."""
+    from node.autonomy import CLOUD, ROUTES
+    from node.envelope import sha256_hex
+    if route == CLOUD:
+        return cloud_reply("OpenRouter", "openrouter/free", messages, brief=True)
+    if route not in ROUTES[:2]:
+        raise ValueError("Unknown local provider")
+    with PROC_LOCK:
+        if not proc or proc.poll() is not None or not loaded_model:
+            raise ValueError("Load local chat first")
+        device = proc.args[proc.args.index("--device") + 1]
+        listing = subprocess.run([proc.args[0], "--list-devices"], timeout=15,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 creationflags=HIDE, check=True)
+        label = re.search(r"^\s*" + re.escape(device) + r"\s*:\s*([^\n]+)",
+                          listing.stdout.decode(errors="replace"), re.I | re.M)
+        if (not re.fullmatch(r"Vulkan\d+", device) or not label
+                or route.split()[0] not in label[1].upper()):
+            raise ValueError("Local GPU mismatch")
+        body = dict(model="mya", messages=messages, temperature=0.4, max_tokens=320,
+                    chat_template_kwargs={"enable_thinking": False})
+
+        endpoint, credential, model = f"http://127.0.0.1:{port}/v1/chat/completions", auth, loaded_model
+
+    def generate(_):
+        try:
+            text = post(endpoint, credential, body)
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError()
+            return dict(response={"text": text})
+        except Exception:
+            raise ValueError("Local writing request failed") from None
+
+    detail = dispatch_job("research", dict(route=route, model=model,
+                          request_hash=sha256_hex(body)), dict(minutes=5),
+                          generate, local_owner=False)
+    return detail["response"]["text"]
+
+
 class Bridge:
+    def writing(self, command, args):
+        """Local owner UI only. No tool, remote or worker dispatch."""
+        from node.autonomy import Writing
+        try:
+            runner = Writing(NODE_ROOT, load_identity())
+            if command == "stop":
+                runner.configure()
+            elif command == "enable":
+                runner.configure(args["cap"])
+            elif command == "queue":
+                runner.queue(args["route"], args["brief"])
+            elif command == "run":
+                if not _writing_lock.acquire(False):
+                    raise ValueError()
+                try:
+                    runner.run(args["id"], writing_reply)
+                finally:
+                    _writing_lock.release()
+            elif command in ("approve", "recover", "discard"):
+                t = runner.status()["task"]
+                if t["id"] != args["id"] or _writing_lock.locked():
+                    raise ValueError()
+                question = {
+                    "approve": "Send the brief and intermediate drafts to OpenRouter free? "
+                               "The cloud service may select different models.",
+                    "recover": "An interrupted call may have completed. Allow manual retry?",
+                    "discard": "Discard this writing run and its saved text?",
+                }[command]
+                if window.create_confirmation_dialog("Review writing run",
+                        f'{question}\n{t["id"]} · {t["route"]} · max {t["limit"]} calls\n'
+                        + t["brief"]) is True:
+                    runner.review(t["id"], t, command)
+            elif command != "status":
+                raise ValueError()
+            return runner.status()
+        except Exception:
+            return dict(error="Writing request refused. Refresh and check identity, caps and active run.")
+
     def marketplace(self, command, args):
         """Local WebView only. Deliberately absent from handle/remote/tool dispatch."""
         from node import market_guard
