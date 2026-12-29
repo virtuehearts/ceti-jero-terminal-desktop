@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 import app
 from node.autonomy import Writing, CLOUD, ROUTES
+from node.autonomy_stop import DesktopChannel
 from node.identity import Identity
 
 
@@ -17,7 +18,7 @@ class WritingTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.key = Identity.load_or_create(self.root / "fixture.dat")
         self.r = self.restart()
-        self.r.configure(4)
+        self.r.configure(4, channel=DesktopChannel())
 
     def restart(self):
         return Writing(self.root, Identity.load(self.root / "fixture.dat"))
@@ -52,7 +53,7 @@ class WritingTest(unittest.TestCase):
         fn = Mock(return_value="draft")
         self.restart().run(tid, fn)
         fn.assert_not_called()
-        self.r.configure(4)
+        self.r.configure(4, channel=DesktopChannel())
         self.restart().run(tid, fn)
         self.assertEqual(self.task()["id"], tid)
         self.assertEqual(fn.call_count, 2)
@@ -65,7 +66,7 @@ class WritingTest(unittest.TestCase):
 
         def toggle(*_):
             self.r.configure()
-            self.r.configure(4)
+            self.r.configure(4, channel=DesktopChannel())
             return "first"
 
         self.r.run(tid, toggle)
@@ -73,16 +74,16 @@ class WritingTest(unittest.TestCase):
         self.assertEqual(self.task()["calls"], 1)
 
     def test_queue_cap_cannot_be_raised(self):
-        self.r.configure(1)
+        self.r.configure(1, channel=DesktopChannel())
         tid = self.r.queue(ROUTES[0], "brief")
-        self.r.configure(8)
+        self.r.configure(8, channel=DesktopChannel())
         self.restart().run(tid, lambda *_: "one")
         self.assertEqual(self.task()["calls"], 1)
         self.assertIn("exhausted", self.r.status()["suggestion"])
 
     def test_lower_live_limit(self):
         tid = self.r.queue(ROUTES[0], "test")
-        self.r.configure(2)
+        self.r.configure(2, channel=DesktopChannel())
         fn = Mock(side_effect=TimeoutError)
         for _ in range(3):
             self.restart().run(tid, fn)

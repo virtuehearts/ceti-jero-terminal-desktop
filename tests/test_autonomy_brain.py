@@ -348,7 +348,7 @@ def test_05_kill_mid_step_grace_timeout_lease_honesty_and_desktop_resume(tmp_pat
 
     def slow_runner(spec, ctx):
         started.set()
-        release_hung.wait(timeout=1.0)
+        release_hung.wait(timeout=10.0)  # released below; load-proof
         return {"ok": True, "provider": "local", "receipt_hash": "late123456", "dry_run": True}
 
     def trigger_kill():

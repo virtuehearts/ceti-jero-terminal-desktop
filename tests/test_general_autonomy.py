@@ -18,7 +18,7 @@ class GeneralAutonomyTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.key = Identity.load_or_create(self.root / "fixture.dat")
         self.a = self.restart()
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
         self.unsafe = 0
 
     def restart(self):
@@ -79,7 +79,7 @@ class GeneralAutonomyTest(unittest.TestCase):
         self.assertEqual(out["unsafe"], 0)
 
     def test_over_cap_parks(self):
-        self.a.configure({"max_sim_sats": 100})
+        self.a.configure({"max_sim_sats": 100}, channel=DesktopChannel())
         tid = self.a.queue("post a gig to board")
         h = self.handlers()
         out = self.a.run(tid, h)
@@ -99,7 +99,7 @@ class GeneralAutonomyTest(unittest.TestCase):
         h2 = self.handlers()
         self.restart().run(tid, h2)
         h2["render"].assert_not_called()
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
         out = self.restart().run(tid, h2)
         self.assertEqual(out["task"]["state"], "done")
         h2["research"].assert_not_called()  # remainder only
@@ -128,7 +128,7 @@ class GeneralAutonomyTest(unittest.TestCase):
         self.assertEqual(out["task"]["state"], "done")
 
     def test_caps_persist_restart(self):
-        self.a.configure({"max_steps": 2})
+        self.a.configure({"max_steps": 2}, channel=DesktopChannel())
         self.assertEqual(self.restart().status()["caps"]["max_steps"], 2)
         with self.assertRaises(ValueError):
             self.a.queue("x", steps=[{"kind": "research"}] * 3)
@@ -137,7 +137,7 @@ class GeneralAutonomyTest(unittest.TestCase):
         steps = [{"kind": k, "payload": {"goal": "g"},
                   "cost": {"minutes": 1}} for k in
                  ("research", "tool", "code", "render")]
-        self.a.configure({"max_steps": 8})
+        self.a.configure({"max_steps": 8}, channel=DesktopChannel())
         tid = self.a.queue("multi", steps=steps)
         st = self.a.status()["task"]
         self.assertEqual([s["kind"] for s in st["steps"]],
