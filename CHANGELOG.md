@@ -32,6 +32,12 @@ docs/AUTONOMY-BRAIN.md. Tests 794 passed + 12 skipped, 0 failed
 (775 discover + 19 desktop/worker; brain dry fixtures unsafe 0).
 Honest gaps: no live LLM/desktop wiring in this branch, laptop
 proof and same-model head-to-head owed. No superiority claim.
+Merged both 2026-12-29 on Jero's word: Neon brain wired into
+Mya's home tick/status (goal heartbeat, planner dispatch with
+deterministic fallback, DesktopChannel enable hook, MYA SUGGESTS
+from real goal state); verifier/replanner/sub-agents instantiated,
+handler-step delegation opt-in. Benchmarks on merged main follow
+in docs/BENCHMARKS-MERGED.md.
 
 ## 0.11.53 (2026-12-29) — PR #37 + drkkrobot autonomy controls
 

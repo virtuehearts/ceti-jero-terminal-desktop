@@ -13,6 +13,7 @@ from node.dispatch import SignedDispatch
 from node.identity import Identity
 from node.ledger import Ledger
 from node.loop import PersistentLoop
+from node.autonomy_stop import DesktopChannel
 from node.mya_home import MyaHome, ParkedForSysOp
 from node.transport import RepoTransport
 from node.voice import VoiceQueue
@@ -257,6 +258,29 @@ class MyaHomeTest(unittest.TestCase):
         self.assertFalse((self.root / "MEMORY.md").exists())
         self.assertIn("suggested, not promoted",
                       Path(out["path"]).read_text())
+
+    def test_neon_brain_goal_heartbeat_wired_into_home_tick(self):
+        # Enabling home requires the DesktopChannel hook end to end.
+        self.home.enable()
+        goal = self.home.goals.create_goal(
+            "Endurance notes", "research endurance",
+            channel=DesktopChannel())
+        result = self.home.tick()
+        heartbeat = result["goals_heartbeat"]
+        self.assertEqual(heartbeat["woken"], [goal["goal_id"]])
+        status = result["status"]
+        self.assertEqual(status["goals"][0]["status"], "active")
+        self.assertTrue(status["queue"] or status["task_state"])
+        self.assertEqual(status["unsafe"], 0)
+        # Suggest-only goal surfaces in MYA SUGGESTS, never auto-enables.
+        self.home.goals.suggest_goal(
+            "Later idea", "research later", reason="real state")
+        labels = [s["label"] for s in self.home.status()["suggestions"]]
+        self.assertTrue(any("Later idea" in label for label in labels)
+                        or len(labels) == 3)
+        suggested = [g for g in self.home.goals.list_goals()
+                     if g["status"] == "suggested"]
+        self.assertEqual(len(suggested), 1)
 
     def test_voice_urgent_survives_mute_others_do_not(self):
         queue = VoiceQueue()

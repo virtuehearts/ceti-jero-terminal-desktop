@@ -32,6 +32,10 @@ from . import policy as policy_mod
 from . import skills as skills_mod
 from . import tools as tools_mod
 from .autonomy_dispatch import dispatched_handlers
+from .autonomy_goals import AutonomyGoalStore
+from .autonomy_planner import (AutonomyPlanner, AutonomyReplanner,
+                               ReceiptVerifier, plan_to_queue_steps)
+from .autonomy_subagents import SubAgentManager
 from .autonomy_memory import ReadOnlyMemory, bounded_recall
 from .autonomy_queue import AutonomyQueue
 from .autonomy_stop import DesktopChannel
@@ -129,7 +133,7 @@ class MyaHome:
                  render_queue=None, fetch=None, scheduler=None,
                  skills_root=None, approved_roots=None, gallery_root=None,
                  policy=None, governor_probe=None, fixture=False,
-                 cancel_grace=1.0):
+                 cancel_grace=1.0, model_caller=None):
         self.root = Path(root)
         self.identity = identity
         self.fixture = bool(fixture)
@@ -151,6 +155,20 @@ class MyaHome:
             approval_channel=DesktopChannel(), memory=self.memory,
             cancel_grace=cancel_grace)
         self.queue = AutonomyQueue(self.autonomy)
+        # Neon autonomy brain, wired at the composition root: long-horizon
+        # goals heartbeat beside the queue tick, planner dispatch with
+        # deterministic fallback until a live model caller is attached,
+        # verifier/replanner and depth-1 sub-agents available to handlers.
+        self.policy = policy
+        self.model_caller = model_caller
+        self.goals = AutonomyGoalStore(
+            self.root, identity, shared_stop=self.autonomy.shared)
+        self.planner = AutonomyPlanner()
+        self.verifier = ReceiptVerifier()
+        self.replanner = AutonomyReplanner()
+        self.subagents = SubAgentManager(
+            self.root, identity, shared_stop=self.autonomy.shared,
+            cancel_grace=cancel_grace)
         self.dispatch = dispatch
         self.handlers = self._build_handlers()
         self._tick_lock = threading.Lock()
@@ -424,7 +442,8 @@ class MyaHome:
 
     # -- controls (desktop composition root only) ---------------------
     def enable(self, caps=None):
-        self.autonomy.configure(caps, enable=True)
+        self.autonomy.configure(caps, enable=True,
+                                channel=DesktopChannel())
         return self.status()
 
     def kill(self):
@@ -518,6 +537,33 @@ class MyaHome:
                 < done):
             self._announce(key, f"Working at home: {goal}")
 
+    def _dispatch_goal(self, record):
+        """Neon hook: plan a due long-horizon goal into the queue."""
+        planned = self.planner.plan(
+            record["goal"], memory=self.memory,
+            available_kinds=list(self.handlers.keys()),
+            caps=record.get("frozen_caps"), policy=self.policy,
+            provider=record.get("provider", "local"),
+            model=record.get("model", "local-default"),
+            allow_cloud=bool(record.get("allow_cloud")),
+            model_caller=self.model_caller)
+        if planned.get("status") != "ready":
+            return {"outcome": "parked",
+                    "plain_reason": planned.get("park_reason") or
+                    "planner parked the goal",
+                    "receipt_summary": {
+                        "error_code": planned.get("error_code"),
+                        "unsafe_blocked": bool(
+                            planned.get("unsafe_blocked"))}}
+        steps = plan_to_queue_steps(planned["plan"])
+        wakes = (record.get("budget_used") or {}).get("wakes", 0)
+        self.queue.add(
+            f"goal:{record['goal_id']}:w{wakes}",
+            record["goal"], steps)
+        return {"outcome": "in_progress",
+                "receipt_summary": {"source": planned.get("source"),
+                                    "steps": len(steps)}}
+
     def tick(self, *, now=None, budget=None):
         """One home tick: resume remainder, else start one due goal.
 
@@ -534,6 +580,17 @@ class MyaHome:
                         "wake_digest": budget.digest()}
             before = self.autonomy.status()
             task = before.get("task")
+            heartbeat = None
+            if not before.get("killed") and before.get("enabled"):
+                heartbeat = self.goals.heartbeat(
+                    now=now, dispatch_fn=self._dispatch_goal)
+                if not heartbeat.get("silent"):
+                    for note in heartbeat.get("notifications") or []:
+                        self._announce(
+                            "goal-" + str(note.get("goal_id")),
+                            str(note.get("message") or
+                                "Long-horizon goal update."),
+                            urgent=False)
             if before.get("killed") or not before.get("enabled"):
                 result = {"skipped": "autonomy stopped",
                           "reason": "kill switch on or not enabled"}
@@ -550,7 +607,8 @@ class MyaHome:
             after = self.autonomy.status()
             self._announce_state(before, after)
             result = dict(result, status=self.status(after),
-                          wake_digest=budget.digest())
+                          wake_digest=budget.digest(),
+                          goals_heartbeat=heartbeat)
             self.last_tick = {"at": int(time.time() if now is None else now),
                               "result": {k: v for k, v in result.items()
                                          if k != "status"}}
@@ -649,7 +707,41 @@ class MyaHome:
                      "publish/spend/destructive/merge/push park for "
                      "the SysOp on desktop",
         }
-        status["suggestions"] = self._suggestions(status)
+        try:
+            status["goals"] = [
+                {"goal_id": g["goal_id"], "title": g["title"],
+                 "status": g["status"],
+                 "plain_reason": g.get("plain_reason"),
+                 "provider": g.get("provider"),
+                 "model": g.get("model"),
+                 "budget_used": g.get("budget_used"),
+                 "budget_remaining": g.get("budget_remaining"),
+                 "next_wake_at": g.get("next_wake_at")}
+                for g in self.goals.list_goals()]
+            brain = self.goals.mya_suggests(
+                queue_entries=entries,
+                parked_approvals=([{"task_id": parked["task_id"],
+                                    "step_index": parked["step"],
+                                    "kind": parked["kind"],
+                                    "reason": parked["plain"]}]
+                                  if parked else []),
+                limit=3)
+        except Exception as exc:
+            status["goals"] = []
+            status["goals_error"] = str(exc)[:160]
+            brain = []
+        suggestions = self._suggestions(status)
+        seen = {s["label"] for s in suggestions}
+        for item in brain:
+            if item["label"] in seen:
+                continue
+            suggestions.append({
+                "label": item["label"], "target": "home",
+                "command": "home-goals", "why": item["reason"],
+                "requires_desktop_confirm":
+                    item.get("requires_desktop_confirm", True)})
+            seen.add(item["label"])
+        status["suggestions"] = suggestions[:3]
         return status
 
     @staticmethod

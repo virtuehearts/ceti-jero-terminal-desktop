@@ -90,10 +90,28 @@ locked/no spend. Desktop 1366x768 three-rail grid; mobile 390x844
 single column by urgency, sticky kill bar, zero horizontal scroll.
 Motion/voice from real state/TTS level only; reduced-motion honoured.
 
+## Wired into Mya's home (merge-both, Jero 2026-12-29)
+
+`node/mya_home.py` composition root now instantiates
+`AutonomyGoalStore`, `AutonomyPlanner`, `ReceiptVerifier`,
+`AutonomyReplanner`, and `SubAgentManager` beside `GeneralAutonomy`.
+Home tick runs `goals.heartbeat(dispatch_fn=_dispatch_goal)` beside
+the queue tick when enabled; dispatch plans with the goal's frozen
+caps/provider/model (deterministic fallback until a live
+`model_caller` is attached — no silent cloud switch), parks on
+non-ready, else enqueues via `plan_to_queue_steps` with idempotency
+key `goal:{goal_id}:w{wakes}`. Enabling home passes
+`channel=DesktopChannel()` end to end. Status exposes long-horizon
+goals and blends `goals.mya_suggests()` real-state cards into MYA
+SUGGESTS (taps propose/navigate, desktop confirm for protected).
+Verifier/replanner/sub-agents are instantiated and available to
+handlers; post-step replan and sub-agent delegation inside handler
+steps remain opt-in hooks, not forced into every step.
+
 ## Honest gaps
 
 Dry-fixture tests only (`tests/test_autonomy_brain.py`, unsafe 0 by
-design and assertion). No live LLM planner run, no desktop wiring in
-this branch, no laptop Windows/WebView2/motion/voice/RTX proof, no
+design and assertion). No live LLM planner run yet (model_caller
+unattached), no laptop Windows/WebView2/motion/voice/RTX proof, no
 same-model head-to-head. No superiority claim over Hermes/OpenClaw
 until that ledger exists.
