@@ -92,7 +92,9 @@ def _synthesize_voice(text, env=None):
         if exc.__class__.__name__ == "CancelledError":
             raise RuntimeError("Voice interrupted") from None
         raise
-    return voice_clip(path)
+    clip = voice_clip(path)
+    MARKET_PROOFS.add("voice")
+    return clip
 
 
 VOICE = VoiceQueue(synthesize=_synthesize_voice)
@@ -1314,6 +1316,7 @@ def render(d):
             json.dumps(sidecar, indent=2, sort_keys=True) + "\n", "utf8")
         result = dict(src=inline(out, "image/png"), name=out.name,
                       sidecar=sidecar)
+        MARKET_PROOFS.add("image")
     except BaseException as exc:
         # Recovery on failure — never stuck "rendering". On cancel /
         # interrupt, do NOT reload chat (that orphaned llama, Neon).
@@ -2188,7 +2191,44 @@ def command_center_state():
 
 
 
+MARKET_PROOFS = set()
+
+
+def market_skills():
+    # Conservative session evidence. Never load a model or switch routes.
+    skills = []
+    if proc is not None and proc.poll() is None and loaded_model and swap_state == "chat-loaded":
+        skills.extend(["code review (local text)", "research (provided sources)"])
+    if "image" in MARKET_PROOFS and all((RUN / name).is_file() for name in IMAGE):
+        skills.append("image render")
+    if "voice" in MARKET_PROOFS and SPEECH.proc and SPEECH.proc.poll() is None:
+        skills.append("TTS voice")
+    return skills
+
+
 class Bridge:
+    def marketplace(self, command, args):
+        """Local WebView only. Deliberately absent from handle/remote/tool dispatch."""
+        from node.nodeb_plugin import Marketplace
+        try:
+            market = Marketplace(signed_dispatch(), market_skills,
+                                 policy_file=station.home / "policy.json")
+            if command == "board":
+                return market.board(args.get("job", ""), args.get("peer", ""))
+            if command == "review":
+                env = market.review(args["ticket"])
+                return dict(ticket=env["envelope_hash"], review=env["payload"], rail="SIMULATED")
+            if command == "stage":
+                return market.stage(args)
+            if command in ("approve", "reject"):
+                return market.decide(args["ticket"], command == "approve")
+            return {"error": "Unknown marketplace command."}
+        except ValueError as exc:
+            return {"error": str(exc)[:220]}
+        except Exception:
+            return {"error": "Cannot verify node.b response. Check daemon and signed queue."}
+
+
     def metrics(self):
         return hardware()
 
