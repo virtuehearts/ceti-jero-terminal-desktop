@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from node import loras  # noqa: E402
 
 RELEASE_FILES = {
-    ".gitignore", "AGENT.md", "Background worker.cmd", "CHANGELOG.md",
+    ".gitignore", "AGENT.md", "LICENSE", "SECURITY.md", "Background worker.cmd", "CHANGELOG.md",
     "HEARTBEAT.md", "MEMORY.md", "READ ME FIRST.txt", "README.md",
     "Start CETI - Jero-terminal.cmd", "Terminal-pack-license.txt",
     "app.py", "assets.json", "chamber.py", "core.py", "index.html",

@@ -1,3 +1,16 @@
+## 0.11.51 (2026-12-29) — Neon P0 fixes, LICENSE/SECURITY
+
+Neon audit (CONDITIONAL on v0.11.50): fixed cc.sysop_name
+ReferenceError in nbCall (3 sites, ccState), board media URL
+validation (safe assets/data images only), above-cap approve
+locks parked price + no duplicate buttons, KILL AUTO no longer
+saves unsaved caps, negative sats clamped, SIM labels.
+LICENSE (MIT) + SECURITY.md added and packaged. SIM sats,
+signet first, mainnet locked. Laptop/Windows/WebView2/motion/
+voice/RTX proof owed.
+709 passed + 2 env-dependent failures (LoRA present) +
+12 skipped (690 discover + 19 desktop/worker) on Jero's laptop, not claimed.
+
 ## 0.11.50 (2026-12-28) — packaged release, command center first, Mya motion
 
 Main screen is the command center: Mya agent + local LLM,
