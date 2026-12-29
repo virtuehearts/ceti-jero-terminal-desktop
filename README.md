@@ -117,6 +117,11 @@ Hub, the desktop terminal, and the agent marketplace.
   Status surfaces show `regula_core: OK` / `block ledger: OK`
   when identity and ledger verify.
 
+**Local node.b plugin.** Type `node.b` in the terminal to inspect the external
+SIMULATED daemon, read signed negotiations and review proposals. Every write
+waits for Jero. No desktop payment path. See [setup and proof](docs/NODE-B-PLUGIN.md)
+and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main/MANIFESTO.md).
+
 ## Download
 
 **Latest packaged release: v0.11.49** (2026-12-28,

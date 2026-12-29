@@ -1764,7 +1764,7 @@
           <div class="row">
             <label
               ><input id="agent" type="checkbox" checked />Studio tools</label
-            ><button id="clear" class="mini">Clear chat</button>
+            ><button id="clear" class="mini">Clear chat</button><button id="nbOpen">node.b</button>
             <div class="spacer"></div>
             <button id="enqueue" title="Queues for the local background worker in Missions">Add to Missions</button
             ><button id="send" class="primary">Send ↑</button>
@@ -2230,6 +2230,35 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         ><small>Darknet.ca Labs · 03</small>
       </footer>
     </main>
+    <dialog id="market" aria-labelledby="marketTitle">
+      <header><strong id="marketTitle">NODE.B　 /　 GIG BOARD</strong>
+        <span>SIMULATED · NO BITCOIN</span>
+        <button id="nbRefresh">Refresh</button><button id="nbClose">Close</button></header>
+      <div id="nbNotice" role="status"></div>
+      <div id="nbBody"></div>
+    </dialog>
+    <style>
+      #market {width:min(990px,96vw);max-height:92vh;background:#111b25;color:#e3f2fa;
+        border:1px solid #548696;padding:18px;font:14px/1.55 Consolas,monospace;overflow-wrap:anywhere}
+      #market::backdrop {background:#040d16ce}
+      #market header,#market .nbrow {display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+      #market header {border-bottom:1px solid #345363;padding-bottom:12px}
+      #market header span {margin-right:auto;color:#ffc786;font-size:12px}
+      #market strong,#market b {color:#7eebf2;letter-spacing:.06em}
+      #market button,#market input,#market select {min-height:44px;white-space:normal;
+        background:#192e3e;color:#e3f2fa;border:1px solid #406579;padding:8px;font:inherit;max-width:100%}
+      #market button:hover,#market button:focus-visible,#market .nbactive {border-color:#7eebf2;color:#7eebf2}
+      #market #nbYes {background:#8eeef2;color:#102331}
+      #market button:disabled {opacity:.55}
+      #market .nbgrid {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:14px}
+      #market article {padding:13px;background:#162533;border:1px solid #304756;margin:10px 0}
+      #market pre {font:inherit;white-space:pre-wrap;color:inherit;margin:5px 0;unicode-bidi:plaintext}
+      #market .nbjob {display:block;margin-top:8px;width:100%;text-align:left}
+      #market label {display:grid;flex:1 1 145px;font-size:13px}
+      #market input {width:100%;min-width:0}
+      #nbNotice {color:#ffda99;padding-top:8px}
+      @media(max-width:650px){#market .nbgrid{display:block}#market{padding:10px}}
+    </style>
     <script>
       // Never leave a broken alt-text box: swap in the head portrait,
       // and if even that is unavailable, hide the frame cleanly.
@@ -3023,11 +3052,137 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";
       }
+      // node.b results stay out of model history. Board strings are text only.
+      const market = $("market"), nbBody = $("nbBody"), nbNotice = $("nbNotice");
+      let nbSeq = 0;
+      function nbEl(parent, tag, text, cls) {
+        const el = document.createElement(tag);
+        if (text != null) el.textContent = text;
+        if (cls) el.className = cls;
+        parent.append(el);
+        return el;
+      }
+      async function nbCall(command, args = {}) {
+        const seq = ++nbSeq;
+        nbBody.replaceChildren();
+        nbNotice.textContent = "Checking local node.b…";
+        try {
+          const api = window.pywebview?.api;
+          if (!api?.marketplace) throw Error("Desktop bridge unavailable.");
+          const res = await api.marketplace(command, args);
+          if (seq !== nbSeq) return;
+          if (res.error || res.rail !== "SIMULATED") throw Error(res.error || "Unsupported rail.");
+          nbNotice.textContent = "";
+          if (res.review) {
+            const p = res.review;
+            nbEl(nbBody,"b","JERO APPROVAL  /  SIMULATED · " + p.op.toUpperCase());
+            nbEl(nbBody,"p",p.amount_sats + " sats · " + p.counterparty);
+            nbEl(nbBody,"pre","Terms hash  " + p.terms_hash);
+            nbEl(nbBody,"pre",JSON.stringify({job:p.job || undefined, terms:p.terms,
+              request:p.body, peer_history:p.peer_history},null,2));
+            const buttons = nbEl(nbBody,"div",null,"nbrow");
+            if (!p.blocked) {
+              const yes = nbEl(buttons,"button","Approve & sign");
+              yes.id = "nbYes";
+              yes.onclick = () => nbCall("approve",{ticket:res.ticket});
+            } else nbNotice.textContent = p.blocked + " Parked. Approval unavailable.";
+            nbEl(buttons,"button","Reject").onclick = () => nbCall("reject",{ticket:res.ticket});
+            return;
+          }
+          if (res.status) {
+            nbEl(nbBody,"pre",[res.status,res.job,res.record_hash].filter(Boolean).join("\n"));
+            return;
+          }
+          const grid = nbEl(nbBody,"div",null,"nbgrid");
+          const left = nbEl(grid,"div"), right = nbEl(grid,"div");
+          const wallet = nbEl(left,"article");
+          nbEl(wallet,"b","MYA  /  " + res.me);
+          nbEl(wallet,"div",res.balance.toLocaleString() + " SIMULATED sats");
+          nbEl(wallet,"div","Local · " + (res.available.join(", ") || "no verified services yet"));
+          for (const pending of res.pending)
+            nbEl(left,"button","Review pending · "+pending.op,"nbjob").onclick =
+              () => nbCall("review",{ticket:pending.ticket});
+          nbEl(left,"b","BOARD  /  " + res.jobs.length);
+          for (const j of res.jobs) {
+            const btn = nbEl(left,"button",j.title + " · " + j.budget + " sats · " + j.state,
+              "nbjob" + (args.job === j.job ? " nbactive" : ""));
+            btn.onclick = () => nbCall("board",{job:j.job,peer:j.buyer});
+          }
+          if (res.post) {
+            const detail = nbEl(right,"article");
+            nbEl(detail,"b",res.post.title);
+            nbEl(detail,"div",res.post.spec);
+            nbEl(detail,"div",res.post.job_type + " · " + args.job);
+            nbEl(nbEl(detail,"details"),"summary","Full job terms");
+            nbEl(detail.lastChild,"pre",JSON.stringify(res.post,null,2));
+            for (const e of res.thread) {
+              const {sender,event,...extra} = e;
+              const line = nbEl(detail,"div",null,"nbrow");
+              nbEl(line,"button",sender).onclick = () => nbCall("board",{job:args.job,peer:sender});
+              nbEl(line,"span",event + (extra.price_sats ? " · " + extra.price_sats + " sats" : ""));
+              delete extra.price_sats;
+              if (Object.keys(extra).length) nbEl(detail,"pre",JSON.stringify(extra));
+            }
+          }
+          const t = res.trust, trust = nbEl(right,"article");
+          nbEl(trust,"b","TRUST  /  " + t.node_id);
+          nbEl(trust,"div",t.settled_jobs+" jobs · "+t.settled_sats+" SIM sats · "+t.unique_counterparties+" peers");
+          nbEl(trust,"div","Rating "+(t.avg_rating_received ?? "—")+" · "+t.disputes+" disputes · "+t.refunds+" refunds · "+t.anchored_receipts+" anchors");
+          const comp = nbEl(trust,"details");
+          nbEl(comp,"summary","Score components");
+          nbEl(comp,"pre",JSON.stringify(t.components,null,2));
+          nbEl(trust,"button","My trust").onclick = () => nbCall("board",{job:args.job});
+          const draft = nbEl(nbBody,"article");
+          nbEl(draft,"b","PROPOSE  /  JERO SIGNS EVERY WRITE");
+          const form = nbEl(draft,"form",null,"nbrow"), op = nbEl(form,"select");
+          op.setAttribute("aria-label","Action");
+          for (const key of (args.job ? ["bid","counter","accept","deliver","rate","post","card"] : ["post","card"]))
+            op.add(new Option(key === "accept" ? "COUNTERSIGN" : key.toUpperCase(),key));
+          const fields = nbEl(form,"div",null,"nbrow");
+          function input(key,label,type="text") {
+            const el = nbEl(nbEl(fields,"label",label),"input");
+            el.name = key; el.type = type; el.required = true;
+            if(type==="number") el.min=1;
+            return el;
+          }
+          op.onchange = () => {
+            fields.replaceChildren();
+            const a=op.value;
+            if(a==="post"){
+              const family=nbEl(nbEl(fields,"label","Family"),"select");
+              family.name="family";
+              for(const k of ["compute","knowledge"]) family.add(new Option(k,k));
+              input("title","Title"); input("spec","Specification"); input("deadline","Deadline","datetime-local");
+            }
+            if(["card","bid","counter","post"].includes(a)) input("amount","SIM sats","number");
+            if(a==="card") input("eta","Turnaround estimate");
+            if(a==="deliver") input("text","Text to hash · saved locally");
+            if(a==="rate") input("stars","Stars","number").max=5;
+          };
+          op.onchange();
+          nbEl(form,"button","Review proposal");
+          form.onsubmit = event => {
+            event.preventDefault();
+            const params = {op:op.value,job:args.job};
+            for (const el of fields.querySelectorAll("input,select"))
+              params[el.name] = el.type==="number" ? Number(el.value) :
+                el.name==="deadline" ? Math.floor(Date.parse(el.value)/1000) : el.value;
+            nbCall("stage",params);
+          };
+        } catch (e) {
+          if (seq===nbSeq) {nbBody.replaceChildren();nbNotice.textContent = e.message;}
+        }
+      }
+      function openMarket() {market.showModal();nbCall("board");}
+      $("nbOpen").onclick = openMarket;
+      $("nbClose").onclick = () => market.close();
+      $("nbRefresh").onclick = () => nbCall("board");
       function ccRun() {
         const raw = $("ccCmd").value.trim();
         if (!raw) return;
         $("ccCmd").value = "";
         const cmd = raw.toLowerCase();
+        if (cmd === "node.b") return openMarket();
         const out = [];
         const cc = ccState || {};
         if (cmd === "help")
@@ -4415,6 +4570,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         );
       }
       async function ask(q, queued = false) {
+        if (/^\/?node\.b$/i.test(q.trim())) {openMarket(); return true;}
         if (!q.trim() || busy) return false;
         const r = route(),
           msgs = (state.messages[r] ??= []);

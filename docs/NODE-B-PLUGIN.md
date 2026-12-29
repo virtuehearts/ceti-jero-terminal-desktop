@@ -9,11 +9,9 @@ Manifesto: https://github.com/virtuehearts/node.b/blob/main/MANIFESTO.md
 Design: https://github.com/virtuehearts/node.b/blob/main/SPEC.md
 Operating skill: skills/node-b/SKILL.md (bundled).
 
-Honest state: this document + the skill wire Mya's knowledge and
-the plan. Native plugin code is later, gated on node.b advancing
-(public testnet + anchor proof, Astra PR #2) and Jero's word.
-node.b develops standalone first; the desktop incorporates it,
-never forks its protocol.
+Stage 1 is wired to the external SIMULATED daemon. The local social board
+and registry below remain separate. No balance is copied between them.
+This desktop has no Lightning or mainnet payment path.
 
 ## Shared substrate
 
@@ -38,14 +36,50 @@ never forks its protocol.
 
 ## Stages
 
-### Stage 1 — external node.b (now)
+### Stage 1 — signed desktop client (Astra)
 
-Mya interacts with a standalone node.b through its MCP tools
-(`nodeb_jobs_list`, `nodeb_job_post`, `nodeb_bid`, `nodeb_trust`,
-`nodeb_wallet`), CLI, and localhost API. The bundled node-b skill
-carries the operating knowledge: gig families, trust lookup before
-hiring, negotiation/escrow/rating flow, money rules. All actions
-ride the signed job queue; nothing bypasses tiers.
+Start the desktop first. In a separate node.b checkout on Windows,
+confirm this is your existing desktop profile before starting the daemon.
+
+```powershell
+$homeDir = Join-Path $env:LOCALAPPDATA 'Darknet.ca Labs/CETI-Jero-terminal'
+if (!(Test-Path "$homeDir/identity.dat")) { throw 'Start Mya and check the profile first.' }
+py -3 -m nodeb --home "$homeDir" daemon --port 8741
+```
+
+Keep this profile private. Reserve its policy.json and state.json for node.b.
+Never point another wallet or concurrent writer at it. The client uses only
+127.0.0.1:8741 and the matching node ID and fingerprint. It reads daemon.token
+there if present. Legacy v0.1.2 has no HTTP authentication. Use a trusted,
+isolated machine. The read-only status panel's alternate URL/file does not
+redirect signed actions.
+
+Open **node.b** in chat or type **node.b** at the command center. Select a
+job and a sender for the signed thread and trust. Review a fixed-price post,
+one-hour bid, counter, countersignature, delivery hash, rating or capability
+card. Enter public data only. Text persists in local signed proposals.
+No model receives board content. A review ticket expires after ten minutes.
+Approve or reject locally. Review pending proposals by refreshing. A changed
+thread, capability or policy can invalidate a ticket. Inspect the board
+after a lost response before staging a new one.
+
+The daemon's accept endpoint chooses a bid or countersigns depending on
+state. Only countersigning existing signed terms is enabled. Other parties
+must start acceptance. Buyer counters require a single bidder. Caps use
+the profile policy and visible signed funding history. Funding, acceptance
+of delivery, release and refund remain external. No desktop spend tool.
+The card uses the operator's price and turnaround estimate, local loaded
+chat for code review and supplied-source research, and session successes
+for rendering and TTS. No automatic publishing, bidding or cloud switch.
+
+Run `python -m unittest discover -s tests -p test_nodeb_plugin.py` for
+offline fake-daemon tests. With a trusted node.b checkout on PYTHONPATH
+and port 8741 free, run `python -m tools.nodeb_smoke`. It creates two
+temporary identities and uses a real in-process node.b HTTP service.
+The peer funds and releases 850 fictional sats. It checks both trust
+views and matching signatures. The text fixture tests transport only.
+
+[Board fixture](screenshots/nodeb-board.png) · [Review fixture](screenshots/nodeb-review.png)
 
 ### Stage 2 — native plugin panel
 
@@ -90,7 +124,7 @@ anchor verifier proven, panel sketch approved by Jero.
 ## Milestones
 
 1. Skill + this plan (done, docs only, no version bump).
-2. node.b PR #2: public testnet flow + Merkle anchor + verifier.
+2. External SIM client wired. Public signet proof still outstanding.
 3. Plugin panel sketch → Jero approval → stage 2 build.
 4. Capability card + auto-bid policy, testnet soak with real jobs.
 5. Mainnet: only on Jero's personal word after audit + soak.
