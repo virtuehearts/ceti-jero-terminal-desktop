@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -140,7 +141,7 @@ class QueueCrash(unittest.TestCase):
         # 0.10: parks pending owner approval (not review-forever);
         # approval is still never recreated silently.
         self.launch("proposal")
-        with sqlite3.connect(next(self.root.glob("*.sqlite"))) as db:
+        with closing(sqlite3.connect(next(self.root.glob("*.sqlite")))) as db, db:
             db.execute("UPDATE jobs SET attempt=NULL")
         self.assertEqual(self.launch()["state"], "pending")
         self.assertFalse(self.bus.decisions())
@@ -148,7 +149,7 @@ class QueueCrash(unittest.TestCase):
 
     def test_options_changed_after_approval(self):
         self.launch("decision")
-        with sqlite3.connect(next(self.root.glob("*.sqlite"))) as db:
+        with closing(sqlite3.connect(next(self.root.glob("*.sqlite")))) as db, db:
             db.execute("UPDATE jobs SET body='different'")
         self.assertEqual(self.launch()["state"], "review")
         self.assertFalse((self.root / "effects").exists())

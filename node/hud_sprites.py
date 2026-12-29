@@ -50,7 +50,7 @@ def load(root):
 
         def read(name):
             path = folder / name
-            if path.resolve().parent != folder or path.is_symlink():
+            if path.resolve().parent != folder.resolve() or path.is_symlink():
                 raise ValueError("redirected sprite")
             with path.open("rb") as stream:
                 raw = stream.read(65537)

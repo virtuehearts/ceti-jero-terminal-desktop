@@ -25,6 +25,14 @@ def _panel(state):
 
 
 class NodebPanelTests(unittest.TestCase):
+    def test_wrong_or_unknown_rail_never_renders_as_sim(self):
+        for rail in ("mainnet", "signet", None):
+            result = nodeb_panel.panel_state(
+                "present", "hubabc123def456", "HUB-AB12", environ={},
+                fetcher=lambda url: dict(FAKE_WALLET, rail=rail))
+            self.assertEqual(result["status"], "not_connected")
+            self.assertNotIn("sim_balance_sats", result)
+
     def test_connected_fake_state_renders(self):
         def fetch(url):
             return FAKE_WALLET if url.endswith("/wallet") else FAKE_JOBS
@@ -41,7 +49,7 @@ class NodebPanelTests(unittest.TestCase):
         self.assertIn("wallet bound to main identity", text)
         self.assertIn("46,500 sats", text)
         self.assertIn("SIMULATED sats — not Bitcoin", text)
-        self.assertIn("escrow held: 3,500 sats", text)
+        self.assertIn("escrow held: 3,500 sats (SIM)", text)
         self.assertIn("settled jobs: 2", text)
         self.assertIn("auto-mode off", text)
 

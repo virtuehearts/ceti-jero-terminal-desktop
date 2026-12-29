@@ -1,6 +1,7 @@
 """Neon router/vault audit regressions (0.11.16)."""
 import base64, json, os, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from node import router as R
 from node.identity import Identity
@@ -36,7 +37,11 @@ class VaultHighs(unittest.TestCase):
             self.store._secret("openrouter")
         self.store._save({"openrouter": {"backend": "dev-file",
                                          "blob": "sk-dev"}})
-        self.assertEqual(self.store._secret("openrouter"), "sk-dev")
+        with patch("node.vault._dpapi_available", return_value=True):
+            with self.assertRaises(ValueError):
+                self.store._secret("openrouter")
+        with patch("node.vault._dpapi_available", return_value=False):
+            self.assertEqual(self.store._secret("openrouter"), "sk-dev")
         del os.environ["CETI_VAULT_ALLOW_FILE"]
         try:
             with self.assertRaises(ValueError):

@@ -103,12 +103,12 @@ def _allowed(rel, lora_files=(), video_files=()):
     if parts[:2] == ("assets", "sprites"):
         return False  # local sprite pack never rides a release zip
     if parts[:2] == ("assets", "video"):
-        return str(rel) in video_files  # shipped emotion clips only
+        return rel.as_posix() in video_files  # shipped emotion clips only
     if parts[0] == "loras":
-        return str(rel) in lora_files
+        return rel.as_posix() in lora_files
     if rel.suffix in EXCLUDE_SUFFIXES:
         return False
-    if str(rel) in RELEASE_FILES:
+    if rel.as_posix() in RELEASE_FILES:
         return True
     return len(parts) > 1 and parts[0] in RELEASE_DIRS
 
@@ -148,7 +148,7 @@ def package(root, out_path):
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED,
                          compresslevel=9) as z:
         for rel, path in iter_release_files(root):
-            info = zipfile.ZipInfo(str(rel), date_time=(1980, 1, 1,
+            info = zipfile.ZipInfo(rel.as_posix(), date_time=(1980, 1, 1,
                                                          0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3

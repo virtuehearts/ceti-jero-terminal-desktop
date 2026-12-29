@@ -47,6 +47,9 @@ def _fetch_json(url, timeout=0.6, token=None):
 
 
 def _summarise(wallet, jobs_payload, node_id, fingerprint):
+    if wallet.get("rail") != "SIMULATED":
+        return {"status": "not_connected", "node_id": node_id, "fingerprint": fingerprint,
+                "detail": "Missing or unsupported rail. Connect a SIMULATED wallet."}
     jobs = (jobs_payload or {}).get("jobs") or []
     open_jobs = [j for j in jobs if isinstance(j, dict)
                  and j.get("state") in ("POSTED", "BIDDING",

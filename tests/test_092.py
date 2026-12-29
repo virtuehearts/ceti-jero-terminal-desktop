@@ -254,7 +254,7 @@ class PackagingTests(Base):
         (self.root / "out.zip").write_bytes(b"x")
         (self.root / "node").mkdir()
         (self.root / "node" / "x.py").write_text("x")
-        names = {str(p) for p, _ in iter_release_files(self.root)}
+        names = {p.as_posix() for p, _ in iter_release_files(self.root)}
         self.assertIn("app.py", names)
         self.assertIn("Studio/archive.md", names)
         self.assertNotIn("Studio/secret.png", names)

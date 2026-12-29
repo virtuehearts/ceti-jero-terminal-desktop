@@ -289,7 +289,7 @@ def _marketplace_lines(state):
             "auto-mode off by default · above cap parks for the SysOp",
             _board_line(state)]
     def sats(label, value):
-        return (f"{label}: {value:,} sats" if isinstance(value, int)
+        return (f"{label}: {value:,} sats (SIM)" if isinstance(value, int)
                 else f"{label}: unknown")
     bound = nb.get("bindings_active")
     board_line = _board_line(state)

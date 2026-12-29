@@ -72,7 +72,9 @@ class TestHigh(unittest.TestCase):
     def test_start_cancel_mid_boot_kills_spawned(self):
         fake = FakeProc()
         app.cancel.set()
-        with mock.patch.object(app, "binary", return_value="llama"), \
+        with tempfile.TemporaryDirectory() as temp, \
+                mock.patch.object(app, "RUN", pathlib.Path(temp)), \
+                mock.patch.object(app, "binary", return_value="llama"), \
                 mock.patch.object(app, "fetch", return_value="m.gguf"), \
                 mock.patch.object(app.subprocess, "Popen",
                                   return_value=fake), \

@@ -3,6 +3,7 @@ innerHTML sink, identity notices, provenance, silent loop, hooks,
 null guard, review LIMIT, idle waveform."""
 import pathlib
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -110,7 +111,7 @@ class TestReviewLimit(unittest.TestCase):
                 def db(self):
                     c = sqlite3.connect(db_path)
                     c.row_factory = sqlite3.Row
-                    return c
+                    return closing(c)
             with patch.object(app, "station", FakeStation()):
                 out = app.review_list()
             conn.close()
