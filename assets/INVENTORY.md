@@ -39,3 +39,9 @@ with a custom model via MGPU.
   bezel language adopted, pages not embedded.
 - Soundfont binaries (GeneralUser GS 32 MB, GMGSx 4 MB): WebAudio
   engine needs none; game FluidSynth path credits in manifest.
+
+- 0.11.48: all Mya heads/portraits/avatar/cutouts regenerated
+  to Jero new spec (pigtails, tiara, crop tee, yoga pants,
+  light warm tan); spec master `assets/portrait/mya-spec-master.webp`;
+  8 animation loops rebuilt, manifest re-pinned. Artwork
+  produced with a custom model via MGPU.

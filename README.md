@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.47
++ Android lite branch · darknet.ca Labs · packaged v0.11.48
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -107,21 +107,21 @@ Hub, the desktop terminal, and the agent marketplace.
 
 ## Download
 
-**Latest packaged release: v0.11.47** (2026-12-28,
-682 passed + 12 skipped) — marketplace command deck: Mya
-auto-mode inside owner caps, capability registry, main
-identity tracks her Bitcoin wallet —
-[release zip on Google Drive](https://drive.google.com/file/d/1gn9Rp21-4JIRWXNh1zKnBJ6qNSTUthUn/view?usp=drivesdk)
-(126,585,570 bytes, sha256
-`f691e2ed87e21f8588f33110abaf09856be9088ac70d9e0c776d88c5a6b473e3`).
-Google Drive may show a large-file notice — click *Download
-anyway*. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.47.zip -Algorithm SHA256).Hash`
+**Latest packaged release: v0.11.48** (2026-12-28,
+682 passed + 12 skipped) — Mya new spec: portrait + full-body
+animations updated (pigtails, tiara, crop tee, yoga pants,
+light warm tan), marketplace command deck. Release zip on
+Google Drive: link added here after upload (parent)
+(126,485,544 bytes, sha256
+`a63de3b5cec359a38f9af7a5d8b6cd34fc208037579f9d58c5605791780ba578`).
+Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.48.zip -Algorithm SHA256).Hash`
 must equal the full SHA-256 above. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots below are the
 0.11.45 fixture capture set with labelled fixture data.
 Previous packaged releases:
+[v0.11.47](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.47) ·
 [v0.11.45](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.45) ·
 [v0.11.36](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.36) ·
 [v0.11.33](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.33) ·
@@ -129,7 +129,8 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.47 packaged** — marketplace command deck
+Main is **0.11.48 packaged** — Mya new-spec animations +
+marketplace command deck
 (stage 1 panel + stage 2 auto-mode/capability registry),
 README screenshot gallery is the 0.11.45 capture set (alive
 emotion loops, home, Skills & Desk and the rest). Since v0.11.36: Astra PR #28: trial resume/status, benchmark evidence ZIP,

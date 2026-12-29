@@ -1,3 +1,20 @@
+## 0.11.48 (2026-12-28) — packaged release, Mya new spec animations
+
+Mya updated to Jero's new spec across every visual asset:
+adult 23, slightly South Asian (Punjabi) face/body, light warm
+tan skin (one shade lighter), dark brown pigtails with pink
+ties, silver tiara, white crop t-shirt, low-rise white yoga
+pants with cyan piping, chunky white sneakers, original pixel
+art. Expression heads (6), full-body portraits (4), waist-up
+portraits (3), terminal avatar, head cutouts, World icon,
+mirror, and README banner regenerated; portrait + full-body
+animation loops (8 WebM, manifest re-pinned) rebuilt from the
+new stills. Artwork produced with a custom model via MGPU.
+Packaged v0.11.48 zip (size/sha256 in README after parent
+upload), LoRA + loop pack hash-verified, no identity/session/
+credential files. Tag v0.11.48 (parent). Laptop/Windows proof
+owed.
+
 ## 0.11.47 (2026-12-28) — packaged release, marketplace command deck
 
 Packaged v0.11.47 zip (size/sha256 in README download section,
