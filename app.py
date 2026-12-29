@@ -1523,6 +1523,40 @@ def nodeb_handle(d):
                        if cfg["auto_scan"] else
                        "Mya auto-mode OFF (kill switch)")})
         return {"ok": True, "config": cfg, "activity": entry}
+    if a.startswith("nodebBoard"):
+        from node import nodeb_board, sysop as sysop_mod
+        board_path = NODE_ROOT / "node-state" / "nodeb-board.json"
+        sysop_name = sysop_mod.load_sysop(NODE_ROOT)["name"]
+        cap = cfg["max_sats_per_job"]
+        if a == "nodebBoardPost":
+            out = nodeb_board.post_thread(
+                board_path, d.get("title") or "untitled",
+                d.get("body") or "", d.get("kind") or "talk",
+                d.get("job_type") or "",
+                d.get("budget_sats") or 0, d.get("media") or "",
+                author=f"SysOp {sysop_name}", cap=cap,
+                approved=bool(d.get("approved")))
+        elif a == "nodebBoardReply":
+            out = nodeb_board.reply_thread(
+                board_path, d.get("thread_no"), d.get("body") or "",
+                author=f"SysOp {sysop_name}", cap=cap,
+                approved=bool(d.get("approved")))
+        elif a == "nodebBoardBump":
+            out = nodeb_board.bump_thread(
+                board_path, d.get("thread_no"), cap=cap,
+                approved=bool(d.get("approved")))
+        elif a == "nodebBoardApprove":
+            out = nodeb_board.approve_pending(
+                board_path, d.get("record_hash") or "", sysop_name)
+        else:
+            out = nodeb_board.reject_pending(
+                board_path, d.get("record_hash") or "")
+        entry = nodeb_auto.append_activity(act_path, {
+            "action": a, "detail": out.get("detail")
+            or out.get("error") or a,
+            "record_hash": out.get("record_hash", "")})
+        return {"ok": not out.get("error"), **out,
+                "activity": entry}
     client = nodeb_auto.NodebClient(
         os.environ.get("NODEB_URL") or nodeb_auto.DEFAULT_URL)
     def route(spec):
@@ -1666,7 +1700,9 @@ def handle(d):
         return {"ok": True, "sysop": profile,
                 "detail": f"SysOp {profile['name']} registered."}
     if a in ("nodebConfig", "nodebScan", "nodebPostGig",
-             "nodebJobAction"):
+             "nodebJobAction", "nodebBoardPost", "nodebBoardReply",
+             "nodebBoardBump", "nodebBoardApprove",
+             "nodebBoardReject"):
         try:
             return nodeb_handle(d)
         except Exception as exc:
@@ -2135,7 +2171,11 @@ def command_center_state():
         "capabilities": _na.registry_view(_na.load_user_capabilities(
             NODE_ROOT / "node-state" / "nodeb-capabilities.json")),
         "activity": _na.read_activity(_act_path)}
+    from node import nodeb_board as _nb_board
     _sysop = sysop.load_sysop(NODE_ROOT)
+    state["nodeb_board"] = _nb_board.board_state(
+        NODE_ROOT / "node-state" / "nodeb-board.json",
+        _sysop["name"])
     state["sysop"] = _sysop
     state["sysop_name"] = _sysop["name"]
     state["briefing"] = (["⚠ " + e for e in STARTUP_ERRORS]
@@ -2241,7 +2281,9 @@ class Bridge:
             "voiceStatus", "voiceAck", "voiceControl", "voiceNext",
             "remoteStatus", "remotePairingCode", "remoteCompose",
             "routerStatus", "quickCreate", "nodebConfig", "nodebScan",
-            "nodebPostGig", "nodebJobAction",
+            "nodebPostGig", "nodebJobAction", "nodebBoardPost",
+            "nodebBoardReply", "nodebBoardBump",
+            "nodebBoardApprove", "nodebBoardReject",
             "wysiwygPreview", "wysiwygSave",
             "reviewList", "reviewResolve", "approvePending",
             "governorStatus", "benchmarkRun", "comparison",

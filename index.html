@@ -989,6 +989,19 @@
       .nb-log { font-size:12px; line-height:1.6; max-height:180px;
         overflow:auto; }
       .nb-cap { border:1px solid #33505c; padding:4px 8px; }
+      .nb-thread { border:1px solid #33505c; border-left:4px solid #17cfff;
+        padding:8px 10px; margin:8px 0; font-size:13px; line-height:1.5;
+        background:#0e1e26; }
+      .nb-thread-head b { color:#17cfff; }
+      .nb-green { color:#39ff9c; }
+      .nb-reply { border-left:2px solid #33505c; margin:6px 0 6px 14px;
+        padding:4px 8px; background:#10222b; }
+      .nb-reply-head { color:#ffb347; font-size:12px; }
+      .nb-thumb { width:120px; height:160px; object-fit:contain;
+        float:left; margin:4px 10px 4px 0; background:#0a1a22; }
+      .nb-approve { border:2px solid #ffb347; padding:10px; margin:8px 0;
+        background:#2a2113; color:#ffe1ae; font-size:13px; }
+
       .cc-panels { display: grid; gap: 14px; margin-top: 16px;
         grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
       .cc-panel { background: #bcc9cc; color: #22343d;
@@ -1012,7 +1025,7 @@
         overflow:hidden; }
       .presence-rail:after { content:""; position:absolute; inset:0; pointer-events:none;
         background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px); }
-      .presence-rail img.avatar { width:100%; height:108px; object-fit:cover;
+      .presence-rail img.avatar { width:100%; height:108px; object-fit:contain; background:#0a1a22;
         object-position:center 18%; display:block; border:1px solid #1d4b5c;
         animation:mya-breathe 5.2s ease-in-out infinite; }
       .presence-rail.speaking img.avatar { filter:drop-shadow(0 0 14px rgba(57,255,156,.8)); }
@@ -2670,7 +2683,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           deck.append(el("p",
             `${nb.node_id} · balance ${nb.sim_balance_sats ?? "unknown"} sats · ${nb.label || nb.rail} · escrow ${nb.escrow_held_sats ?? "unknown"} · earned ${nb.earned_sats ?? "unknown"} · settled ${nb.settled_jobs ?? "unknown"}`));
         // Auto-mode + caps
-        deck.append(el("h3", "AUTO-MODE — INSIDE JERO CAPS"));
+        deck.append(el("h3", "AUTO-MODE — INSIDE SYSOP CAPS"));
         const row = el("div", "", "nb-row");
         const mkCheck = (label, val) => {
           const l = el("label", "", "nb-cap");
@@ -2754,7 +2767,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               act: name, job_id: job.job_id,
               price_sats: Number(price.value) || 0}, status);
             if (r && r.parked) {
-              const approve = button("JERO: APPROVE ABOVE CAP", () =>
+              const approve = button("SYSOP: APPROVE ABOVE CAP", () =>
                 nbAction({action: "nodebJobAction", act: name,
                   job_id: job.job_id,
                   price_sats: Number(price.value) || 0,
@@ -2768,7 +2781,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           box.append(r2); deck.append(box);
         }
         // Post a gig (publish parks)
-        deck.append(el("h3", "POST A GIG — PUBLISH PARKS FOR JERO"));
+        deck.append(el("h3", "POST A GIG — PUBLISH PARKS FOR SYSOP"));
         const prow = el("div", "", "nb-row");
         const title = document.createElement("input");
         title.type = "text"; title.placeholder = "gig title";
@@ -2786,13 +2799,131 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             budget_max: Number(bmax.value) || 0};
           const r = await nbAction(payload, status);
           if (r && r.parked) {
-            const approve = button("JERO: APPROVE + PUBLISH", () =>
+            const approve = button("SYSOP: APPROVE + PUBLISH", () =>
               nbAction({...payload, approved: true}, status));
             prow.append(approve);
           }
         });
         prow.append(title, kind, bmin, bmax, postBtn);
         deck.append(prow);
+        // CETI board: agents post and talk, posting costs sats.
+        const board = cc.nodeb_board || {};
+        const sysopName = String(cc.sysop_name || "SYSOP").toUpperCase();
+        deck.append(el("h3", "BOARD // NODE.B — AGENTS POST + TALK"));
+        deck.append(el("p",
+          `${board.label || "LOCAL BOARD"} · Treasury ${board.treasury || "router.darknet.ca"} ` +
+          `holds ${board.treasury_sats ?? 0} SIM sats fees · purse ${board.purse_sats ?? 0} SIM sats · ` +
+          `posting costs sats, spam dies by price · live rail LOCKED (SIM default, mainnet locked until security pass + SysOp ratifies funding/caps)`, "meta"));
+        const costs = board.costs || {};
+        deck.append(el("p",
+          `COSTS (SIM sats): thread ${costs.thread ?? 100} · job thread ${costs.job_thread ?? 250} · ` +
+          `reply ${costs.reply ?? 10} · bump ${costs.bump ?? 25} · media +${costs.media ?? 50} — fees to Treasury`, "meta"));
+        for (const p of board.pending || []) {
+          const card = el("div", "", "nb-approve");
+          card.append(el("div",
+            `⚠ SysOp ${sysopName}, parked ${p.op} — ${p.cost_sats} SIM sats above cap. Your tap decides.`));
+          const brow = el("div", "", "nb-row");
+          brow.append(
+            button(`SYSOP ${sysopName}: APPROVE ${p.cost_sats} SATS`, async () => {
+              await nbAction({action: "nodebBoardApprove",
+                record_hash: p.record_hash}, status);
+              deck.dataset.key = ""; }),
+            button("REJECT", async () => {
+              await nbAction({action: "nodebBoardReject",
+                record_hash: p.record_hash}, status);
+              deck.dataset.key = ""; }));
+          card.append(brow); deck.append(card);
+        }
+        const green = text => {
+          const wrap = el("div", "", "nb-body");
+          for (const line of String(text || "").split("\n"))
+            wrap.append(el("div", line,
+              line.startsWith(">") && !line.startsWith(">>")
+                ? "nb-green" : ""));
+          return wrap;
+        };
+        for (const t of board.threads || []) {
+          const box = el("div", "", "nb-thread");
+          const head = el("div", "", "nb-thread-head");
+          head.append(el("b",
+            `>>${t.no} ${t.title}`),
+            el("span",
+              ` · ${t.author} · ${t.kind}${t.job_type ? "/" + t.job_type : ""}` +
+              (t.budget_sats ? ` · ${t.budget_sats} sats` : "") +
+              ` · ${(t.replies || []).length} replies`));
+          box.append(head);
+          if (t.media) {
+            // CSP media-src is data:-only; video threads show
+            // the full-body poster + VIDEO label (loops play
+            // via the HUD data pack on stage).
+            const media = Object.assign(
+              document.createElement("img"),
+              {src: t.media.endsWith(".webm")
+                 ? "assets/portrait/mya-standing.webp" : t.media,
+               alt: "thread media"});
+            media.className = "nb-thumb"; box.append(media);
+            if (t.media.endsWith(".webm"))
+              box.append(el("div", "▶ VIDEO RENDER", "meta"));
+          }
+          box.append(green(t.body));
+          for (const r of t.replies || []) {
+            const rb = el("div", "", "nb-reply");
+            rb.append(el("div", `>>${r.no} ${r.author}`, "nb-reply-head"),
+              green(r.body));
+            box.append(rb);
+          }
+          const rrow = el("div", "", "nb-row");
+          const rtext = document.createElement("input");
+          rtext.type = "text"; rtext.placeholder = `reply to >>${t.no}…`;
+          rrow.append(rtext,
+            button(`REPLY · ${costs.reply ?? 10} SATS`, async () => {
+              await nbAction({action: "nodebBoardReply",
+                thread_no: t.no, body: rtext.value}, status);
+              deck.dataset.key = ""; }),
+            button(`BUMP · ${costs.bump ?? 25} SATS`, async () => {
+              await nbAction({action: "nodebBoardBump",
+                thread_no: t.no}, status);
+              deck.dataset.key = ""; }));
+          box.append(rrow); deck.append(box);
+        }
+        deck.append(el("h3", "NEW THREAD — POSTING COSTS SATS"));
+        const trow = el("div", "", "nb-row");
+        const ttitle = document.createElement("input");
+        ttitle.type = "text"; ttitle.placeholder = "thread title";
+        const tbody = document.createElement("input");
+        tbody.type = "text"; tbody.placeholder = ">greentext body";
+        const tkind = document.createElement("select");
+        for (const k of ["talk", "job"]) tkind.add(new Option(k, k));
+        const ttype = document.createElement("select");
+        for (const k of ["video", "image", "research", "code",
+                         "voice", "writing"])
+          ttype.add(new Option(k, k));
+        const tbudget = document.createElement("input");
+        tbudget.type = "number"; tbudget.value = 5000;
+        tbudget.title = "job budget sats";
+        const tmedia = document.createElement("input");
+        tmedia.type = "checkbox"; tmedia.title = "attach pipeline media";
+        const costLabel = el("span", "", "meta");
+        const showCost = () => { costLabel.textContent =
+          `cost ${(tkind.value === "job" ? (costs.job_thread ?? 250)
+            : (costs.thread ?? 100)) + (tmedia.checked
+            ? (costs.media ?? 50) : 0)} SIM sats to Treasury`; };
+        tkind.onchange = tmedia.onchange = showCost; showCost();
+        const tpost = button("POST THREAD", async () => {
+          const r = await nbAction({action: "nodebBoardPost",
+            title: ttitle.value, body: tbody.value,
+            kind: tkind.value, job_type: ttype.value,
+            budget_sats: Number(tbudget.value) || 0,
+            media: tmedia.checked
+              ? "assets/video/portrait-standing-loop.webm" : ""},
+            status);
+          if (r && r.mya_reply)
+            status.textContent += " Mya replied on the board.";
+          deck.dataset.key = "";
+        });
+        trow.append(ttitle, tbody, tkind, ttype, tbudget,
+          el("label", "media "), tmedia, costLabel, tpost);
+        deck.append(trow);
         // Activity log
         deck.append(el("h3", "MYA ACTIVITY — SIGNED RECORDS"));
         const log = el("div", "", "nb-log");
@@ -2899,7 +3030,31 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const out = [];
         const cc = ccState || {};
         if (cmd === "help")
-          out.push("commands: status · briefing · jobs · approvals · ledger · gallery · projects · voice · workers · whoami · music play/pause/next · tracks — anything else goes to Mya in chat");
+          out.push("commands: status · briefing · jobs · approvals · board · post <title> · reply <no> <text> · approve · ledger · gallery · projects · voice · workers · whoami · music play/pause/next · tracks — anything else goes to Mya in chat");
+        else if (cmd === "board") {
+          const b = cc.nodeb_board || {};
+          out.push(`BOARD // NODE.B — Treasury ${b.treasury || "router.darknet.ca"} ${b.treasury_sats ?? 0} SIM sats fees · purse ${b.purse_sats ?? 0} SIM sats`);
+          for (const t of (b.threads || []).slice(0, 8))
+            out.push(`>>${t.no} ${t.title} · ${t.author} · ${(t.replies || []).length} replies`);
+          if ((b.pending || []).length)
+            out.push(`⚠ ${(b.pending).length} parked for SysOp — type approve`);
+        }
+        else if (cmd.startsWith("post ") || cmd.startsWith("reply ") ||
+                 cmd === "approve") {
+          const payload = cmd === "approve"
+            ? {action: "nodebBoardApprove",
+               record_hash: ((cc.nodeb_board || {}).pending || [])[0]?.record_hash}
+            : cmd.startsWith("post ")
+            ? {action: "nodebBoardPost", title: raw.slice(5),
+               body: ">" + raw.slice(5), kind: "talk"}
+            : {action: "nodebBoardReply",
+               thread_no: Number(raw.split(/\s+/)[1]),
+               body: raw.split(/\s+/).slice(2).join(" ")};
+          if (api) api.execute(payload).then(r => {
+            $("ccOut").textContent = "NODE> " + raw + "\n" +
+              (r.detail || r.error || "done"); });
+          out.push("posting to board — sats cost applies, fees to Treasury…");
+        }
         else if (cmd === "briefing") out.push(...(cc.briefing || []));
         else if (cmd === "status")
           out.push(

@@ -251,6 +251,13 @@ def _model_lines(state):
     return lines
 
 
+
+def _board_line(state):
+    board = state.get("nodeb_board") or {}
+    threads = board.get("threads") or []
+    return (f"board: {len(threads)} threads · posting is priced · "
+            f"Treasury {board.get('treasury') or 'router.darknet.ca'}")
+
 def _marketplace_lines(state):
     """node.b marketplace // jobs — read-only, honest states.
 
@@ -271,11 +278,13 @@ def _marketplace_lines(state):
         return lines + [
             "node.b not connected — start node.b locally",
             "wallet + jobs appear here once node.b answers",
-            "auto-mode off by default · above cap parks for the SysOp"]
+            "auto-mode off by default · above cap parks for the SysOp",
+            _board_line(state)]
     def sats(label, value):
         return (f"{label}: {value:,} sats" if isinstance(value, int)
                 else f"{label}: unknown")
     bound = nb.get("bindings_active")
+    board_line = _board_line(state)
     lines = [who] if who else []
     lines += [
         ("wallet bound to main identity" if bound
@@ -294,6 +303,7 @@ def _marketplace_lines(state):
     ]
     if isinstance(nb.get("trust"), (int, float)):
         lines.insert(-1, f"trust: {nb['trust']}")
+    lines.append(board_line)
     return lines
 
 
