@@ -535,7 +535,7 @@ head-to-head slots (0 executed; rehearsal script in
 LAPTOP-TRIALS.md). Rival numbers anywhere in these docs are labelled
 measured vs marketing; no task-success claim is made for rivals.
 
-Docs: [CHANGELOG.md](CHANGELOG.md) · [COMPARISON.md](COMPARISON.md) ·
+Docs: [LICENSE](LICENSE) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [COMPARISON.md](COMPARISON.md) ·
 [ROUTER.md](ROUTER.md) ·
 [REMOTE.md](REMOTE.md) · [VAULT.md](VAULT.md) ·
 [QUEUE-RECOVERY.md](QUEUE-RECOVERY.md) · [SPEECH.md](SPEECH.md) ·
