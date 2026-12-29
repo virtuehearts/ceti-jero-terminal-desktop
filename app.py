@@ -2283,7 +2283,7 @@ class Bridge:
             elif command == "stop":
                 runner.configure()
             elif command == "enable":
-                runner.configure(args["cap"])
+                runner.configure(args["cap"], channel=DesktopChannel())
             elif command == "queue":
                 from node.autonomy import CLOUD
                 if args["route"] != CLOUD:

@@ -41,12 +41,28 @@ def tool_tier(name):
     if name not in TOOLS: raise ValueError(f"unknown tool {name}")
     return TOOLS[name]["tier"]
 
+_SENSITIVE_PARTS = {".git", ".ssh", ".gnupg", ".aws", "node-state",
+                    "whatsapp-session"}
+_SENSITIVE_NAME = re.compile(
+    r"(?i)^(\.env(\..*)?|identity\.dat|id_(rsa|ed25519|ecdsa)(\.pub)?|"
+    r".*\.(pem|key|p12|pfx|keystore)|credentials?(\..*)?|"
+    r".*(secret|password|passwd|private[_-]?key|api[_-]?key|access[_-]?token).*)$")
+
+
+def sensitive_path_refused(path):
+    """True for credential/session/state paths (Neon P0: a model-planned
+    files_read must never journal secrets from plaintext state)."""
+    target = Path(str(path))
+    return bool(_SENSITIVE_PARTS & set(target.parts)
+                or _SENSITIVE_NAME.match(target.name))
+
+
 def _scoped(path, approved_roots):
     target = Path(path).resolve()
     roots = [Path(r).resolve() for r in approved_roots]
     if not any(target == r or r in target.parents for r in roots):
         raise ValueError("path outside approved roots")
-    if ".git" in target.parts or target.name in ("identity.dat", ".env"):
+    if sensitive_path_refused(target):
         raise ValueError("protected path refused")
     return target
 

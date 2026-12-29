@@ -42,7 +42,7 @@ class ExtensionsTest(unittest.TestCase):
         self.channel = DesktopChannel()
         self.a = GeneralAutonomy(self.root, self.key, policy=self.pol,
                                  approval_channel=self.channel)
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
         self.bus = RepoTransport(self.root)
         self.dispatch = SignedDispatch(self.key, self.bus, policy=self.pol)
 
@@ -199,9 +199,9 @@ class ExtensionsTest(unittest.TestCase):
         self.assertTrue(all(not m["trusted"] for m in forged))
 
         w = Writing(self.root, self.key, memory=memory)
-        w.configure(4)
-        a.configure()
-        w.configure(4)
+        w.configure(4, channel=DesktopChannel())
+        a.configure(channel=DesktopChannel())
+        w.configure(4, channel=DesktopChannel())
         wid = w.queue(ROUTES[0], "cats")
         generate = Mock(return_value="draft")
         w.run(wid, generate)
@@ -237,7 +237,7 @@ class ExtensionsTest(unittest.TestCase):
                          "autonomy stopped")
         h.assert_not_called()
         self.assertEqual(q.entries()[0]["state"], "waiting")
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
         h.assert_not_called()  # enabling alone starts nothing
         out = AutonomyQueue(self.a).tick({"research": h}, now=100)
         self.assertEqual(out["state"], "done")

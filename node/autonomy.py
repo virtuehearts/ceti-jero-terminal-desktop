@@ -6,7 +6,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
-from .autonomy_stop import SharedStop
+from .autonomy_stop import SharedStop, require_desktop
 from .identity import verify
 
 STEPS = ("Outline a response", "Draft the response", "Check the draft and return the final text")
@@ -82,17 +82,19 @@ class Writing:
                 tip = STEPS[len(t["answers"])]
             return dict(s, suggestion=tip)
 
-    def configure(self, cap=None):
+    def configure(self, cap=None, channel=None):
         if cap is not None and (type(cap) is not int or not 1 <= cap <= 8):
             raise ValueError("Expected 1 to 8 calls")
         if cap is None:
             self.shared.stop()
+        else:
+            require_desktop(channel)
         with self.transaction() as (s, events):
             s["epoch"] += 1
             s["enabled"] = cap is not None
             if cap is not None:
                 s["cap"] = cap
-                self.shared.enable_loop(s)
+                self.shared.enable_loop(s, channel)
             events.append("enabled" if s["enabled"] else "stop")
 
     def queue(self, route, brief):

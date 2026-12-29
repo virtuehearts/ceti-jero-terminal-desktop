@@ -42,7 +42,7 @@ class ControlsTest(unittest.TestCase):
         self.save_policy()
         self.channel = DesktopChannel()
         self.a = self.restart()
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
 
     def save_policy(self):
         self.policy_path.write_text(json.dumps(self.pol))
@@ -157,7 +157,7 @@ class ControlsTest(unittest.TestCase):
                 h[item["kind"]].assert_called_once()
 
     def test_over_cap_approval_is_per_step(self):
-        self.a.configure({"max_minutes": 10})
+        self.a.configure({"max_minutes": 10}, channel=DesktopChannel())
         tid = self.a.queue("research", [
             step(minutes=5), step(minutes=10), step(minutes=10)])
         h = {"research": Mock(return_value={"ok": 1})}
@@ -401,7 +401,7 @@ class ControlsTest(unittest.TestCase):
 
     def test_shared_stop_persists_and_enabling_one_does_not_enable_other(self):
         w = Writing(self.root, self.key)
-        w.configure(4)
+        w.configure(4, channel=DesktopChannel())
         wid = w.queue(ROUTES[0], "brief")
         tid = self.a.queue("research", [step()])
         self.a.kill()
@@ -411,14 +411,14 @@ class ControlsTest(unittest.TestCase):
         generate.assert_not_called()
         self.assertFalse(w.status()["enabled"])
 
-        w.configure(4)  # explicit desktop enable of writing only
+        w.configure(4, channel=DesktopChannel())  # explicit desktop enable of writing only
         h = Mock(return_value={"ok": 1})
         self.restart().run(tid, {"research": h})
         h.assert_not_called()
 
         w.configure()  # stopping writing stops general autonomy as well
         self.assertTrue(self.restart().status()["killed"])
-        self.a.configure()
+        self.a.configure(channel=DesktopChannel())
         self.a.run(tid, {"research": h})
         h.assert_called_once()
         self.assertFalse(w.status()["enabled"])
@@ -430,7 +430,7 @@ class ControlsTest(unittest.TestCase):
         def handler(_):
             other = self.restart()
             other.kill()
-            other.configure()
+            other.configure(channel=DesktopChannel())
             return {"saved": True}
 
         out = self.a.run(tid, {"research": handler})
@@ -442,7 +442,7 @@ class ControlsTest(unittest.TestCase):
         self.assertEqual(self.recover(tid, "adopt")["task"]["state"], "done")
 
         w = Writing(self.root, self.key)
-        w.configure(4)
+        w.configure(4, channel=DesktopChannel())
         wid = w.queue(ROUTES[0], "brief")
         calls = []
 
@@ -492,7 +492,7 @@ class ControlsTest(unittest.TestCase):
     def test_missing_costs_are_labelled_and_do_not_bypass_zero_caps(self):
         for cap in ("max_minutes", "max_sim_sats", "max_tool_calls", "max_tokens"):
             with self.subTest(cap=cap):
-                self.a.configure({cap: 0})
+                self.a.configure({cap: 0}, channel=DesktopChannel())
                 tid = self.a.queue("research", [{"kind": "research"}])
                 st = self.task()["steps"][0]
                 self.assertIn("minutes", st["estimated_costs"])
@@ -502,7 +502,7 @@ class ControlsTest(unittest.TestCase):
                 self.assertEqual(out["task"]["state"], "approval")
                 h.assert_not_called()
                 self.a.discard(tid)
-                self.a.configure({cap: 100})
+                self.a.configure({cap: 100}, channel=DesktopChannel())
 
     def test_invalid_costs_rejected(self):
         for value in (-1, float("nan"), float("inf"), True, "1"):
@@ -512,7 +512,7 @@ class ControlsTest(unittest.TestCase):
     def test_lowered_live_and_policy_caps_stop_next_step(self):
         for change in ("live", "policy"):
             with self.subTest(change=change):
-                self.a.configure({"max_tool_calls": 16, "max_minutes": 240})
+                self.a.configure({"max_tool_calls": 16, "max_minutes": 240}, channel=DesktopChannel())
                 self.pol["caps"].pop("general_autonomy", None)
                 self.save_policy()
                 tid = self.a.queue("research", [step(), step("render")])
@@ -537,16 +537,16 @@ class ControlsTest(unittest.TestCase):
                 self.a.discard(tid)
 
     def test_queued_caps_cannot_be_raised(self):
-        self.a.configure({"max_tool_calls": 1})
+        self.a.configure({"max_tool_calls": 1}, channel=DesktopChannel())
         tid = self.a.queue("research", [step(), step()])
-        self.a.configure({"max_tool_calls": 10})
+        self.a.configure({"max_tool_calls": 10}, channel=DesktopChannel())
         h = Mock(return_value={"ok": 1})
         out = self.a.run(tid, {"research": h})
         self.assertEqual(h.call_count, 1)
         self.assertEqual(out["task"]["state"], "approval")
 
     def test_measured_usage_parks_before_next_step(self):
-        self.a.configure({"max_tokens": 100, "max_tool_calls": 3})
+        self.a.configure({"max_tokens": 100, "max_tool_calls": 3}, channel=DesktopChannel())
         tid = self.a.queue("research", [step(), step("render")])
 
         def handler(_, context):

@@ -57,9 +57,16 @@ class SharedStop:
     def read(self):
         if not self.path.exists():
             return dict(stopped=False, stops=0, epoch=0)
-        with closing(sqlite3.connect(self.path, timeout=15)) as db:
+        # A concurrent _change() may have created the file before its
+        # table; retry briefly instead of reporting a corrupt stop.
+        for attempt in range(50):
             try:
-                return self._load(db)
+                with closing(sqlite3.connect(self.path, timeout=15)) as db:
+                    return self._load(db)
+            except sqlite3.OperationalError as exc:
+                if "no such table" not in str(exc) or attempt == 49:
+                    raise ValueError("Invalid shared autonomy stop") from exc
+                time.sleep(0.01)
             except sqlite3.DatabaseError as exc:
                 raise ValueError("Invalid shared autonomy stop") from exc
 
@@ -123,9 +130,12 @@ class SharedStop:
         require_desktop(channel)
         return self._change(False)
 
-    def enable_loop(self, local):
+    def enable_loop(self, local, channel):
         """Explicit enable of one loop. Other loops remain blocked until
-        each is explicitly enabled; the existing scheduler resumes."""
+        each is explicitly enabled; the existing scheduler resumes.
+        Desktop-only (Neon P0): releasing a shared stop is a SysOp act,
+        same boundary as release()."""
+        require_desktop(channel)
         shared = self._change(False)
         local["shared_stops"] = shared["stops"]
         return shared

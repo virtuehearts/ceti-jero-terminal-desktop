@@ -9,7 +9,7 @@ from pathlib import Path
 from . import envelope as envelope_mod
 from . import policy as policy_mod
 from .dispatch import SignedDispatch
-from .tools import FORBIDDEN
+from .tools import FORBIDDEN, sensitive_path_refused
 
 READ_ONLY = {
     "research": frozenset({"research"}),
@@ -44,6 +44,8 @@ class DispatchedHandler:
         fn = self.handlers.get(name)
         if fn is None:
             raise ValueError(f"tool {name!r} is not connected")
+        if name == "files_read" and sensitive_path_refused(payload.get("path", "")):
+            raise ValueError("protected path refused")
         if context.provider != self.provider:
             raise ValueError("dispatch provider mismatch")
         pol = context.policy

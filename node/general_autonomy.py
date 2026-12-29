@@ -521,7 +521,7 @@ class GeneralAutonomy:
             db.close()
 
     # -- controls: persistent kill + caps -------------------------
-    def configure(self, caps=None, enable=True):
+    def configure(self, caps=None, enable=True, channel=None):
         """Enable with caps, or stop all autonomy (enable=False)."""
         if caps is not None:
             if not isinstance(caps, dict):
@@ -533,6 +533,8 @@ class GeneralAutonomy:
                     raise ValueError(f"invalid cap {k!r}")
         if not enable:
             self.shared.stop()
+        else:
+            require_desktop(channel)
         with self._tx() as (s, events):
             s["epoch"] += 1
             if caps:
@@ -540,7 +542,7 @@ class GeneralAutonomy:
             s["enabled"] = bool(enable)
             s["killed"] = not enable
             if enable:
-                self.shared.enable_loop(s)
+                self.shared.enable_loop(s, channel)
             events.append("enabled" if enable else "kill")
 
     def kill(self):
