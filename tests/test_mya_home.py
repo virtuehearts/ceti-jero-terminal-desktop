@@ -40,7 +40,7 @@ class MyaHomeTest(unittest.TestCase):
             render_queue=lambda payload: self.rendered.append(payload)
                 or {"queued_images": payload["images"]},
             fetch=lambda url: "fixture source text about endurance",
-            fixture=True)
+            fixture=True, cancel_grace=15.0)
         kwargs.update(over)
         return MyaHome(self.root, self.identity, **kwargs)
 
@@ -206,7 +206,7 @@ class MyaHomeTest(unittest.TestCase):
                            "images": 1, "gpu_hours": 0.5}}]
         # kill during research via fetch hook
         def killing_fetch(url):
-            self.restart().kill()
+            self.home.kill()
             return "fixture text"
         home = self.make_home(fetch=killing_fetch)
         home.enqueue_goal("research then render", steps=steps)

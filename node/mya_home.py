@@ -128,7 +128,8 @@ class MyaHome:
     def __init__(self, root, identity, *, dispatch=None, voice=None,
                  render_queue=None, fetch=None, scheduler=None,
                  skills_root=None, approved_roots=None, gallery_root=None,
-                 policy=None, governor_probe=None, fixture=False):
+                 policy=None, governor_probe=None, fixture=False,
+                 cancel_grace=1.0):
         self.root = Path(root)
         self.identity = identity
         self.fixture = bool(fixture)
@@ -147,7 +148,8 @@ class MyaHome:
         self.memory = ReadOnlyMemory(self.root)
         self.autonomy = GeneralAutonomy(
             self.root, identity, policy=policy,
-            approval_channel=DesktopChannel(), memory=self.memory)
+            approval_channel=DesktopChannel(), memory=self.memory,
+            cancel_grace=cancel_grace)
         self.queue = AutonomyQueue(self.autonomy)
         self.dispatch = dispatch
         self.handlers = self._build_handlers()
