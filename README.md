@@ -128,7 +128,7 @@ nonprofit, custom harness that puts the SysOp first), Mya
 new-spec portrait + full-body video loops verified (8/8
 manifest hashes). SIM sats, local board, signet first,
 mainnet locked. Release zip on
-Google Drive: link added here after upload (parent)
+Google Drive: [release zip](https://drive.google.com/file/d/1EX441Uqwtfp7vYldImgGpGcQzbB3dah_/view?usp=drivesdk)
 (126,497,788 bytes, sha256
 `130e484d7d0ca55c31dc64b09bfc2538691183242cbfb2037282e2e91bae19f8`).
 Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
