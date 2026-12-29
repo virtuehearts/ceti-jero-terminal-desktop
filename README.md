@@ -111,7 +111,7 @@ Hub, the desktop terminal, and the agent marketplace.
 682 passed + 12 skipped) — Mya new spec: portrait + full-body
 animations updated (pigtails, tiara, crop tee, yoga pants,
 light warm tan), marketplace command deck. Release zip on
-Google Drive: link added here after upload (parent)
+Google Drive: [release zip](https://drive.google.com/file/d/1ZaPDmsieKpdBniB6DPQs1LTDpK3wGgBv/view?usp=drivesdk)
 (126,485,544 bytes, sha256
 `a63de3b5cec359a38f9af7a5d8b6cd34fc208037579f9d58c5605791780ba578`).
 Google Drive may show a large-file notice — click *Download anyway*. Verify in PowerShell:
