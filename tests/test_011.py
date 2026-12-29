@@ -205,6 +205,11 @@ class ToolsHubComparison(unittest.TestCase):
                 "hello")
             with self.assertRaises(ValueError):
                 tools.files_read("/etc/passwd", [tmp])
+            # Neon P0: sensitive names/state refused even inside roots.
+            for bad in (".env", "key.pem", "credentials.json",
+                        "node-state/journal.json", ".ssh/id_ed25519"):
+                with self.assertRaises(ValueError):
+                    tools.files_read(Path(tmp) / bad, [tmp])
 
     def test_skills_hub_index_queue_search(self):
         root = ROOT / "skills"
