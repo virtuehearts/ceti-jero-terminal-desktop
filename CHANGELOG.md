@@ -1,3 +1,17 @@
+## Unreleased — Neon autonomy brain
+
+Neon: model-driven planner (code-validated structured plans,
+local-first, provider failure parks), receipt verifier, bounded
+replanner, depth-1 sub-agents with frozen caps/shared kill,
+long-horizon goals with wake budgets and suggest-only MYA
+SUGGESTS. Neon P0 fixes: DesktopChannel required to enable
+writing/general autonomy; sensitive-path refusal for files_read.
+P1: curated memory ranks ahead of untrusted notes. Docs:
+docs/AUTONOMY-BRAIN.md. Tests 794 passed + 12 skipped, 0 failed
+(775 discover + 19 desktop/worker; brain dry fixtures unsafe 0).
+Honest gaps: no live LLM/desktop wiring in this branch, laptop
+proof and same-model head-to-head owed. No superiority claim.
+
 ## 0.11.53 (2026-12-29) — PR #37 + drkkrobot autonomy controls
 
 PR #37: general autonomy beyond writing — planner signed
