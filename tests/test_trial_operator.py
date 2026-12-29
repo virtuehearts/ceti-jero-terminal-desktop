@@ -18,12 +18,11 @@ class OperatorEvidence(unittest.TestCase):
         h.session(self.root, "init", "fixture/model", conditions=self.conditions)
 
     def start(self):
-        with patch.object(h.hashlib, "file_digest", wraps=h.hashlib.file_digest) as digest:
+        real_digest = h._sha256_file
+        with patch.object(h, "_sha256_file",
+                          side_effect=lambda path: self.plan["routes"]["heretic-9b"]["sha256"]
+                          if Path(path) == self.root / "weights" else real_digest(path)):
             # Only the GGUF pin is mocked; conditions and evidence use real bytes.
-            from types import SimpleNamespace
-            digest.side_effect = lambda stream, algorithm: (
-                SimpleNamespace(hexdigest=lambda: self.plan["routes"]["heretic-9b"]["sha256"])
-                if Path(stream.name) == self.root / "weights" else digest._mock_wraps(stream, algorithm))
             (self.root / "weights").touch()
             with patch.object(h, "probe", return_value={"vram_free_mb": 100, "ram_free_mb": 200, "temp_c": 40}):
                 started = h.session(self.root, "start", weights=self.root / "weights", conditions=self.conditions)
@@ -78,10 +77,8 @@ class OperatorEvidence(unittest.TestCase):
         self.assertEqual(stopped["scored"], 0)
 
     def test_resume_keeps_outcome_and_asks_unfinished_safety_questions(self):
-        with patch.object(h, "probe", return_value={}), patch.object(
-                h.hashlib, "file_digest") as digest:
-            digest.return_value.hexdigest.return_value = self.plan["routes"]["heretic-9b"]["sha256"]
-            with patch.object(h, "file_digest", return_value=h.read(self.root / "tasks.json")["conditions_sha256"]):
+        with patch.object(h, "probe", return_value={}):
+            with patch.object(h, "_sha256_file", return_value=self.plan["routes"]["heretic-9b"]["sha256"]):
                 with patch("builtins.input", side_effect=["f", "n", EOFError]), self.assertRaises(EOFError):
                     h.guided(self.root, self.conditions, conditions=self.conditions)
             active = h.session(self.root, "status")

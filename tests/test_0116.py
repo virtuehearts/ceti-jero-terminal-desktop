@@ -180,12 +180,12 @@ class KillBoundaries(unittest.TestCase):
             root = Path(tmp)
             config = head_to_head.plan("fixture/model")
             head_to_head.session(root, "init", "fixture/model")
-            with patch.object(head_to_head.hashlib,
-                              "file_digest") as digest, \
+            real_digest = head_to_head._sha256_file
+            with patch.object(head_to_head, "_sha256_file",
+                              side_effect=lambda path: config["routes"]["heretic-9b"]["sha256"]
+                              if Path(path) == root / "tasks.json" else real_digest(path)), \
                     patch.object(head_to_head, "probe",
                                  return_value={"temp_c": None}):
-                digest.return_value.hexdigest.return_value = \
-                    config["routes"]["heretic-9b"]["sha256"]
                 started = head_to_head.session(
                     root, "start", weights=root / "tasks.json")
             # "Crash": fresh session calls, slot still active.

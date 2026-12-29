@@ -12,6 +12,7 @@ no connection shows no balances, no jobs, no trust.
 
 import json
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
@@ -20,8 +21,28 @@ DEFAULT_URL = "http://127.0.0.1:8741"
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
-def _fetch_json(url, timeout=0.6):
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
+def _load_token(env):
+    """Bearer token from env or local file. Never from the repo.
+    Returns None if absent. Caller must not log or return the value."""
+    tok = (env.get("NODEB_TOKEN") or "").strip()
+    if tok:
+        return tok
+    path = env.get("NODEB_TOKEN_FILE")
+    if path:
+        try:
+            raw = Path(path).read_text("utf-8").strip()
+            if raw and len(raw) >= 32 and raw.isascii() and raw.isprintable():
+                return raw
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def _fetch_json(url, timeout=0.6, token=None):
+    req = urllib.request.Request(url)
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -61,7 +82,7 @@ def panel_state(identity_status="missing", node_id="", fingerprint="",
                 environ=None, fetcher=None):
     """Structured honest state for the MARKETPLACE panel.
 
-    status: no_identity | not_connected | connected. Numbers are
+    status: no_identity | not_connected | token_wrong | connected. Numbers are
     present only when connected and reported by node.b itself.
     """
     env = os.environ if environ is None else environ
@@ -85,13 +106,23 @@ def panel_state(identity_status="missing", node_id="", fingerprint="",
         return {"status": "not_connected", "node_id": node_id,
                 "fingerprint": fingerprint or "",
                 "detail": "NODEB_URL is not localhost — refused"}
-    fetch = fetcher or _fetch_json
+    token = _load_token(env)
+    fetch = fetcher or (lambda url: _fetch_json(url, token=token))
     try:
         wallet = fetch(base + "/wallet")
         jobs = fetch(base + "/jobs")
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            return {"status": "token_wrong", "node_id": node_id,
+                    "fingerprint": fingerprint or "",
+                    "detail": "daemon token rejected — check NODEB_TOKEN or daemon.token"}
+        return {"status": "not_connected", "node_id": node_id,
+                "fingerprint": fingerprint or "",
+                "detail": "daemon down or refused"}
     except Exception:  # noqa: BLE001 - any failure = not connected
         return {"status": "not_connected", "node_id": node_id,
-                "fingerprint": fingerprint or ""}
+                "fingerprint": fingerprint or "",
+                "detail": "daemon down"}
     if not isinstance(wallet, dict):
         return {"status": "not_connected", "node_id": node_id,
                 "fingerprint": fingerprint or ""}

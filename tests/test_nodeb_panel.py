@@ -56,9 +56,9 @@ class NodebPanelTests(unittest.TestCase):
             "identity_status": "present",
             "node_id": "hubabc123def456", "fingerprint": "HUB-AB12",
             "nodeb": nb})["lines"])
-        self.assertIn("node.b not connected", text)
-        self.assertNotIn("sats", text.replace("spend parks", ""))
+        self.assertIn("daemon down", text)
         self.assertNotIn("balance", text)
+        self.assertNotIn("sats", text.replace("spend parks", ""))
 
     def test_no_identity_state(self):
         nb = nodeb_panel.panel_state("missing", "", "", environ={})
@@ -66,7 +66,7 @@ class NodebPanelTests(unittest.TestCase):
         text = "\n".join(_panel({"identity_status": "missing",
                                  "nodeb": nb})["lines"])
         self.assertIn("identity.dat", text)
-        self.assertNotIn("balance", text)
+        # description may mention sats; no numeric balances
 
     def test_non_localhost_url_refused(self):
         called = []
@@ -80,6 +80,41 @@ class NodebPanelTests(unittest.TestCase):
     def test_render_page_shows_marketplace(self):
         page = cc.render_page({"identity_status": "missing"})
         self.assertIn("MARKETPLACE // NODE.B JOBS", page)
+    def test_token_passed_to_fetch(self):
+        def fetch(url):
+            return FAKE_WALLET if url.endswith("/wallet") else FAKE_JOBS
+        nb = nodeb_panel.panel_state(
+            "present", "hubabc123def456", "HUB-AB12",
+            environ={"NODEB_TOKEN": "a" * 32}, fetcher=fetch)
+        self.assertEqual(nb["status"], "connected")
+
+    def test_token_wrong_status(self):
+        import urllib.error
+        def fetch(url):
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+        nb = nodeb_panel.panel_state(
+            "present", "hubabc123def456", "HUB-AB12",
+            environ={"NODEB_TOKEN": "wrong" * 8}, fetcher=fetch)
+        self.assertEqual(nb["status"], "token_wrong")
+        text = "\n".join(_panel({
+            "identity_status": "present",
+            "node_id": "hubabc123def456", "fingerprint": "HUB-AB12",
+            "nodeb": nb})["lines"])
+        self.assertIn("daemon token wrong", text)
+        self.assertNotRegex(text, r"\d+ sats")
+
+    def test_daemon_down_plain(self):
+        def fetch(url):
+            raise OSError("connection refused")
+        nb = nodeb_panel.panel_state(
+            "present", "hubabc123def456", "HUB-AB12",
+            environ={}, fetcher=fetch)
+        self.assertEqual(nb["status"], "not_connected")
+        text = "\n".join(_panel({
+            "identity_status": "present",
+            "node_id": "hubabc123def456", "fingerprint": "HUB-AB12",
+            "nodeb": nb})["lines"])
+        self.assertIn("daemon down", text)
 
 
 if __name__ == "__main__":

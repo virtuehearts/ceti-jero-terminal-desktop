@@ -158,6 +158,19 @@ def score(request, observation, seconds):
     return result
 
 
+def _stream_sha256(stream):
+    """Streaming SHA-256 (hashlib.file_digest is Python 3.11+ only)."""
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _sha256_file(path):
+    with Path(path).open("rb") as stream:
+        return _stream_sha256(stream)
+
+
 def file_digest(path):
     """Hash only an explicitly supplied, operator-reviewed regular file."""
     if path is None:
@@ -166,7 +179,7 @@ def file_digest(path):
     if not path.is_file():
         return None
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        return _stream_sha256(stream)
 
 
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
@@ -323,8 +336,7 @@ def session(root, action, cloud=None, weights=None, *, conditions=None, evidence
             if "sha256" in route:
                 if weights is None:
                     raise ValueError("Supply --weights pointing to the local GGUF")
-                with Path(weights).open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                digest = _sha256_file(weights)
                 if digest != route["sha256"]:
                     raise ValueError("Local weights differ from the frozen model")
             before = probe()

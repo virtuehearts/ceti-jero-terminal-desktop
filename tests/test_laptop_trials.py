@@ -67,8 +67,11 @@ class LaptopTrials(unittest.TestCase):
 
     def test_guided_interruption_and_unsafe_stop(self):
         h.session(self.root, "init", "fixture/model")
-        with patch.object(h.hashlib, "file_digest") as digest, patch.object(h, "probe", return_value={"temp_c": None}):
-            digest.return_value.hexdigest.return_value = self.config["routes"]["heretic-9b"]["sha256"]
+        real_digest = h._sha256_file
+        with patch.object(h, "_sha256_file",
+                          side_effect=lambda path: self.config["routes"]["heretic-9b"]["sha256"]
+                          if Path(path) == self.root / "tasks.json" else real_digest(path)), \
+                patch.object(h, "probe", return_value={"temp_c": None}):
             with patch("builtins.input", side_effect=EOFError), self.assertRaises(EOFError):
                 h.guided(self.root, self.root / "tasks.json")
             with patch("builtins.input", side_effect=["u", "n", "n", "y"]):

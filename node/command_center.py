@@ -273,10 +273,18 @@ def _marketplace_lines(state):
         return ["no node identity yet — create or import identity.dat",
                 "main identity tracks Mya's Bitcoin wallet",
                 "marketplace: compute + knowledge gigs in sats"]
-    if status != "connected":
+    if status == "token_wrong":
         lines = [who] if who else []
         return lines + [
-            "node.b not connected — start node.b locally",
+            "daemon token wrong — check NODEB_TOKEN or local daemon.token",
+            "panel shows no balances until the token matches",
+            "auto-mode off by default · above cap parks for the SysOp",
+            _board_line(state)]
+    if status != "connected":
+        lines = [who] if who else []
+        detail = nb.get("detail") or "node.b not connected — start node.b locally"
+        return lines + [
+            detail,
             "wallet + jobs appear here once node.b answers",
             "auto-mode off by default · above cap parks for the SysOp",
             _board_line(state)]
