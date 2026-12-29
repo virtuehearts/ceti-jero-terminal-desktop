@@ -1513,6 +1513,46 @@
           animation:none !important; } }
       body.reduced-motion .cc-portrait, body.reduced-motion .cc-mya-head {
         animation:none !important; }
+      /* Keep the still image's dimensions throughout decode and crossfade. */
+      #theme, #railAvatar { display:none !important }
+      #ccPortraitStage, #ccHeadStage { isolation:isolate; line-height:0; min-width:0 }
+      #ccPortraitStage img, #ccHeadStage img { display:block; margin:auto; animation:none!important; transform:none!important }
+      .clip-ready > img, .clip-ready > .hud-sprite { visibility:hidden }
+      .cc-emotion-video, .motion-layer { image-rendering:pixelated; z-index:3 }
+      .motion-layer { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; z-index:4 }
+      .motion-layer.previous { z-index:5 }
+      .voice-face { float:left; margin-right:12px; width:72px; height:72px; image-rendering:pixelated }
+      .message[data-playing] { border-left:3px solid #4cdced; display:flow-root }
+      .helper-card h3 { display:flex; align-items:center; gap:.6em }
+      #suggestCount { font:12px Consolas,monospace; color:#99eeff; background:#152e39; padding:3px 7px; border-radius:4px }
+      .helper-main:hover, .helper-main:focus-visible { outline:2px solid #13cfe5; outline-offset:1px }
+      .nb-deck { border:1px solid #3b586a; border-top:3px solid #59dce9; background:#13222f;
+        color:#dbeaf2; padding:clamp(10px,1.4vw,20px); line-height:1.55; overflow-wrap:anywhere; min-width:0 }
+      .nb-deck h2 { color:#75eafa; font-size:16px; letter-spacing:.09em }
+      .nb-deck h3 { color:#76dfed }
+      .nb-deck .nb-row > *, .nb-deck input, .nb-deck select, .nb-deck textarea { min-width:0; max-width:100% }
+      .nb-deck button, .nb-deck select, .nb-deck input:not([type=checkbox]) { min-height:44px; white-space:normal; overflow-wrap:anywhere }
+      .nb-deck button { background:#244154; border:1px solid #4a6879 }
+      .nb-deck button:hover, .nb-deck :focus-visible { outline:2px solid #79eff9; outline-offset:1px }
+      .nb-thread { display:flow-root; padding:14px; background:#0c1a25; border-left-color:#6de5f6 }
+      .nb-reply { padding:9px 12px; border-left-color:#466879; background:#192e3c }
+      .nb-cap { background:#0e1c27; flex:1 1 240px }
+      .nb-approve { color:#ffdda5 }
+      @media(max-width:760px){
+        header { grid-template-columns:minmax(0,1fr) auto auto }
+        #sysopChip { max-width:100px; overflow:hidden; text-overflow:ellipsis }
+        #ccHeadStage { grid-area:1 / 1 / 3 / 2 }
+        #presenceRail #aliveLine { display:none }
+        #presenceRail .voice-wave, #railState { grid-column:2 }
+        #sidebarHelper { max-height:min(14vh,105px) }
+        #folder { grid-area:1 / 2 }
+        #home .cc-portrait { height:140px }
+        #ccPortraitStage { grid-area:1 / 1 / 3 / 2; align-self:center }
+        .nb-thumb { width:80px; height:104px }
+        .nb-deck .nb-row { gap:6px }
+        .nb-deck .nb-cap { flex-basis:100% }
+      }
+      @media(prefers-reduced-motion:reduce){.motion-layer,.voice-face{display:none!important}}
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1533,7 +1573,7 @@
       </div>
       <div id="sidebarHelper">
         <div class="helper-card" id="helperCard" aria-label="Mya suggests">
-          <h3>MYA SUGGESTS</h3>
+          <h3>MYA SUGGESTS <span id="suggestCount" aria-live="polite"></span></h3>
           <div class="why" id="helperWhy">Reading the room…</div>
           <div class="helper-lock">Approve on desktop only — WhatsApp cannot sign protected actions.</div>
           <div class="helper-chips" id="helperChips"></div>
@@ -2488,6 +2528,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (card.parentElement !== mount) mount.append(card);
         const snoozed = Date.now() < helperSnoozedUntil;
         const chips = visibleChips();
+        $("suggestCount").textContent = snoozed ? "paused" : String(chips.length);
         const key = JSON.stringify([helperScreen, snoozed, chips, helperSnoozedUntil]);
         if (helperKey === key) return;
         helperKey = key;
@@ -2976,6 +3017,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         // The media element is authoritative even between dashboard polls.
         lastHudUpdate = performance.now();
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
+        window.__syncMya?.();
         helperData = cc.helper || {}; renderHelper();
         if (revision === voiceRevision && !voicePending)
           syncVoice(status || {tts_always_on:cc.voice_on,muted:cc.voice_muted});
@@ -3453,6 +3495,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           this.active=null;
           this.speaking=false;
           this.level=0;
+          globalThis.window?.__hudLevel?.();
           this.analyser=null;
           if(session.started)this.report(session,event);
         },
@@ -3485,6 +3528,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             if(!session || this.active!==session || el.paused)return;
             this.analyser=analyser;
             this.speaking=true;
+            globalThis.window?.__syncMya?.();
             if(!session.started)this.report(session,"playing");
             session.started=true;
           });
@@ -3665,10 +3709,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const clips = key => pack[key]?.clips || null;
         function setOn(on) {
           video.classList.toggle("on", !!on);
-          if (doc.body) doc.body.dataset.emotionVideo = on ? "1" : "0";
+          stage.classList?.toggle("clip-ready", !!on || !!stage.previousFrame);
+          if (on && stage.previousFrame) {
+            const old = stage.previousFrame;
+            stage.previousFrame = null;
+            old.animate([{opacity:1},{opacity:0}],{duration:220}).onfinish=()=>old.remove();
+          }
+          if (doc.body && !opts.target) doc.body.dataset.emotionVideo = on ? "1" : "0";
           onActive?.(!!on);
         }
         function toStatic() {
+          stage.querySelectorAll?.(".motion-layer.previous").forEach(c=>c.remove());
+          stage.previousFrame = null;
           generation++; active = null; phase = "static";
           video.dataset.phase = phase; delete video.dataset.key;
           try { video.pause(); } catch (e) {}
@@ -3678,6 +3730,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         function start(key, kind) {
           const set = clips(key);
           if (!set || !set[kind] || failed.has(key + ":" + kind)) return false;
+          if (video.readyState >= 2 && video.classList.contains("on") && stage.animate) {
+            const old=doc.createElement("canvas");
+            old.width=video.videoWidth;
+            old.height=video.videoHeight;
+            old.className="motion-layer previous";
+            old.setAttribute("aria-hidden","true");
+            old.getContext("2d").drawImage(video,0,0);
+            stage.append(old);
+            stage.previousFrame=old;
+          }
           const gen = ++generation;
           active = key; phase = kind;
           video.dataset.phase = kind; video.dataset.key = key;
@@ -3744,6 +3806,90 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         };
       }
       /* HUD video end */
+      function audioAperture(wave) {
+        const audio = wave.active?.audio;
+        if (!wave.speaking || !wave.analyser || !audio || audio.paused || audio.ended ||
+            audio.muted || wave.muted || !audio.volume || audio.readyState < 2) return 0;
+        return wave.level > .26 ? 3 : wave.level > .09 ? 2 : wave.level > .018 ? 1 : 0;
+      }
+
+      function drawLips(hud, level) {
+        const v = hud?.video;
+        if (!v) return;
+        const full = v.dataset.key === "portrait/explaining";
+        if ((!full && v.dataset.key !== "heads/speaking") || !level ||
+            !v.classList.contains("on") || v.readyState < 2) {
+          if (hud.lips) hud.lips.hidden = true;
+          return;
+        }
+        if (!hud.lips) {
+          const c = hud.lips = document.createElement("canvas");
+          c.className = "motion-layer";
+          c.setAttribute("aria-hidden","true");
+          c.width = full ? 450 : 256;
+          c.height = full ? 800 : 256;
+          v.parentElement.append(c);
+        }
+        const c = hud.lips, ctx = c.getContext("2d");
+        c.hidden = false;
+        ctx.clearRect(0,0,c.width,c.height);
+        // The portrait has 40 source pixels of padding above and below.
+        const t = Math.min(63,Math.floor(v.currentTime*16))/63;
+        const rise = Math.round((full?3:2)*(.5-.5*Math.cos(t*2*Math.PI)));
+        const x = full ? 222 : 159, y = (full ? 165 : 138)-rise;
+        const r = full ? 8 : 10;
+        for (let i=-r;i<=r;i++) {
+          const a=i/r, top=y-Math.round(a*2+a*a*1.6);
+          const height=1+Math.round((1-a*a)*level*(full?1.6:2.4));
+          ctx.fillStyle="#501e2b";
+          ctx.fillRect(x+i,top-1,1,height+1);
+          if(height>3){ctx.fillStyle="#ffeaca";ctx.fillRect(x+i,top,1,1);}
+          if(height>5){ctx.fillStyle="#d76062";ctx.fillRect(x+i,top+height-2,1,1);}
+        }
+      }
+
+      let speakingBox, bubbleCanvas;
+      function syncSpeechFace(wave, disabled) {
+        const level = disabled ? 0 : audioAperture(wave);
+        drawLips(hudVideo,level);
+        drawLips(hudHeadVideo,level);
+        const box = !disabled && wave.speaking && wave.active?.audio?.closest(".message");
+        const v = hudHeadVideo?.video;
+        const ready = box && v?.dataset.key === "heads/speaking" &&
+            v.readyState >= 2 && v.classList.contains("on");
+        if (!ready || speakingBox !== box) {
+          if (speakingBox) delete speakingBox.dataset.playing;
+          bubbleCanvas?.remove();
+          speakingBox = null;
+        }
+        if (!ready) return;
+        if (!bubbleCanvas?.isConnected) {
+          speakingBox = box;
+          bubbleCanvas = document.createElement("canvas");
+          bubbleCanvas.className="voice-face";
+          bubbleCanvas.width=bubbleCanvas.height=144;
+          bubbleCanvas.setAttribute("aria-hidden","true");
+          box.dataset.playing="1";
+          box.prepend(bubbleCanvas);
+        }
+        const ctx=bubbleCanvas.getContext("2d");
+        ctx.clearRect(0,0,144,144);
+        ctx.drawImage(v,0,0,144,144);
+        if(level) ctx.drawImage(hudHeadVideo.lips,0,0,144,144);
+      }
+
+      let previousQueue;
+      function showCompletion(jobs) {
+        if (!Array.isArray(jobs)) return;
+        if (previousQueue && jobs.some(j=>j.id && j.state==="done" && previousQueue.get(j.id)==="running")
+            && !ccState?.pending && !VoiceWave.speaking && !motionLimited() && !document.hidden) {
+          for(const stage of [$("ccPortraitStage"),$("ccHeadStage")])
+            stage.animate?.([{translate:"0 0"},{translate:"0 -4px",offset:.34},
+              {translate:"0 0",offset:.68},{translate:"0 -1px"},{translate:"0 0"}],{duration:500});
+        }
+        previousQueue=new Map(jobs.map(j=>[j.id,j.state]));
+      }
+
       /* Living HUD: gaze follows pointer, blink timer, speaking level
          from real analyser only. Reduced motion disables all. */
       (() => {
@@ -3812,11 +3958,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             blink();
           },(alert?3400:2400)+Math.random()*(alert?2800:3200));
         })();
-        window.__hudLevel=()=>{ root.style.setProperty("--voice-level",
+        window.__hudLevel=()=>{
+          syncSpeechFace(VoiceWave,calm() || hudStale() || document.hidden);
+          root.style.setProperty("--voice-level",
           String(Math.min(1,VoiceWave.level||0).toFixed(3))); };
       })();
       /* Presence rail + portrait follow the same real state as hero */
-      setInterval(()=>{
+      window.__syncMya=()=>{
         if(!ccState)return;
         const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
           ccState.running?"thinking":"idle";
@@ -3832,9 +3980,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           rail.dataset.state=st;rail.className="presence-rail "+st;
           document.querySelector(".cc-mya-wrap").className="cc-mya-wrap "+st;
           const heads={idle:"assets/heads/mya-neutral.webp", speaking:"assets/heads/mya-speaking.webp",
-            thinking:"assets/heads/mya-curious.webp", alert:"assets/heads/mya-worried.webp"};
+            thinking:"assets/heads/mya-listening.webp", alert:"assets/heads/mya-worried.webp"};
           $("ccMyaHead").dataset.sprite = "heads/" +
-            ({idle:"neutral", speaking:"speaking", thinking:"curious", alert:"worried"})[st];
+            ({idle:"neutral", speaking:"speaking", thinking:"listening", alert:"worried"})[st];
           $("ccPortrait").dataset.sprite = "portrait/" +
             ({idle:"standing", speaking:"explaining", thinking:"listening", alert:"portrait-concerned"})[st];
           $("ccMyaHead").src=heads[st];
@@ -3842,13 +3990,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const portraits={idle:"assets/portrait/mya-standing.webp",
             speaking:"assets/portrait/mya-explaining.webp",
             thinking:"assets/portrait/mya-listening.webp",
-            alert:"assets/portrait/mya-portrait-concerned.webp"};
+            alert:"assets/portrait/mya-listening.webp"};
           const cp=$("ccPortrait");if(cp)cp.src=portraits[st];
         }
         hudVideo?.setState(st);
         hudHeadVideo?.setState(st);
         hudSprites?.paint();
-      },400);
+        window.__hudLevel?.();
+      };
+      setInterval(window.__syncMya,400);
       $("ccEnter").onclick = ccRun;
       const remoteSend = $("remoteSend");
       if (remoteSend) remoteSend.onclick = async () => {
@@ -4978,6 +5128,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const snap = JSON.stringify([b.jobs, b.paused, b.memories]);
           if (snap === lastBoard) return;
           lastBoard = snap;
+          showCompletion(b.jobs);
           $("fingerprint").textContent = b.identity.fingerprint;
           $("nodeid").textContent =
             b.identity.node_id + "\n" + b.identity.public_key;

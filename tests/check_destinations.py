@@ -10,7 +10,7 @@ import app
 with sync_playwright() as pl:
     b = pl.chromium.launch(executable_path=os.getenv("CHROME"))
     cc = app.command_center_state()
-    assert cc['skills'] and all(set(x)=={'name','version','description'} for x in cc['skills'])
+    assert cc['skills'] and all(set(x)=={'name','version','description','triggers','permissions','enabled','source','signed'} for x in cc['skills'])
     fixture = {key:cc[key] for key in ('skills','projects','dev_label')}
     fixture.update(briefing=['Fixture · repository registry'], panels=[
         x for x in cc['panels'] if x['id'] in ('dev','skills')])

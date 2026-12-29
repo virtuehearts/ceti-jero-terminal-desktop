@@ -7,8 +7,8 @@
       "clips": {
         "loop": {
           "path": "portrait-standing-loop.webm",
-          "size": 82782,
-          "sha256": "d53ad0a6516dbfedd999c6922acf66a97391c1e6011c868af7130506e78d23c9"
+          "size": 87835,
+          "sha256": "3d6359a243b82063168655a5ec6ebb0cbdd569c0bcd73ef3f95228b50b2effc7"
         }
       }
     },
@@ -18,8 +18,8 @@
       "clips": {
         "loop": {
           "path": "portrait-listening-loop.webm",
-          "size": 86150,
-          "sha256": "186edc7917a595ff19135309712faa65d72487867bd8699279233ba4151d6fa1"
+          "size": 112048,
+          "sha256": "711df620de12739e939060ba924b86b1adbea8c76628e128e1207280d50bfb94"
         }
       }
     },
@@ -29,8 +29,8 @@
       "clips": {
         "loop": {
           "path": "portrait-portrait-concerned-loop.webm",
-          "size": 107266,
-          "sha256": "5f5e1b1d9db83219e9356a728eea249b725ef38ff48056bc9bbc65a81474ed1d"
+          "size": 43683,
+          "sha256": "f3096434d2dc2137f42276f4e35ceb1500a7cf5d017b0aaa9e3cef7b2e5c5c8e"
         }
       }
     },
@@ -40,8 +40,8 @@
       "clips": {
         "loop": {
           "path": "portrait-explaining-loop.webm",
-          "size": 50400,
-          "sha256": "1607e20ff126553515218a985eaf37b48e0660472e8587a02ec77cdb956b09b7"
+          "size": 106666,
+          "sha256": "cf5bb47477276b9c1670f3bcdc823bad2a1612c0f3f01ef0716a4402875bc531"
         }
       }
     },
@@ -51,8 +51,8 @@
       "clips": {
         "loop": {
           "path": "heads-neutral-loop.webm",
-          "size": 97696,
-          "sha256": "652b4abc42eebddb79e4b07947cf2f4cce615b4c68da026891b3712369987b20"
+          "size": 116804,
+          "sha256": "23d60dc40c7492b5b19583c89a02929ec884f5fd04a76425eb6a009be57e5b03"
         }
       }
     },
@@ -62,8 +62,8 @@
       "clips": {
         "loop": {
           "path": "heads-listening-loop.webm",
-          "size": 109653,
-          "sha256": "72cb66d8684926326b0f85d11448ce2fde9521bede0ebdd9e5596a55fa614481"
+          "size": 169473,
+          "sha256": "0e0e55e5ea71e24c2cadd8e7882189c2b9d27245a818e01fc4ee4e3458673514"
         }
       }
     },
@@ -73,8 +73,8 @@
       "clips": {
         "loop": {
           "path": "heads-worried-loop.webm",
-          "size": 96962,
-          "sha256": "b3d8ee30c45779ae77307d30048551140769c32cd822d8f58ad161e49add94d9"
+          "size": 55755,
+          "sha256": "f243c3e4e2c8e5bff295f7cf3c894b2b01a2445232815b1f88436d6d6430a1f9"
         }
       }
     },
@@ -84,8 +84,8 @@
       "clips": {
         "loop": {
           "path": "heads-speaking-loop.webm",
-          "size": 98968,
-          "sha256": "935eb25d5cde485a887e88bebe891fc0cd3adc61920331fa1562b835ac3834ea"
+          "size": 98076,
+          "sha256": "44bd944e42ffbe50ebffbb40a666516cfb5652e336696bf3e33ba412fd7bce5e"
         }
       }
     }
