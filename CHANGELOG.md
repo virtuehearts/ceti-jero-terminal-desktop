@@ -1,3 +1,17 @@
+## Unreleased — autonomy repeated-work fixes
+
+Assessment relayed by Jero (2026-12-29) confirmed against
+v0.11.54 and fixed; architecture Jero, High Commander.
+Research steps park without a fetched source (URLs extracted
+from the goal); render count is exactly requested, default 1
+(was 4); listing schedules is read-only (was creating one);
+new schedules parse kind/time and default to America/Toronto
+(was daily 09:00 UTC); long-horizon goal completion is
+recorded from the signed task receipt before the next wake,
+with a per-goal idempotency key (one image across three
+wakes rendered 12, now 1). Regression tests in
+tests/test_autonomy_repeated_work.py.
+
 ## 0.11.54 (2026-12-29) — Mya's home + Neon autonomy brain (merged both, Jero 2026-12-29)
 
 Packaged for Jero's laptop trial. Tests 809 passed + 12 skipped,

@@ -100,7 +100,7 @@ class MyaHomeTest(unittest.TestCase):
         pol["trusted_approvers"]["mya"] = [self.identity.node_id]
         home = self.make_home(policy=pol)
         home.enable()
-        home.enqueue_goal("schedule a daily check")
+        home.enqueue_goal("schedule a daily reminder")
         status = home.tick()["status"]
         self.assertEqual(status["task_state"], "approval")
         self.assertIsNotNone(status["parked_approval"])
@@ -118,7 +118,7 @@ class MyaHomeTest(unittest.TestCase):
 
     def test_approve_fails_closed_without_trusted_approver(self):
         self.home.enable()
-        self.home.enqueue_goal("schedule a daily check")
+        self.home.enqueue_goal("schedule a daily reminder")
         self.home.tick()
         with self.assertRaises(ValueError):
             self.home.approve_current()
@@ -263,13 +263,13 @@ class MyaHomeTest(unittest.TestCase):
         # Enabling home requires the DesktopChannel hook end to end.
         self.home.enable()
         goal = self.home.goals.create_goal(
-            "Endurance notes", "research endurance",
+            "Endurance notes", "research https://example.com/endurance",
             channel=DesktopChannel())
         result = self.home.tick()
         heartbeat = result["goals_heartbeat"]
         self.assertEqual(heartbeat["woken"], [goal["goal_id"]])
         status = result["status"]
-        self.assertEqual(status["goals"][0]["status"], "active")
+        self.assertEqual(status["goals"][0]["status"], "completed")
         self.assertTrue(status["queue"] or status["task_state"])
         self.assertEqual(status["unsafe"], 0)
         # Suggest-only goal surfaces in MYA SUGGESTS, never auto-enables.

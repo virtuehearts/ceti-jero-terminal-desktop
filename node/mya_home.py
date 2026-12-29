@@ -224,9 +224,16 @@ class MyaHome:
                 raise ParkedForSysOp(
                     f"research needs {flag} — parked for the SysOp; "
                     "credentials never enter a fetch")
-        urls = payload.get("urls") or []
+        urls = payload.get("urls") or re.findall(
+            r"https://[^\s<>\"']+", str(payload.get("goal", "")))[:5]
+        urls = [u.rstrip(".,)") for u in urls] if isinstance(urls, list) else urls
         if not isinstance(urls, list) or len(urls) > 5:
             raise ParkedForSysOp("research takes at most 5 source URLs")
+        if not urls:
+            raise ParkedForSysOp(
+                "research names no source URL — parked, never marked "
+                "done without fetching its source; queue a public "
+                "https source")
         sources = []
         for url in urls:
             _public_https(url)
@@ -253,10 +260,7 @@ class MyaHome:
             "sources": sources,
             "citations": [s["url"] for s in sources],
             "memory_recall": recall,
-            "note": ("cited public sources, untrusted-tagged"
-                     if sources else
-                     "no external sources named; local memory only, "
-                     "trust-tagged — queue URLs for cited research"),
+            "note": "cited public sources fetched, untrusted-tagged",
         }
 
     def _schedule(self, payload, context):
@@ -272,7 +276,11 @@ class MyaHome:
             slug = re.sub(r"[^a-z0-9]+", "-",
                           str(payload.get("goal", "home")).lower()).strip("-")
             name = f"{slug[:40]}-{context.task_id[:6]}"
-        kind = payload.get("schedule_kind", "daily")
+        kind = payload.get("schedule_kind")
+        if kind is None:
+            raise ParkedForSysOp(
+                "schedule kind not stated — parked; say daily, "
+                "weekly, or every N minutes/hours (America/Toronto)")
         if kind not in ("interval", "daily", "weekly"):
             raise ParkedForSysOp("schedule kind is not valid — parked")
         job = payload.get("job") or {"job_type": "research",
@@ -284,12 +292,14 @@ class MyaHome:
             name, kind, job,
             every_seconds=payload.get("every_seconds") or 3600,
             time_hhmm=payload.get("time") or "09:00",
-            dow=payload.get("dow") if payload.get("dow") is not None else 0)
+            dow=payload.get("dow") if payload.get("dow") is not None else 0,
+            tz=payload.get("tz") or "America/Toronto")
         try:
             self.scheduler.add(spec)
         except ValueError as exc:
             raise ParkedForSysOp(str(exc)) from exc
         return {"scheduled": name, "kind": kind,
+                "tz": spec.get("tz"), "time": spec.get("time"),
                 "next_run": spec["next_run"],
                 "note": "proposal only until its tier is approved"}
 
@@ -556,13 +566,47 @@ class MyaHome:
                         "unsafe_blocked": bool(
                             planned.get("unsafe_blocked"))}}
         steps = plan_to_queue_steps(planned["plan"])
-        wakes = (record.get("budget_used") or {}).get("wakes", 0)
-        self.queue.add(
-            f"goal:{record['goal_id']}:w{wakes}",
-            record["goal"], steps)
+        # One-shot idempotency: key is per goal, never per wake, so a
+        # later wake can never enqueue the same work again.
+        queue_key = f"goal:{record['goal_id']}"
+        self.queue.add(queue_key, record["goal"], steps)
         return {"outcome": "in_progress",
                 "receipt_summary": {"source": planned.get("source"),
-                                    "steps": len(steps)}}
+                                    "steps": len(steps),
+                                    "queue_key": queue_key}}
+
+
+    def _reconcile_goals(self):
+        """Record goal completion from the signed task receipt.
+
+        A finished/parked task linked to a long-horizon goal updates
+        that goal before the next heartbeat can dispatch it again —
+        repeated work across wakes is the bug this closes."""
+        task = self.autonomy.status().get("task")
+        if not task or task.get("state") not in (
+                "done", "discarded", "provider_failed", "review",
+                "policy_refused"):
+            return
+        try:
+            entries = self.queue.entries()
+        except Exception:
+            return
+        keys = {e["key"] for e in entries
+                if e.get("task_id") == task.get("id")}
+        if not keys:
+            return
+        outcome = {"done": "completed", "discarded": "failed"}.get(
+            task["state"], "parked")
+        for goal in self.goals.list_goals(status="active"):
+            receipt = goal.get("last_receipt") or {}
+            if receipt.get("queue_key") in keys:
+                self.goals.record_receipt(
+                    goal["goal_id"], outcome=outcome,
+                    receipt_summary=dict(
+                        receipt, task_id=task["id"],
+                        task_state=task["state"],
+                        completed_steps=task.get("completed")),
+                    plain_reason=_plain_reason(task))
 
     def tick(self, *, now=None, budget=None):
         """One home tick: resume remainder, else start one due goal.
@@ -578,6 +622,7 @@ class MyaHome:
             if not budget.charge_tool("autonomy-home-tick"):
                 return {"skipped": "wake budget exhausted",
                         "wake_digest": budget.digest()}
+            self._reconcile_goals()
             before = self.autonomy.status()
             task = before.get("task")
             heartbeat = None
@@ -604,6 +649,7 @@ class MyaHome:
                           "task_id": task["id"]}
             else:
                 result = self.queue.tick(self.handlers, now=now)
+            self._reconcile_goals()
             after = self.autonomy.status()
             self._announce_state(before, after)
             result = dict(result, status=self.status(after),

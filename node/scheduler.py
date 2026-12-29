@@ -12,6 +12,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 KINDS = ("interval", "daily", "weekly")
 
@@ -33,7 +34,8 @@ def next_run_after(spec, after):
             return anchor
         steps = (after - anchor) // every + 1
         return anchor + steps * every
-    dt = datetime.fromtimestamp(after, tz=timezone.utc)
+    tz = ZoneInfo(spec.get("tz") or "UTC")
+    dt = datetime.fromtimestamp(after, tz=tz)
     hh, mm = _parse_time(spec["time"])
     cand = dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
     if kind == "daily":
@@ -41,7 +43,7 @@ def next_run_after(spec, after):
             cand += timedelta(days=1)
         return int(cand.timestamp())
     if kind == "weekly":
-        dow = int(spec["dow"])  # Monday=0 .. Sunday=6, UTC
+        dow = int(spec["dow"])  # Monday=0 .. Sunday=6, in spec tz
         delta = (dow - cand.weekday()) % 7
         cand += timedelta(days=delta)
         if cand.timestamp() <= after:
@@ -51,7 +53,7 @@ def next_run_after(spec, after):
 
 
 def make_schedule(name, kind, job, every_seconds=None, time_hhmm=None,
-                  dow=None, now=None, enabled=True):
+                  dow=None, now=None, enabled=True, tz="America/Toronto"):
     now = int(time.time() if now is None else now)
     spec = {"name": name, "kind": kind, "job": job, "enabled": enabled,
             "created_at": now, "last_run": None}
@@ -60,6 +62,7 @@ def make_schedule(name, kind, job, every_seconds=None, time_hhmm=None,
         spec["anchor"] = now
     elif kind in ("daily", "weekly"):
         spec["time"] = time_hhmm
+        spec["tz"] = tz or "America/Toronto"
         if kind == "weekly":
             spec["dow"] = int(dow)
     else:
