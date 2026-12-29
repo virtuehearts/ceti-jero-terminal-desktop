@@ -868,6 +868,22 @@
         border-color:var(--jt-focus,#ffca75); color:var(--jt-focus,#ffca75); }
       #plainStatus .status-pill[data-level="muted"] {
         color:var(--jt-screen-muted,#c1d1d8); }
+      #writing { padding:0 12px 10px; background:#162731; border:1px solid #537985; }
+      #writing [hidden] { display:none!important }
+      #writing .cc-prompt {flex-wrap:wrap}
+      #writing :is(input,select,button) {min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+      #writing select {font:inherit;color:#dafafa;background:#203843}
+      #writing #wrCap {width:68px}
+      #writing #wrBrief {flex:1 1 220px}
+      #writing [data-wr=stop] {background:#ffc79c;color:#231818}
+      #wrStatus,#wrText {white-space:pre-wrap;overflow-wrap:anywhere;color:#a2f4eb;line-height:1.55}
+      #wrText {max-height:220px;overflow:auto;color:#e4f0f5;margin-top:12px}
+      @media (max-width:500px) {
+        #writing {padding-inline:8px}
+        #writing .enter {font-size:12px;letter-spacing:0;padding-inline:8px}
+        #writing .meta,#wrText,#wrStatus {font-size:13px;line-height:1.35}
+        #writing .cc-prompt label {font-size:14px}
+      }
       details.ops-drawer { margin-top:14px; }
       details.ops-drawer > summary { cursor:pointer; min-height:44px;
         letter-spacing:2px; padding:10px 0; }
@@ -1731,6 +1747,32 @@
             </details>
             <details class="ops-drawer" id="ccOps"><summary>SYSTEM &amp; OPS — review · governor · benchmark · head-to-head</summary>
               <div class="who">OPS // REVIEW · GOVERNOR · BENCHMARK · HEAD-TO-HEAD</div>
+              <details id="writing" class="ops-drawer">
+                <summary>MYA // WRITING RUN · outline → draft → check</summary>
+                <div class="cc-prompt">
+                  <label>Calls / task <input id="wrCap" type="number" value="4" min="1" max="8" /></label>
+                  <button class="enter" data-wr="enable">SAVE &amp; ENABLE</button>
+                  <button class="enter" data-wr="stop">STOP WRITING</button>
+                  <button class="enter" data-wr="status">REFRESH</button>
+                </div>
+                <p class="meta">Stop after the current call. Retries count. Raising the limit only helps new runs.</p>
+                <p id="wrStatus" role="status"></p>
+                <div id="wrNew">
+                  <p class="meta">Load local chat first. Cloud requires review. Brief and results saved locally in plain text. Keep secrets out.</p>
+                  <div class="cc-prompt">
+                    <select aria-label="Writing destination" id="wrRoute"><option>NVIDIA local</option><option>AMD local</option><option>OpenRouter free</option></select>
+                    <input id="wrBrief" aria-label="Writing brief" placeholder="What should Mya draft?" maxlength="1600" />
+                    <button class="enter" data-wr="queue">QUEUE</button>
+                  </div>
+                </div>
+                <div class="cc-prompt" id="wrActions" hidden>
+                  <button class="enter" data-wr="approve">REVIEW CLOUD</button>
+                  <button class="enter" data-wr="recover">REVIEW INTERRUPTION</button>
+                  <button class="enter" data-wr="run">RUN / RESUME</button>
+                  <button class="enter" data-wr="discard">DISCARD</button>
+                </div>
+                <div id="wrText" tabindex="0" aria-label="Saved brief and results"></div>
+              </details>
               <p class="meta">Crash-review rows resolve owner-only here. Governor pauses renders on heat/power/battery. Run the dry benchmark first. Comparison and exports use the latest verified run.</p>
               <div class="cc-prompt">
                 <button class="enter" id="reviewRefresh">REVIEW QUEUE</button>
@@ -4138,6 +4180,51 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!rows || !rows.length)
           box.textContent = "No review or pending rows.";
       }
+      let wrId, wrBusy = false, wrSeq = 0;
+      async function writingAction(command) {
+        const seq = ++wrSeq;
+        if (command === "run") {
+          wrBusy = true;
+          $("wrStatus").textContent = "Writing… Stop takes effect at the next checkpoint.";
+          $("wrActions").hidden = true;
+        }
+        try {
+          const s = await window.pywebview.api.writing(command, {
+            id: wrId, cap: Number($("wrCap").value),
+            route: $("wrRoute").value, brief: $("wrBrief").value
+          });
+          if (seq !== wrSeq) return;
+          if (s.error) throw Error(s.error);
+          const t = s.task, active = t && t.state !== "discarded";
+          wrId = t?.id;
+          $("wrCap").value = s.cap;
+          $("wrStatus").textContent = (s.enabled ? "ENABLED" : "STOPPED") +
+            (active ? "  /  " + t.route + "  /  " + t.state.toUpperCase() +
+             "\n" + t.id + "  ·  " + t.answers.length + "/3 steps  ·  " +
+             t.calls + "/" + Math.min(s.cap, t.limit) + " calls used" : "") +
+             "\nMya suggests → " + s.suggestion;
+          $("wrText").textContent = active ? [t.brief, ...t.answers].join("\n\n") : "";
+          $("wrNew").hidden = !!active && t.state !== "done";
+          $("wrActions").hidden = !active;
+          if (command === "queue") $("wrBrief").value = "";
+          if (active) {
+            const canRun = s.enabled && t.calls < Math.min(s.cap, t.limit) &&
+              ["ready", "provider unavailable", "paused"].includes(t.state);
+            const visible = { run: canRun, approve: t.state === "approval",
+              recover: t.state === "running" && !wrBusy, discard: t.state !== "running" };
+            $("wrActions").querySelectorAll("button").forEach(b => b.hidden = !visible[b.dataset.wr]);
+          }
+        } catch (e) {
+          if (seq === wrSeq) $("wrStatus").textContent = "Request failed. Refresh and check the desktop, identity and task status.";
+        } finally {
+          if (command === "run") {
+            wrBusy = false;
+            if (seq !== wrSeq) writingAction("status");
+          }
+        }
+      }
+      $("writing").ontoggle = () => { if ($("writing").open) writingAction("status"); };
+      $("writing").querySelectorAll("button").forEach(b => b.onclick = () => writingAction(b.dataset.wr));
       function renderLongTasks(tasks) {
         const box = $("longTaskRows"); box.textContent = "";
         (Array.isArray(tasks) ? tasks : []).forEach(task => {
