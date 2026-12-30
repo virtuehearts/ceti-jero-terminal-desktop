@@ -1763,12 +1763,11 @@ def handle(d):
                     "text": "Imported inert and disabled — Jero approves "
                             "to enable. Nothing was executed."}
         if a == "skillApprove":
-            made = skills_mod.approve_skill(root, d["name"],
-                                            identity=identity)
-            return {"skill": made["name"], "enabled": made["enabled"]}
+            raise ValueError("Review the skill on the desktop to enable it")
         if a == "skillTrial":
-            return skills_mod.trial_run(root, d["name"],
-                                        d.get("actions") or [])
+            from node.skill_review import measure
+            return measure(root, NODE_ROOT / "node-state", d["name"],
+                           d.get("actions") or [], identity)
         if a == "skillRollback":
             made = skills_mod.rollback_skill(root, d["name"])
             return {"skill": made["name"], "version": made["version"]}
@@ -2521,6 +2520,15 @@ class Bridge:
                 tmp.unlink(missing_ok=True)
 
     def execute(self, d):
+        if d.get("action") == "skillApprove":
+            from node.autonomy_stop import DesktopChannel
+            from node.skill_review import approve
+            try:
+                made = approve(ROOT / "skills", d["name"], load_identity(),
+                               DesktopChannel(), window.create_confirmation_dialog)
+                return {"skill": made["name"], "enabled": made["enabled"]}
+            except Exception:
+                return {"error": "Skill remains unapproved. Check identity and review the exact version."}
         if d.get("action") in (
             "result",
             "open",
