@@ -1705,6 +1705,7 @@
             <div id="morningHelper"></div>
         <section id="myaHome" aria-label="Mya's home — general autonomy">
           <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
+          <div class="meta" id="homePlanner" role="status" style="overflow-wrap:anywhere">Planner · checking…</div>
           <p id="homeStatus" role="status">Mya's home: connecting…</p>
           <div class="cc-prompt">
             <input id="homeGoal" aria-label="Goal for Mya at home" placeholder="Goal for Mya at home — e.g. research … then render …" maxlength="1600" />
@@ -3180,8 +3181,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       let homeSeq = 0;
       function renderMyaHome(home) {
         const box = $("myaHome"); if (!box) return;
-        if (!home) { $("homeStatus").textContent =
+        if (!home) { $("homePlanner").textContent = "Planner · status unavailable";
+          $("homeStatus").textContent =
           "Mya's home: not started yet."; return; }
+        const planner = home?.planner;
+        $("homePlanner").textContent = ["PLANNER", planner?.provider, planner?.model,
+          planner?.state || "status unavailable",
+          Number.isFinite(planner?.latency_ms) ? planner.latency_ms + " ms" : "",
+          planner?.parse, planner?.fallback ? "fallback used" : "",
+          planner?.outcome === "parked" ? "goal parked" : ""].filter(Boolean).join(" · ");
         $("homeFixture").hidden = !home.fixture;
         const presence = home.presence || {};
         if (presence.label) {
