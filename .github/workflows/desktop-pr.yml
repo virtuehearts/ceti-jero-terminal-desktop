@@ -1,7 +1,7 @@
 name: Desktop offline tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "astra/thinking-loop"]
 permissions:
   contents: read
 jobs:
@@ -28,3 +28,51 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - if: always()
         run: python -m unittest test_desktop test_worker -v
+  first-run:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bootstrap desktop twice and check the private environment
+        shell: pwsh
+        run: |
+          if (Test-Path runtime/env) { throw "Expected a clean checkout" }
+          foreach ($pass in 1,2) {
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -Component desktop
+            if ($LASTEXITCODE -ne 0) { throw "Desktop setup failed on pass $pass" }
+            if (!(Test-Path runtime/env/ready092)) { throw "Missing readiness marker" }
+            & ./runtime/env/Scripts/python.exe -I runtime_check.py desktop
+            if ($LASTEXITCODE -ne 0) { throw "Private environment failed verification" }
+          }
+      - name: Require WebView2 and the desktop document
+        timeout-minutes: 3
+        run: ./runtime/env/Scripts/python.exe -I tools/first_run_proof.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-first-run
+          path: proof/windows.json
+          if-no-files-found: error
+          retention-days: 7
+  fixture-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install cryptography==46.0.5 segno==1.6.6 pillow playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: mkdir proof && CETI_CAPTURE_DIR=proof PYTHONPATH=.:tests python tools/capture_local_chat.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-chromium-fixtures
+          path: |
+            proof/chat-streaming.png
+            proof/chat-offline.png
+          if-no-files-found: error
+          retention-days: 7
