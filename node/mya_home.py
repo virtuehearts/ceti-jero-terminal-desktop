@@ -32,6 +32,7 @@ from . import policy as policy_mod
 from . import skills as skills_mod
 from . import tools as tools_mod
 from .autonomy_dispatch import dispatched_handlers
+from .mya_voice import MYA
 from .thinking_loop import ThinkingLoop
 from .autonomy_goals import AutonomyGoalStore
 from .model_caller import InvalidConfig, LocalCaller
@@ -466,7 +467,7 @@ class MyaHome:
 
     def kill(self):
         self.autonomy.kill()
-        self._announce("kill", "Autonomy stopped. Kill switch is on.",
+        self._announce("kill", MYA.announcement("kill"),
                        urgent=True)
         return self.status()
 
@@ -493,7 +494,7 @@ class MyaHome:
         entry = self.queue.add(key, goal, steps, due_at=due_at,
                                schedule=schedule)
         self._announce(f"queued:{key}",
-                       f"Goal queued at home: {str(goal)[:120]}")
+                       MYA.announcement("queued"))
         return entry
 
     def approve_current(self, *, role="jero"):
@@ -512,7 +513,7 @@ class MyaHome:
         self.autonomy.approve(task["id"], index, decision,
                               channel=DesktopChannel())
         self._announce(f"approved:{task['id']}:{index}",
-                       "Approved on desktop. Resuming the remainder.")
+                       MYA.announcement("approved"))
         return self.tick()
 
     def discard_current(self):
@@ -553,19 +554,10 @@ class MyaHome:
             return
         state, done = task.get("state"), task.get("completed", 0)
         key = f"{task.get('id')}:{state}:{done}"
-        goal = str(task.get("goal", ""))[:100]
-        if state == "approval":
-            self._announce(key, f"Parked for your approval: {goal}",
-                           urgent=True)
-        elif state in ("provider_failed", "review", "policy_refused"):
-            self._announce(key, f"Parked, needs review: {goal}",
-                           urgent=True)
-        elif state == "done":
-            self._announce(key, f"Done at home: {goal}")
-        elif state == "running" or (
-                before and (before.get("task") or {}).get("completed", 0)
-                < done):
-            self._announce(key, f"Working at home: {goal}")
+        line = MYA.announcement(state)
+        if line:
+            self._announce(key, line, urgent=state in (
+                "approval", "provider_failed", "review", "policy_refused"))
 
     def _dispatch_goal(self, record, retry=None):
         """Neon hook: plan a due long-horizon goal into the queue."""
@@ -685,8 +677,7 @@ class MyaHome:
                     for note in heartbeat.get("notifications") or []:
                         self._announce(
                             "goal-" + str(note.get("goal_id")),
-                            str(note.get("message") or
-                                "Long-horizon goal update."),
+                            MYA.announcement("update"),
                             urgent=False)
             if before.get("killed") or not before.get("enabled"):
                 result = {"skipped": "autonomy stopped",

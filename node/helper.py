@@ -9,6 +9,8 @@ always says plainly why she suggests it. Dismiss/snooze is local UI
 state; the engine itself is pure and deterministic.
 """
 
+from .mya_voice import MYA
+
 SCREENS = ("home", "chat", "tasks", "studio", "sandbox", "world",
            "canvas", "reference", "lab", "voice", "settings")
 
@@ -45,7 +47,7 @@ def _pool(state):
     if pending:
         out.append((0, SCREENS, _chip(
             "approvals", f"Review {pending} pending approval" + ("s" if pending != 1 else ""),
-            "Work is waiting on a decision only you can make.",
+            MYA.why("approvals"),
             "tasks")))
     if state.get("ledger_ok") is False:
         out.append((1, SCREENS, _chip(
@@ -60,8 +62,7 @@ def _pool(state):
     if _n(state, "promotions_pending"):
         out.append((3, SCREENS, _chip(
             "memory-review", "Review memory suggestions",
-            f"{_plural(_n(state, 'promotions_pending'), 'suggestion')} waiting — "
-            "nothing promotes itself.", "reference")))
+            MYA.why("memory-review").format(count=_plural(_n(state, "promotions_pending"), "suggestion")), "reference")))
     if state.get("heartbeat_stale"):
         out.append((3, SCREENS, _chip(
             "heartbeat", "Check the worker",
@@ -70,11 +71,11 @@ def _pool(state):
     if running:
         out.append((4, ("home", "tasks", "canvas"), _chip(
             "running", f"Watch {_plural(running, 'running job')}",
-            "Something is on the GPU/CPU right now.", "tasks")))
+            MYA.why("running"), "tasks")))
     if queued:
         out.append((5, ("home", "tasks"), _chip(
             "queued", f"See {_plural(queued, 'queued job')}",
-            "They run in order; preempt is yours to call.", "tasks")))
+            MYA.why("queued"), "tasks")))
     if state.get("next_schedule"):
         out.append((6, ("home", "tasks"), _chip(
             "schedule", "Next scheduled run",
@@ -95,14 +96,14 @@ def _pool(state):
     if state.get("voice_muted"):
         out.append((9, ("home", "voice"), _chip(
             "voice", "Voice is muted",
-            "I am recording lines instead of speaking them.",
+            MYA.why("voice"),
             "voice")))
     # Quiet-state creation options (StoryBlocks choices). Proposals
     # only; the tier policy decides what runs.
-    if not pending and not running:
+    if pending == running == queued == 0:
         out.append((10, ("home", "canvas", "world"), _chip(
             "render", "Propose a render batch",
-            "Queue is clear and the GPU is free.",
+            MYA.why("render"),
             "canvas", "propose",
             {"kind": "render_batch",
              "text": "Jero Terminal scene, jtpixel style"})))
