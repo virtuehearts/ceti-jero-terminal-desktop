@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.55
++ Android lite branch · darknet.ca Labs · packaged v0.11.56
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,9 +131,10 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.55** (2026-12-29,
-815 passed + 12 skipped, 0 failed; 796 discover + 19
-desktop/worker) — PR #39 repeated-work fixes on top of
+**Latest packaged release: v0.11.56** (2026-12-29,
+834 passed + 12 skipped, 0 failed) — Genesis parity self-test:
+seed pack (public Jero persona only), planner gates, home panel
+above fold; on top of PR #39 repeated-work fixes,
 Mya's home (PR #38) + Neon autonomy brain: research parks
 without a fetched source, render count exactly requested
 (default 1, was 4), schedule listing read-only, schedules
@@ -187,7 +188,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.55 packaged** — command center first (jobs
+Main is **0.11.56 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

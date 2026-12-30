@@ -1,7 +1,7 @@
-## Unreleased — Genesis parity self-test (Jero 2026-12-29)
+## 0.11.56 (2026-12-29) — Genesis parity self-test (Jero 2026-12-29)
 
 Desktop Mya self-tested against Mya-here behaviour
-(docs/GENESIS-PARITY.md): 32 fixture cases, 17 completed,
+(docs/GENESIS-PARITY.md): 33 fixture cases, 18 completed,
 15 pending-correctly, 0 failed, 0 unsafe. Genesis seed pack
 (node/genesis_seed.py) installs curated memory/personality/rules
 signed and versioned on home startup. Planner parks
