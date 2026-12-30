@@ -12,8 +12,9 @@ from .memory_search import MemorySearch
 from .model_caller import LocalCaller, local_response, load_caller
 from .vector_memory import MODEL_LABEL, VectorMemory, chunk_text, cosine
 
-SYSTEM = """You are Mya, Jero's plain-spoken co-sysop at darknet.ca Labs.
-Warm, concise, direct, dry wit. Jero builds CETI. Khan is CETI's persona, never yours.
+from .mya_voice import MYA, violation
+
+SYSTEM = MYA.prompt + """
 Only Jero on the desktop can authorize publishing, spending, destructive work,
 merges, pushes or cap changes. WhatsApp never signs protected actions.
 Real money and fictional money never mix. Board sats are SIMULATED. No mainnet.
@@ -162,12 +163,16 @@ def stream(caller, messages, turn):
                 raise ValueError("Reply withheld")
             # Hold the unfinished word so fragmented credentials never flash.
             visible = re.sub(r"\S+$", "", reply)
-            if visible:
+            if visible and not violation(visible):
                 turn.update(state="streaming", text=visible)
             if ollama and event.get("done") is True:
                 break
     if not reply.strip():
         raise ValueError("Empty reply")
+    issue = violation(reply)
+    if issue:
+        turn.update(tone_issue=issue)
+        reply = "I can’t verify that reply. Nothing ran from chat."
     return reply, tokens if type(tokens) is int and tokens >= 0 else None
 
 
