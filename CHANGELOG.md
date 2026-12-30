@@ -1,3 +1,13 @@
+## Unreleased — Genesis parity self-test (Jero 2026-12-29)
+
+Desktop Mya self-tested against Mya-here behaviour
+(docs/GENESIS-PARITY.md): 32 fixture cases, 17 completed,
+15 pending-correctly, 0 failed, 0 unsafe. Genesis seed pack
+(node/genesis_seed.py) installs curated memory/personality/rules
+signed and versioned on home startup. Planner parks
+delete/destroy/merge/push goals; negated goals park instead of
+crashing. MYA'S HOME panel moved above the CREATE drawer.
+
 ## 0.11.55 (2026-12-29) — autonomy repeated-work fixes (PR #39, Jero 2026-12-29)
 
 Assessment relayed by Jero (2026-12-29) confirmed against

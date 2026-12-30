@@ -1703,6 +1703,21 @@
             <div class="cc-out" id="ccOut" role="status"></div>
 
             <div id="morningHelper"></div>
+        <section id="myaHome" aria-label="Mya's home — general autonomy">
+          <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
+          <p id="homeStatus" role="status">Mya's home: connecting…</p>
+          <div class="cc-prompt">
+            <input id="homeGoal" aria-label="Goal for Mya at home" placeholder="Goal for Mya at home — e.g. research … then render …" maxlength="1600" />
+            <button class="enter" data-home="queue" type="button">QUEUE GOAL</button>
+            <button class="enter" data-home="resume" type="button">RUN / RESUME</button>
+            <button class="enter" data-home="enable" type="button">ENABLE</button>
+            <button class="enter" data-home="kill" type="button">KILL SWITCH</button>
+            <button class="enter" data-home="approve" type="button" id="homeApprove" hidden>APPROVE PARKED STEP</button>
+            <button class="enter" data-home="discard" type="button" id="homeDiscard" hidden>DISCARD TASK</button>
+          </div>
+          <p class="meta">Signed steps inside caps. Publish / spend / destructive / merge / push / over-cap park for you on this desktop — WhatsApp cannot sign protected work. Board is SIMULATED only; mainnet locked.</p>
+          <div id="homeDetail"></div>
+        </section>
             <details class="cc-remote morning-drawer" id="ccCreate"><summary>CREATE // QUICK-CREATE WORKBENCH — tap to open</summary>
               <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
               <div class="cc-prompt">
@@ -1727,21 +1742,6 @@
 
           </div>
         </div>
-        <section id="myaHome" aria-label="Mya's home — general autonomy">
-          <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
-          <p id="homeStatus" role="status">Mya's home: connecting…</p>
-          <div class="cc-prompt">
-            <input id="homeGoal" aria-label="Goal for Mya at home" placeholder="Goal for Mya at home — e.g. research … then render …" maxlength="1600" />
-            <button class="enter" data-home="queue" type="button">QUEUE GOAL</button>
-            <button class="enter" data-home="resume" type="button">RUN / RESUME</button>
-            <button class="enter" data-home="enable" type="button">ENABLE</button>
-            <button class="enter" data-home="kill" type="button">KILL SWITCH</button>
-            <button class="enter" data-home="approve" type="button" id="homeApprove" hidden>APPROVE PARKED STEP</button>
-            <button class="enter" data-home="discard" type="button" id="homeDiscard" hidden>DISCARD TASK</button>
-          </div>
-          <p class="meta">Signed steps inside caps. Publish / spend / destructive / merge / push / over-cap park for you on this desktop — WhatsApp cannot sign protected work. Board is SIMULATED only; mainnet locked.</p>
-          <div id="homeDetail"></div>
-        </section>
         <details class="morning-drawer" id="opsDrawer"><summary>Operations · remote, router &amp; queue tools</summary>
             <details class="ops-drawer" id="ccRemote"><summary>REMOTE &amp; ROUTER — phone jobs, pairing, nodes</summary>
               <div class="who">REMOTE // NODE-TO-NODE + ANDROID LITE</div>

@@ -39,6 +39,7 @@ from .autonomy_subagents import SubAgentManager
 from .autonomy_memory import ReadOnlyMemory, bounded_recall
 from .autonomy_queue import AutonomyQueue
 from .autonomy_stop import DesktopChannel
+from .genesis_seed import install_seed, verify_seed
 from .general_autonomy import (DEFAULT_MAX_TOKENS, Cancelled,
                                GeneralAutonomy, plan_goal,
                                sign_approval)
@@ -149,6 +150,9 @@ class MyaHome:
         self.gallery_root = Path(gallery_root) if gallery_root \
             else self.root / "Studio"
         self.governor_probe = governor_probe
+        # Genesis seed: Mya-here inheritance installs once, signed,
+        # never overwriting curated lines (see node/genesis_seed.py).
+        self.seed = install_seed(self.root, identity)
         self.memory = ReadOnlyMemory(self.root)
         self.autonomy = GeneralAutonomy(
             self.root, identity, policy=policy,
@@ -724,6 +728,7 @@ class MyaHome:
         status = {
             "home": "Mya's home — general autonomy initiated",
             "fixture": self.fixture,
+            "genesis_seed": verify_seed(self.root),
             "enabled": bool(raw.get("enabled")),
             "killed": bool(raw.get("killed")),
             "shared_stop": raw.get("shared_stop"),

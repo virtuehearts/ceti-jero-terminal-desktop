@@ -255,7 +255,10 @@ class MyaHomeTest(unittest.TestCase):
         self.assertIn("Enable", status["suggestions"][0]["label"])
         out = self.home.suggest_memory("Mya lives at home now")
         self.assertTrue(out["suggested"])
-        self.assertFalse((self.root / "MEMORY.md").exists())
+        # Genesis seed installs curated MEMORY.md; suggestion must
+        # not add itself to curated memory.
+        self.assertNotIn("Mya lives at home now",
+                         (self.root / "MEMORY.md").read_text())
         self.assertIn("suggested, not promoted",
                       Path(out["path"]).read_text())
 
