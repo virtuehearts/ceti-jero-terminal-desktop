@@ -1,4 +1,5 @@
 """One explicit loopback chat endpoint. No discovery, redirects, proxies or retries."""
+from contextlib import contextmanager
 import http.client
 import json
 import os
@@ -14,8 +15,8 @@ ROUTES = {"ollama": (11434, "/api/chat"), "llama.cpp": (8080, "/v1/chat/completi
 MAX_BYTES = 65536
 
 
-def load_caller(root):
-    path = Path(root) / "node-state" / "local-planner.json"
+def load_caller(root, *, chat=False):
+    path = Path(root) / "node-state" / ("local-chat.json" if chat else "local-planner.json")
     try:
         config = json.loads(path.read_text("utf8"))
     except FileNotFoundError:
@@ -40,7 +41,8 @@ class InvalidConfig:
         raise ValueError("Invalid local planner settings")
 
 
-def _request(port, path, body, timeout):
+@contextmanager
+def local_response(port, path, body, timeout, control=None):
     # HTTPConnection uses the numeric address directly. Also limit total elapsed
     # time: the socket timeout alone restarts on every successful read.
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
@@ -55,6 +57,8 @@ def _request(port, path, body, timeout):
             except OSError:
                 pass
 
+        if control is not None:
+            control.bind(expire)
         timer = threading.Timer(max(0, deadline - time.monotonic()), expire)
         timer.daemon = True
         timer.start()
@@ -63,14 +67,23 @@ def _request(port, path, body, timeout):
             with conn.getresponse() as response:
                 if response.status != 200:
                     raise ValueError("Local request refused")
-                raw = response.read(MAX_BYTES + 1)
-                if len(raw) > MAX_BYTES or time.monotonic() >= deadline:
-                    raise ValueError("Local response exceeded limits")
-                return json.loads(raw.decode("utf8"))
+                yield response
+                if time.monotonic() >= deadline:
+                    raise TimeoutError()
         finally:
             timer.cancel()
+            if control is not None:
+                control.bind(None)
     finally:
         conn.close()
+
+
+def _request(port, path, body, timeout):
+    with local_response(port, path, body, timeout) as response:
+        raw = response.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Local response exceeded limits")
+        return json.loads(raw.decode("utf8"))
 
 
 class LocalCaller:
