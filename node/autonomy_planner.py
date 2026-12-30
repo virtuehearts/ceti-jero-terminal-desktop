@@ -922,6 +922,7 @@ class AutonomyReplanner:
         used_budget,
         replan_count=0,
         max_replans=2,
+        failure_details=None,
         available_kinds=None,
         memory=None,
         model_caller=None,
@@ -959,6 +960,8 @@ class AutonomyReplanner:
             "replan_attempt": replan_count + 1,
             "data_only": True,
         }
+        if failure_details:
+            failure_ctx["revision_data_only"] = failure_details
         # Provider and model stay strictly pinned to original_plan; caps cannot increase.
         res = self.planner.plan(
             original_plan["goal"],

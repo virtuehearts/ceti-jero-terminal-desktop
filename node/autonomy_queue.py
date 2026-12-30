@@ -93,7 +93,7 @@ class AutonomyQueue:
     def entries(self):
         return copy.deepcopy(self._load()["entries"])
 
-    def add(self, key, goal, steps=None, *, due_at=None, schedule=None, now=None):
+    def add(self, key, goal, steps=None, *, due_at=None, schedule=None, now=None, thinking=None):
         """Add a unique caller-supplied key. Repeating a key never adds work."""
         if not isinstance(key, str) or not 1 <= len(key) <= 120:
             raise ValueError("queue key must be 1..120 chars")
@@ -140,6 +140,9 @@ class AutonomyQueue:
             due_at=(spec["next_run"] if spec else now if due_at is None else due_at),
             state="waiting", task_id=None, occurrences=0,
             fingerprint=_digest(dict(goal=goal, steps=planned, schedule=schedule)))
+
+        if thinking is not None:
+            entry["thinking"] = copy.deepcopy(thinking)
 
         def insert(state):
             for old in state["entries"]:
@@ -251,6 +254,11 @@ class AutonomyQueue:
                 with self.a._tx() as (s, events):
                     self.a._queue(s, events, e["goal"], copy.deepcopy(e["steps"]),
                                   "desktop", memory, requested_id=task_id)
+                    if e.get("thinking"):
+                        task = s["task"]
+                        task["thinking"] = copy.deepcopy(e["thinking"])
+                        for name, value in task["thinking"]["plan"]["frozen_caps"].items():
+                            task["queue_caps"][name] = min(value, task["queue_caps"].get(name, value))
             except ValueError as exc:
                 # No handler has run. Keep the entry for inspection.
                 existing = self.a._read_state()["task"]

@@ -351,6 +351,18 @@ class AutonomyGoalStore:
 
         return self._mutate(change)
 
+    def reserve_draft(self, goal_id, queue_key):
+        """One signed reservation per draft chain, including across restarts."""
+        def reserve(state):
+            for goal in state["goals"]:
+                if goal["goal_id"] == goal_id and goal["status"] == "active":
+                    drafted = goal.setdefault("drafted", [])
+                    if queue_key not in drafted:
+                        drafted.append(queue_key)
+                        return True
+            return False
+        return self._mutate(reserve)
+
     def record_receipt(
         self,
         goal_id,

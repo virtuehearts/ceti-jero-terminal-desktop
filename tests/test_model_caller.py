@@ -44,7 +44,12 @@ class LocalHTTP(unittest.TestCase):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.calls.append((self.path, body))
                 time.sleep(outer.delay)
-                message = dict(content=outer.content)
+                content = outer.content
+                if callable(content):
+                    content = content(body)
+                elif "Critique the draft" in body["messages"][0]["content"]:
+                    content = json.dumps(dict(ok=True, issues=[], confidence=.9, needs_approval=False))
+                message = dict(content=content)
                 reply = (dict(message=message, done=True, prompt_eval_count=31, eval_count=17)
                          if self.path == "/api/chat" else
                          dict(choices=[dict(message=message)], usage=dict(completion_tokens=17)))
@@ -166,7 +171,7 @@ class LocalHTTP(unittest.TestCase):
         home._dispatch_goal(record)
         home._dispatch_goal(record)
         self.assertEqual(len(home.queue.entries()), 1)
-        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.calls), 2)  # draft and self-check, once per goal
         self.assertEqual(home.status()["planner"]["state"], "online")
 
     def test_parked_persists(self):
