@@ -290,6 +290,12 @@ def start_persistent_loop(interval_s=60):
     except Exception as exc:
         home = None
         progress(f"Mya's home not started: {type(exc).__name__}: {exc}")
+    from node.notice_window import quiet_hours
+    try:
+        quiet = quiet_hours(os.getenv("CETI_QUIET_HOURS"))
+    except ValueError:
+        progress("Invalid quiet hours. Using 22-7 for routine notices.")
+        quiet = (22, 7)
     LOOP = PersistentLoop(
         NODE_ROOT, identity, RepoTransport(NODE_ROOT),
         ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"),
@@ -297,6 +303,8 @@ def start_persistent_loop(interval_s=60):
         dispatch=dispatch,
         autonomy_home=home,
         notifier=Notifier(
+            history_path=NODE_ROOT / "node-state" / "notices.sqlite",
+            quiet_hours=quiet,
             voice=lambda event, text: VOICE.notify(
                 {"job_done": "job_done", "job_failed": "job_failed",
                  "job_review": "job_failed",

@@ -47,7 +47,10 @@ class Notifier:
     """
 
     def __init__(self, voice=None, whatsapp=None, min_gap=60,
-                 max_per_hour=12, clock=time.time):
+                 max_per_hour=12, clock=time.time, *, quiet_hours=None, history_path=None):
+        self.quiet_hours = quiet_hours
+        self.history_path = history_path
+        self._notice_lock = threading.Lock()
         self.voice = voice            # callable(event, text)
         self.whatsapp = whatsapp      # callable(text) -> label/None
         self.min_gap = min_gap
@@ -62,15 +65,25 @@ class Notifier:
             return {"sent": False, "reason": "not material"}
         now = self.clock() if now is None else now
         key = key or f"{event}:{text}"
-        if key in self._seen:
-            return {"sent": False, "reason": "duplicate"}
-        self._sent_at = [t for t in self._sent_at if now - t < 3600]
-        if self._sent_at and now - self._sent_at[-1] < self.min_gap:
-            return {"sent": False, "reason": "rate limited (gap)"}
-        if len(self._sent_at) >= self.max_per_hour:
-            return {"sent": False, "reason": "rate limited (hourly)"}
-        self._seen[key] = now
-        self._sent_at.append(now)
+        from .notice_window import quiet, reserve
+        if event not in ("approval_needed", "job_failed", "job_review") and quiet(now, self.quiet_hours):
+            return {"sent": False, "reason": "quiet hours"}
+        with self._notice_lock:
+            if self.history_path is not None:
+                reason = reserve(self.history_path, key, now, self.min_gap, self.max_per_hour)
+                if reason:
+                    return {"sent": False, "reason": reason}
+            else:
+                self._seen = {k: t for k, t in self._seen.items() if now - t < 86400}
+                if key in self._seen:
+                    return {"sent": False, "reason": "duplicate"}
+                self._sent_at = [t for t in self._sent_at if now - t < 3600]
+                if self._sent_at and now - self._sent_at[-1] < self.min_gap:
+                    return {"sent": False, "reason": "rate limited (gap)"}
+                if len(self._sent_at) >= self.max_per_hour:
+                    return {"sent": False, "reason": "rate limited (hourly)"}
+                self._seen[key] = now
+                self._sent_at.append(now)
         record = {"event": event, "text": text, "at": now,
                   "voice": False, "whatsapp": "not paired"}
         if self.voice is not None:
@@ -87,6 +100,7 @@ class Notifier:
             except Exception as exc:
                 record["whatsapp"] = f"error: {str(exc)[:80]}"
         self.history.append(record)
+        del self.history[:-100]
         return {"sent": True, **record}
 
 
