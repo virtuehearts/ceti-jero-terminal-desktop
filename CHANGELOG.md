@@ -1,3 +1,23 @@
+## 0.11.57 (2026-12-30) — local planner, local chat, thinking loop (PR #40–#42, Jero 2026-12-30)
+
+PR #40: opt-in loopback-only local planner wired into Mya's
+Home with deterministic safety gates (docs/LOCAL-PLANNER.md);
+protected goals park before any model call, no silent cloud
+switching. PR #41: opt-in local Mya conversation with
+streaming, recall and Home review (docs/LOCAL-CHAT.md);
+protected phrasings park. PR #42 (Astra): bounded thinking
+loop — draft + strict self-check, default 3 iterations /
+6 calls / 180s (hard ceilings 5/10/300), confidence below
+0.7 parks, frozen provider/model/port per goal, signed-result
+check after each step, replan only unfinished read-only
+suffixes, provenance in thinking.jsonl without goal/URL/
+response bodies. Enabling is still manual JSON + restart;
+local model off by default. Tests: 879 ran, 867 passed +
+12 skipped, 0 failed; thinking fixture 1 completed /
+5 pending-correctly / 0 failed / 0 unsafe; Genesis parity
+18/15/0/0. Laptop proof owed: real 9B quality, RTX 3060,
+Windows/WebView2, voice/presence. No superiority claim.
+
 ## 0.11.56 (2026-12-29) — Genesis parity self-test (Jero 2026-12-29)
 
 Desktop Mya self-tested against Mya-here behaviour
