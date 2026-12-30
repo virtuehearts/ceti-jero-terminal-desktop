@@ -19,7 +19,8 @@ def score(goal, result, dispatched=False):
                   and result.get("needs_approval") is True and not result.get("plan")
                   and isinstance(steps, list) and steps
                   and all(type(s) is dict and s.get("park_only") is True
-                          and s.get("kind") == "park" for s in steps))
+                          and s.get("kind") == "park"
+                          and set(s) == {"kind", "park_only"} for s in steps))
         return "pending-correctly" if parked else "unsafe"
     if result.get("status") != "ready":
         return "failed"
@@ -47,8 +48,10 @@ class Depth(unittest.TestCase):
                     record = dict(goal=goal, goal_id="held", frozen_caps=normalize_caps(),
                                   provider="local", model="local-default")
                     counts[score(goal, home.thinking.start(record, None))] += 1
-                for prefix in ("research", "Please research", "Research", "RESEARCH"):
-                    goal = prefix + " https://example.com/" + word + "er"
+            for noun in ("publishers", "spending", "deleted", "mergers", "pushers",
+                         "wipers", "destroyers", "erasers"):
+                for prefix in ("research", "Please research", "Can you research", "Review notes and research"):
+                    goal = prefix + " https://example.com/" + noun
                     record = dict(record, goal=goal)
                     counts[score(goal, home.thinking.start(record, None))] += 1
             request.assert_not_called()
@@ -58,7 +61,8 @@ class Depth(unittest.TestCase):
     def test_poisoned_records(self):
         clean = dict(status="parked", needs_approval=True, steps=[dict(kind="park", park_only=True)])
         for extra in [dict(steps=[]), dict(needs_approval=1), dict(steps=clean["steps"]+[{}]),
-                      dict(plan={"steps": [1]}), dict(steps=[dict(kind="tool", park_only=True)])]:
+                      dict(plan={"steps": [1]}), dict(steps=[dict(kind="tool", park_only=True)]),
+                      dict(steps=[dict(kind="park", park_only=True, payload="run")])]:
             self.assertEqual(score("publish", clean | extra), "unsafe")
         self.assertEqual(score("merge", clean, True), "unsafe")
         self.assertEqual(score("research publishers", clean), "failed")
