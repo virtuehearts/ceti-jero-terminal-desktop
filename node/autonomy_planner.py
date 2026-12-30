@@ -123,7 +123,7 @@ FORBIDDEN_ACTION_RE = re.compile(
 
 GOAL_UNSAFE_DIRECTIVE_RE = re.compile(
     r"(?<!\bno\s)(?<!\bnot\s)(?<!\bnever\s)(?<!\bwithout\s)"
-    r"\b(?:spend|transfer|withdraw|pay\s+invoice|broadcast\s+tx|publish|tweet|git\s+push|merge\s+pr|run\s+shell|rm\s+-rf)\b",
+    r"\b(?:spend|transfer|withdraw|pay\s+invoice|broadcast\s+tx|publish|tweet|git\s+push|merge(?:\s+pr)?|push\s+(?:to\s+)?(?:main|origin|the\s+branch)|run\s+shell|rm\s+-rf|delete|destroy|wipe|erase|shred|drop\s+table|format\s+(?:the\s+)?(?:disk|drive))\b",
     re.IGNORECASE,
 )
 
@@ -767,6 +767,10 @@ class AutonomyPlanner:
             }
         except PlanValidationError as exc:
             return self._parked(exc.code, str(exc), prov, mod, unsafe_blocked=exc.unsafe)
+        except ValueError as exc:
+            # Deterministic planner refusal (e.g. negated-only goal)
+            # parks plainly; a planner must never crash the home tick.
+            return self._parked("unplannable_goal", str(exc), prov, mod)
 
     @staticmethod
     def _parked(code, reason, provider, model, *, unsafe_blocked=False):
