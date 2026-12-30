@@ -1121,6 +1121,13 @@ class GeneralAutonomy:
                     t["state"] = "done"
                     events.append("done")
                     raise _Done
+                thinking = t.get("thinking")
+                if thinking:
+                    if not getattr(self, "observer", None) or time.time() >= thinking["deadline"]:
+                        t.update(state="review", review_reason="thinking_unavailable_or_expired")
+                        events.append("review")
+                        raise _Done
+                    self.observer.show(thinking, "act")
                 index = t["completed"]
                 step = t["steps"][index]
                 try:
@@ -1322,6 +1329,20 @@ class GeneralAutonomy:
                     events.append("cap_exceeded")
                     raise _Done
 
+                if t.get("thinking"):
+                    try:
+                        verified = self.observer.observe(t, self._current_journal(t))
+                    except (OSError, ValueError, TypeError, sqlite3.Error):
+                        verified = False
+                    if not verified:
+                        # Never release uncertain work. A read-only failure retires
+                        # this occurrence before Home can enqueue its remainder.
+                        retry = t["thinking"].get("failure") and not stopped and epoch == s["epoch"]
+                        t.update(state="discarded" if retry else "review",
+                                 review_reason="receipt_check")
+                        step["state"] = "receipt_check"
+                        events.append(t["state"])
+                        raise _Done
                 self._store_completed(step, record)
                 t["completed"] += 1
                 if stopped or epoch != s["epoch"]:
@@ -1365,6 +1386,8 @@ class GeneralAutonomy:
 
         def worker():
             try:
+                if state.get("thinking") and time.time() >= state["thinking"]["deadline"]:
+                    raise Cancelled("thinking deadline reached before invocation")
                 if contextual:
                     box["result"] = handler(payload, context=context)
                 else:
@@ -1440,6 +1463,8 @@ class GeneralAutonomy:
                     cancel_reason = "control_unavailable"
                     current_limits = limits
 
+                if state.get("thinking") and time.time() >= state["thinking"]["deadline"]:
+                    cancel_reason = "thinking_deadline"
                 usage = context.usage()
                 usage["minutes"] = elapsed / 60.0
                 for k in RESOURCES:

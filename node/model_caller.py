@@ -87,7 +87,12 @@ def _request(port, path, body, timeout):
 
 
 class LocalCaller:
-    def __init__(self, directory, provider, model, port=None, timeout=60):
+    def __init__(self, directory, provider, model, port=None, timeout=60, *,
+                 max_iterations=3, max_model_calls=6, deadline_seconds=180):
+        limits = (max_iterations, max_model_calls, deadline_seconds)
+        if any(type(n) is not int or n < 1 for n in limits):
+            raise ValueError("Positive thinking limits required")
+        self.thinking_limits = tuple(min(n, cap) for n, cap in zip(limits, (5, 10, 300)))
         if provider not in ROUTES or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}", model):
             raise ValueError("Invalid local route")
         if "cloud" in model.lower() or SECRET_VALUE_RE.search(model) or "://" in model:
@@ -165,14 +170,18 @@ class LocalCaller:
         offline = fallback or trace["parse"] == "failed" or result.get("error_code") == "provider_mismatch"
         self.status = dict(trace, state="local model offline — deterministic mode" if offline else "online")
         try:
-            self.log.parent.mkdir(parents=True, exist_ok=True)
-            with self.log.open("a", encoding="utf8") as f:
-                f.write(json.dumps(trace) + "\n")
-                f.flush()
-                os.fsync(f.fileno())
+            self.record_call(trace)
         except OSError:
             result = planner._parked("audit_failed", "Planner log unavailable",
                                      self.provider, self.model)
             self.status = dict(trace, state="log unavailable · parked")
         result["trace"] = trace
         return result
+
+    def record_call(self, trace):
+        """Durable, body-free transport measurements shared by both planning paths."""
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("a", encoding="utf8") as f:
+            f.write(json.dumps(trace) + "\n")
+            f.flush()
+            os.fsync(f.fileno())

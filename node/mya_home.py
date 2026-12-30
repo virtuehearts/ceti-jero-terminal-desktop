@@ -32,6 +32,7 @@ from . import policy as policy_mod
 from . import skills as skills_mod
 from . import tools as tools_mod
 from .autonomy_dispatch import dispatched_handlers
+from .thinking_loop import ThinkingLoop
 from .autonomy_goals import AutonomyGoalStore
 from .model_caller import InvalidConfig, LocalCaller
 from .autonomy_planner import (AutonomyPlanner, AutonomyReplanner,
@@ -170,7 +171,9 @@ class MyaHome:
             self.root, identity, shared_stop=self.autonomy.shared)
         self.planner = AutonomyPlanner()
         self.verifier = ReceiptVerifier()
-        self.replanner = AutonomyReplanner()
+        self.replanner = AutonomyReplanner(self.planner)
+        self.thinking = ThinkingLoop(self)
+        self.autonomy.observer = self.thinking
         self.subagents = SubAgentManager(
             self.root, identity, shared_stop=self.autonomy.shared,
             cancel_grace=cancel_grace)
@@ -472,10 +475,9 @@ class MyaHome:
         caller = self.model_caller
         if isinstance(caller, InvalidConfig):
             raise ValueError("Fix local-planner.json and restart")
-        if not isinstance(caller, LocalCaller):
-            return self.enqueue_goal(goal)
         entry = self.goals.create_goal(
-            goal[:120], goal, provider=caller.provider, model=caller.model,
+            goal[:120], goal, provider=getattr(caller, "provider", "local"),
+            model=getattr(caller, "model", "local-default"),
             caps=self.autonomy.status().get("caps"), policy=self.policy,
             channel=DesktopChannel())
         return {"key": "goal:" + entry["goal_id"]}
@@ -565,9 +567,13 @@ class MyaHome:
                 < done):
             self._announce(key, f"Working at home: {goal}")
 
-    def _dispatch_goal(self, record):
+    def _dispatch_goal(self, record, retry=None):
         """Neon hook: plan a due long-horizon goal into the queue."""
         queue_key = f"goal:{record['goal_id']}"
+        if retry:
+            queue_key += ":remaining:" + retry["id"]
+        else:
+            queue_key = (record.get("last_receipt") or {}).get("queue_key", queue_key)
         if any(e["key"] == queue_key for e in self.queue.entries()):
             return {"outcome": "in_progress", "receipt_summary":
                     dict(record.get("last_receipt") or {}, queue_key=queue_key)}
@@ -580,17 +586,9 @@ class MyaHome:
                 or caller is None and route[0] in ("ollama", "llama.cpp")):
             return {"outcome": "parked", "plain_reason": "Frozen local planner unavailable",
                     "receipt_summary": {"error_code": "provider_mismatch"}}
-        options = dict(
-            memory=self.memory,
-            available_kinds=list(self.handlers.keys()),
-            caps=record.get("frozen_caps"), policy=self.policy,
-            provider=record.get("provider", "local"),
-            model=record.get("model", "local-default"),
-            allow_cloud=bool(record.get("allow_cloud")))
-        if isinstance(caller, LocalCaller):
-            planned = caller.plan(self.planner, record["goal"], **options)
-        else:
-            planned = self.planner.plan(record["goal"], model_caller=caller, **options)
+        if not self.goals.reserve_draft(record["goal_id"], queue_key):
+            return {"outcome": "parked", "plain_reason": "Prior draft interrupted. Review before retrying."}
+        planned = self.thinking.start(record, caller, retry)
         trace = planned.get("trace")
         if planned.get("status") != "ready":
             return {"outcome": "parked",
@@ -598,6 +596,7 @@ class MyaHome:
                     "planner parked the goal",
                     "receipt_summary": {
                         "planner": trace,
+                        "needs_approval": True, "steps": planned["steps"],
                         "error_code": planned.get("error_code"),
                         "unsafe_blocked": bool(
                             planned.get("unsafe_blocked"))}}
@@ -607,7 +606,7 @@ class MyaHome:
         steps = plan_to_queue_steps(planned["plan"])
         # One-shot idempotency: key is per goal, never per wake, so a
         # later wake can never enqueue the same work again.
-        self.queue.add(queue_key, record["goal"], steps)
+        self.queue.add(queue_key, record["goal"], steps, thinking=planned["thinking"])
         return {"outcome": "in_progress",
                 "receipt_summary": {"planner": trace, "source": planned.get("source"),
                                     "steps": len(steps),
@@ -638,13 +637,28 @@ class MyaHome:
         for goal in self.goals.list_goals(status="active"):
             receipt = goal.get("last_receipt") or {}
             if receipt.get("queue_key") in keys:
+                state = task.get("thinking")
+                reason = _plain_reason(task)
+                if state and task["state"] == "discarded" and state.get("failure"):
+                    update = dict(outcome="parked", plain_reason="Stopped before replan")
+                    if not self.autonomy.shared.read()["stopped"]:
+                        update = self._dispatch_goal(goal, retry=task)
+                    self.goals.record_receipt(goal["goal_id"], **update)
+                    continue
+                if state and outcome == "completed":
+                    self.thinking.show(state, "done")
+                elif state and outcome == "parked":
+                    reason = state.get("reason") or (
+                        "Thinking deadline reached" if time.time() >= state["deadline"]
+                        else "Signed step needs review: " + str(task.get("review_reason") or "execution stopped"))
+                    self.thinking.park(state, reason)
                 self.goals.record_receipt(
                     goal["goal_id"], outcome=outcome,
                     receipt_summary=dict(
                         receipt, task_id=task["id"],
                         task_state=task["state"],
                         completed_steps=task.get("completed")),
-                    plain_reason=_plain_reason(task))
+                    plain_reason=reason)
 
     def tick(self, *, now=None, budget=None):
         """One home tick: resume remainder, else start one due goal.
@@ -762,6 +776,7 @@ class MyaHome:
         status = {
             "home": "Mya's home — general autonomy initiated",
             "fixture": self.fixture,
+            "thinking": dict(self.thinking.status),
             "planner": (dict(self.model_caller.status)
                         if isinstance(self.model_caller, (LocalCaller, InvalidConfig))
                         else {"state": "deterministic · local model off"}),
