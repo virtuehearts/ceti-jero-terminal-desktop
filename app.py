@@ -2268,8 +2268,24 @@ def writing_reply(route, messages):
 class Bridge:
     def __init__(self):
         from node.local_chat import Conversation
-        self._conversation = Conversation(NODE_ROOT)
+        self._conversation = Conversation(NODE_ROOT, identity_loader=load_identity)
         self._spoken_turn = 0
+
+    def review_memory(self, operation, index=None):
+        """Desktop only. Every change is confirmed against the exact note."""
+        from node.autonomy_stop import DesktopChannel
+        from node.memory_review import Review
+        try:
+            store = Review(NODE_ROOT, load_identity())
+            if operation != "list":
+                def confirm(action, number, text):
+                    return window.create_confirmation_dialog(
+                        "Jero · " + action + " MEMORY.md line " + str(number), text)
+                store.change(operation, index, channel=DesktopChannel(), confirm=confirm)
+                self._conversation.clear()
+            return store.pending()
+        except Exception:
+            return {"error": "Memory review refused. Check identity, approval and the signed archive."}
 
     def conversation(self, command, args):
         """Only the desktop bridge exposes chat. No model tool dispatch."""

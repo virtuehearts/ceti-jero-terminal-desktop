@@ -1724,6 +1724,11 @@
           </div>
           <p class="meta">Signed steps inside caps. Publish / spend / destructive / merge / push / over-cap park for you on this desktop — WhatsApp cannot sign protected work. Board is SIMULATED only; mainnet locked.</p>
           <div id="homeDetail"></div>
+          <details id="recallReview"><summary>Memory · sources, suggestions and archive</summary>
+            <div id="homeSources" class="meta"></div>
+            <button type="button" id="memoryReview">Review local notes</button>
+            <div id="reviewLines" class="meta" role="status" style="overflow-wrap:anywhere"></div>
+          </details>
         </section>
             <details class="cc-remote morning-drawer" id="ccCreate"><summary>CREATE // QUICK-CREATE WORKBENCH — tap to open</summary>
               <p class="meta">One tap, signed job: render on jtpixel + MOSS stack, story, music, dev, research. Tiers enforced; results return signed.</p>
@@ -4920,6 +4925,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             ),
             el("div", m.content, "reply-body"),
           );
+          if (m.brain && m.sources?.length)
+            box.append(el("div", "Local context · " + m.sources.join(" · "), "msg-trace"));
           const traceText = m.trace?.length ? m.trace.join(" → ")
             : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
           if (traceText && !m.voice)
@@ -5014,11 +5021,32 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         );
       }
       let brainState, brainActive = false, stopRequested = false, activeTurn;
+      async function reviewNotes(operation, index=null) {
+        const target = $("reviewLines");
+        target.replaceChildren();
+        try {
+          const data = await window.pywebview.api.review_memory(operation, index);
+          if (data.error) throw Error(data.error);
+          if (operation !== "list") $("homeSources").textContent = "";
+          for (const note of data.suggestions)
+            target.append(el("div", "Suggestion only · " + note));
+          if (data.restore)
+            target.append(button("Restore · " + data.restore, () => reviewNotes("restore")));
+          for (const row of data.curated) {
+            target.append(el("div", row.label + " · " + row.text),
+              button("Archive line " + row.line, () => reviewNotes("archive", row.line)));
+          }
+          if (!target.childNodes.length) target.textContent = "No editable notes or suggestions.";
+        } catch {
+          target.textContent = "Review unavailable or cancelled. Check the local identity and archive.";
+        }
+      }
+      $("memoryReview").onclick = () => reviewNotes("list");
       function brainBadge(data) {
         const badge = $("chatMeta");
         badge.dataset.brain = data.fallback ? "offline" : "local";
         badge.textContent = ["MYA / LOCAL", data.provider, data.model, data.state,
-          data.retrieval, data.done ? data.latency_ms + " ms" : "",
+          data.retrieval, data.memory_warning, data.done ? data.latency_ms + " ms" : "",
           data.done ? (data.tokens ?? "unreported") + " tokens" : "",
           data.fallback ? "fallback" : ""].filter(Boolean).join(" · ");
         return badge.textContent;
@@ -5044,6 +5072,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             brainState = data;
             reply.model = "MYA · " + (data.model || "local");
             reply.content = data.text;
+            reply.sources = (data.citations || []).map((tag,i) => "[" + (i+1) + "] " + tag);
+            $("homeSources").textContent = reply.sources.join(" · ");
             reply.proposal = data.proposal;
             reply.parked = data.state === "parked";
             const detail = brainBadge(data);
