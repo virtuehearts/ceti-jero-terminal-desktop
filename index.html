@@ -618,6 +618,11 @@
       [data-theme="sun"] aside {
         border-radius: 1px;
       }
+      #chatMeta[data-brain] { color:#92e8f3; overflow-wrap:anywhere; line-height:1.45 }
+      #chatMeta[data-brain="offline"] { color:#ffce85 }
+      .brain-face { float:left; width:86px; height:94px; object-fit:contain; margin-right:16px }
+      .message:has(.brain-face) { display:flow-root; min-height:112px; padding-left:0 }
+      .message:has(.brain-face):before { content:none }
       #chat:after {
         content: "";
         position: absolute;
@@ -2387,7 +2392,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       const $ = (id) => document.getElementById(id),
         val = (id) => $(id)?.value || "",
         route = () => val("route"),
-        local = () => ["Local", "Local4", "GemmaVision", "Node"].includes(route());
+        local = () => ["Local", "Local4", "GemmaVision", "Node", "Genesis"].includes(route());
       let api,
         state,
         busy = false,
@@ -4508,6 +4513,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         state.desk = val("editor");
         state.deskName = val("filename");
         const copy = JSON.parse(JSON.stringify(state));
+        if (copy.messages) delete copy.messages.Genesis;
         for (const list of Object.values(copy.messages || {}))
           for (const m of list) if (m.voice) delete m.voice.src;
         chain = chain
@@ -4838,6 +4844,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const t = $("thread");
         t.replaceChildren();
         const msgs = state.messages[route()] || [];
+        if (!msgs.length && route() === "Genesis") {
+          t.append(el("h2", "Mya  /  Local conversation"),
+            el("p", "Ask about CETI or a local note. Work goes to Home for your review. Clear chat resets the conversation."));
+          return;
+        }
         if (!msgs.length) {
           const box = el("div", "", "welcome");
           const hero = el("div", "", "hero");
@@ -4883,6 +4894,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         msgs.forEach((m, index) => {
           const box = el("div", "", "message " + m.role);
+          if (m.brain) {
+            const face = document.createElement("img");
+            face.className = "brain-face";
+            face.alt = "Mya";
+            face.src = $("ccMyaHead").src;
+            box.append(face);
+          }
           const when = m.at ? "   " + new Date(m.at).toLocaleTimeString() : "";
           box.append(
             el(
@@ -4890,7 +4908,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               (m.role === "user" ? "YOU" : (m.model || "Mya04   /   " + route())) + when,
               "role",
             ),
-            el("div", m.content),
+            el("div", m.content, "reply-body"),
           );
           const traceText = m.trace?.length ? m.trace.join(" → ")
             : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
@@ -4918,6 +4936,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 }
               }),
             );
+          }
+          if (route() === "Genesis") {
+            if (m.proposal && !m.parked) {
+              box.append(button("Review in Home", () => {
+                if (busy) return;
+                $("homeGoal").value = m.proposal;
+                go("home");
+                $("homeGoal").focus();
+              }));
+            }
+            t.append(box);
+            return;
           }
           const actions = el("div", "", "msg-actions");
           actions.append(
@@ -4973,9 +5003,74 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           },
         );
       }
+      let brainState, brainActive = false, stopRequested = false, activeTurn;
+      function brainBadge(data) {
+        const badge = $("chatMeta");
+        badge.dataset.brain = data.fallback ? "offline" : "local";
+        badge.textContent = ["MYA / LOCAL", data.provider, data.model, data.state,
+          data.retrieval, data.done ? data.latency_ms + " ms" : "",
+          data.done ? (data.tokens ?? "unreported") + " tokens" : "",
+          data.fallback ? "fallback" : ""].filter(Boolean).join(" · ");
+        return badge.textContent;
+      }
+      async function converse(question) {
+        busy = brainActive = true;
+        activeTurn = null;
+        stopRequested = false;
+        $("stop").hidden = false;
+        $("route").disabled = true;
+        const msgs = (state.messages.Genesis ??= []);
+        try {
+          let data = await api.conversation("start", {question});
+          if (data.error) throw Error(data.error);
+          activeTurn = data.id;
+          const reply = {role:"assistant", brain:true, at:Date.now(), content:""};
+          if (msgs.length >= 40) msgs.splice(0, 2);
+          if (data.state !== "withheld") msgs.push({role:"user", content:question, at:Date.now()});
+          msgs.push(reply);
+          let partial;
+          while (true) {
+            if (data.error) throw Error(data.error);
+            brainState = data;
+            reply.model = "MYA · " + (data.model || "local");
+            reply.content = data.text;
+            reply.proposal = data.proposal;
+            reply.parked = data.state === "parked";
+            const detail = brainBadge(data);
+            reply.trace = data.done ? [detail] : [];
+            $("status").textContent = data.state;
+            if (data.done || !partial?.isConnected) {
+              draw();
+              partial = $("thread").lastElementChild?.querySelector(".reply-body");
+            } else if (partial.textContent !== data.text) {
+              partial.textContent = data.text;
+              $("thread").scrollTop = $("thread").scrollHeight;
+            }
+            if (data.done) {
+              reply.voice_seq = data.voice_seq;
+              if (data.voice_seq) autoVoice(msgs,reply);
+              return true;
+            }
+            await new Promise(resolve => setTimeout(resolve, 55));
+            data = await api.conversation(stopRequested ? "stop" : "poll", {id:activeTurn});
+          }
+        } catch {
+          if (activeTurn) await api.conversation("stop",{id:activeTurn}).catch(()=>{});
+          brainState = {state:"bridge unavailable"};
+          brainBadge(brainState);
+          notice("Local chat bridge unavailable. No other provider contacted.");
+          return false;
+        } finally {
+          busy = brainActive = false;
+          $("stop").hidden = true;
+          $("route").disabled = false;
+          $("status").textContent = "Ready";
+        }
+      }
       async function ask(q, queued = false) {
         if (/^\/?node\.b$/i.test(q.trim())) {openMarket(); return true;}
         if (!q.trim() || busy) return false;
+        if (route() === "Genesis") return converse(q);
         const r = route(),
           msgs = (state.messages[r] ??= []);
         const user = { role: "user", content: q, at: Date.now() };
@@ -5031,7 +5126,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           return;
         }
         oldRoute = route();
-        $("agent").disabled = !local();
+        delete $("chatMeta").dataset.brain;
+        $("agent").disabled = !local() || route() === "Genesis";
+        if (route() === "Genesis") {
+          $("agent").checked = false;
+          $("scope").textContent = "Conversation only";
+          $("prompt").placeholder = "Talk to Mya locally or propose work for review…";
+          brainBadge(brainState);
+          draw();
+          return;
+        }
+        $("prompt").placeholder = "Message Mya or give her a Studio task…";
         $("agent").checked = local();
         $("scope").textContent = local() ? "Local inference" : "External API";
         $("chatMeta").textContent = "Sending to: " +
@@ -5051,8 +5156,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           $("send").click();
         }
       };
-      $("clear").onclick = () => {
+      $("clear").onclick = async () => {
         if (!busy && confirm("Clear this conversation?")) {
+          if (route() === "Genesis") {
+            busy = true;
+            try { await api.conversation("clear", {}); }
+            finally { busy = false; }
+          }
           state.messages[route()] = [];
           persist();
           draw();
@@ -5060,6 +5170,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       };
       $("stop").onclick = () => {
         auto = false;
+        if (brainActive) {
+          stopRequested = true;
+          if (activeTurn) api.conversation("stop", {id:activeTurn}).catch(() => notice("Stop was not confirmed."));
+          return;
+        }
         api.stop();
       };
       function queue() {
@@ -5138,6 +5253,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           queue();
           await persist();
         }
+        if (r === "Genesis") {
+          $("route").value = r;
+          $("route").onchange();
+          return;
+        }
         if (r === "Local") return;
         notice(
           "Scheduled mission processed on local Heretic. Your external route is paused.",
@@ -5145,6 +5265,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       $("resume").onclick = async () => {
         if (busy || auto) return;
+        const restoreChat = route() === "Genesis";
         $("route").value = "Local";
         $("route").onchange();
         auto = true;
@@ -5156,6 +5277,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           await persist();
         }
         auto = false;
+        if (restoreChat && route() === "Local") {
+          $("route").value = "Genesis";
+          $("route").onchange();
+        }
       };
       $("pause").onclick = () => { auto = false;
         $("pause").textContent =
@@ -5755,6 +5880,16 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("filename").value = state.deskName || "scene.md";
         $("autoRun").checked = !!state.autoRun;
         $("cpu").checked = !!state.cpuOnly;
+        state.messages ??= {};
+        delete state.messages.Genesis;
+        if (api.conversation) {
+          brainState = await api.conversation("status", {}).catch(() => ({state:"bridge unavailable"}));
+          if (brainState.state !== "off") {
+            $("route").add(new Option("Mya · local conversation", "Genesis"));
+            $("route").value = "Genesis";
+            $("route").onchange();
+          }
+        }
         $("autoRun").onchange = persist;
         $("cpu").onchange = persist;
         draw();
@@ -5777,7 +5912,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (state.autoRun && state.queue.length) $("resume").click();
         $("status").textContent = window.__fixture ? "Ready · fixture profile" : "Ready · Session restored";
         setInterval(async () => {
-          if (busy) $("status").textContent = await api.poll();
+          if (busy && !brainActive) $("status").textContent = await api.poll();
         }, 600);
       });
     </script>

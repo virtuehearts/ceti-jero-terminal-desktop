@@ -2266,6 +2266,41 @@ def writing_reply(route, messages):
 
 
 class Bridge:
+    def __init__(self):
+        from node.local_chat import Conversation
+        self._conversation = Conversation(NODE_ROOT)
+        self._spoken_turn = 0
+
+    def conversation(self, command, args):
+        """Only the desktop bridge exposes chat. No model tool dispatch."""
+        chat = self._conversation
+        if command == "status":
+            return chat.status()
+        if command == "clear":
+            chat.clear()
+            return {}
+        if command == "start":
+            result = chat.start(args.get("question"))
+            if result.get("error"):
+                return result
+            args = result
+        with chat.lock:
+            turn = chat.current
+            if not turn or args.get("id") != turn.number:
+                return {"error": "Turn is no longer active"}
+            if command == "stop":
+                turn.stop()
+            data = turn.snapshot()
+            if data["done"] and self._spoken_turn != turn.number:
+                self._spoken_turn = turn.number
+                if data["state"] in ("online", "no match") or data["fallback"]:
+                    try:
+                        line = VOICE.enqueue(data["text"], kind="reply")
+                        data["voice_seq"] = (line or {}).get("seq")
+                    except Exception:
+                        data["voice_unavailable"] = True
+            return data
+
     def writing(self, command, args):
         """Local owner UI only. No tool, remote or worker dispatch."""
         from node.autonomy import Writing
@@ -2441,6 +2476,11 @@ class Bridge:
         return status
 
     def stop(self):
+        with self._conversation.lock:
+            turn = self._conversation.current
+            if turn and not turn.snapshot()["done"]:
+                turn.stop()
+                return
         cancel.set()
         with PROC_LOCK:
             current = proc
