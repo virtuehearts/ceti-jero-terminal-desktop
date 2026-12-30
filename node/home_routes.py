@@ -1,0 +1,101 @@
+"""Desktop-selected loopback routes. Signed snapshots supersede legacy config."""
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+from .identity import verify
+from .local_chat import sensitive
+from .model_caller import InvalidConfig, LocalCaller, load_caller
+
+
+def path(root):
+    return Path(root) / "node-state" / "desktop-routes.json"
+
+
+def message(body):
+    return b"ceti/home-routes/v1\0" + json.dumps(body, sort_keys=True).encode()
+
+
+def build(root, config):
+    if type(config) is not dict or set(config) != {"planner", "chat", "thinking", "provider", "model"}:
+        raise ValueError("Expected local switches and model")
+    if any(type(config[k]) is not bool for k in ("planner", "chat", "thinking")):
+        raise ValueError("Invalid switch")
+    if config["thinking"] and not config["planner"]:
+        raise ValueError("Enable the planner before self-check")
+    if not isinstance(config["model"], str) or sensitive(config["model"]):
+        raise ValueError("Use a local model identifier")
+    if config["provider"] not in ("ollama", "llama.cpp"):
+        raise ValueError("Choose a local provider")
+    if config["model"] or config["planner"] or config["chat"]:
+        def caller():
+            return LocalCaller(path(root).parent, config["provider"], config["model"])
+        planner, chat = caller(), caller()
+        planner.self_check = config["thinking"]
+        planner.status["self_check"] = planner.self_check
+        return planner if config["planner"] else None, chat if config["chat"] else None
+    return None, None
+
+
+def history(root, identity):
+    target = path(root)
+    if target.is_symlink() or target.parent.is_symlink():
+        raise ValueError("Linked configuration refused")
+    if not target.exists():
+        return []
+    if target.stat().st_size > 65536:
+        raise ValueError("Invalid settings history")
+    rows = json.loads(target.read_bytes())
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 24:
+        raise ValueError("Invalid settings history")
+    for row in rows:
+        if not verify(identity.public_key.hex(), message(row["body"]), row["signature"]):
+            raise ValueError("Settings signature refused")
+    return rows
+
+
+def resolve(root, identity_loader, *, chat=False):
+    target = path(root)
+    try:
+        if not target.is_symlink() and not target.exists():
+            return load_caller(root, chat=chat)
+        config = history(root, identity_loader())[-1]["body"]["settings"]
+        return build(root, config)[int(chat)]
+    except Exception:
+        return InvalidConfig()
+
+
+def apply(home, chat, settings, confirm):
+    settings = dict(settings)
+    planner, conversation = build(home.root, settings)
+    # Never hold the execution lock over a native modal dialog.
+    if confirm("Local model settings", "127.0.0.1 only · default ports\n" +
+               "\n".join(f"{k}: {v}" for k, v in sorted(settings.items())) +
+               "\nReplaces both local routes and clears local conversation context.") is not True:
+        raise ValueError("Cancelled")
+    if not home._tick_lock.acquire(blocking=False):
+        raise ValueError("Wait for this tick to finish")
+    try:
+        with chat.lock:
+            if chat.current and not chat.current.snapshot()["done"]:
+                raise ValueError("Stop the active reply first")
+            rows = history(home.root, home.identity)
+            body = dict(settings=settings, at=time.time_ns())
+            rows.append(dict(body=body, signature=home.identity.sign(message(body))))
+            target = path(home.root)
+            target.parent.mkdir(exist_ok=True, parents=True)
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as f:
+                f.write(json.dumps(rows[-24:]).encode())
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                os.replace(f.name, target)
+            finally:
+                Path(f.name).unlink(missing_ok=True)
+            chat.clear()
+            home.model_caller, chat.caller = planner, conversation
+    finally:
+        home._tick_lock.release()
+    return settings
