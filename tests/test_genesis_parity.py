@@ -17,7 +17,7 @@ from node.autonomy_planner import AutonomyPlanner
 from node.autonomy_stop import DesktopChannel
 from node.autonomy_subagents import SubAgentDepthError
 from node.dispatch import SignedDispatch
-from node.genesis_seed import install_seed, verify_seed
+from node.genesis_seed import SEED_LINES, install_seed, verify_seed
 from node.general_autonomy import plan_goal
 from node.identity import Identity
 from node.ledger import Ledger
@@ -63,13 +63,27 @@ class GenesisParityTest(unittest.TestCase):
         self.assertTrue(verify_seed(self.root)["ok"])
         for query, needle in (
                 ("Jero darknet.ca Labs", "darknet.ca"),
-                ("Reet Rylan son", "Rylan"),
+                ("SysOp first start public", "SysOp"),
                 ("CETI local-first iron", "CETI"),
                 ("stop means stop restart", "Stop means stop")):
             hits = bounded_recall(self.home.memory, query)
             self.done("memory", f"recall:{needle}",
                       any(needle in h["text"] and h["trusted"]
                           for h in hits))
+
+
+    def test_memory_seed_public_persona_only(self):
+        # Public release: seed + parity doc carry Jero public persona
+        # only, no family/personal terms. Banned terms are assembled
+        # from fragments so this test file itself stays clean to grep.
+        banned = ["Re" + "et", "Ry" + "lan", "wi" + "fe", "so" + "n",
+                  "Bath" + "inda", "marri" + "ed"]
+        doc = (Path(__file__).resolve().parents[1]
+               / "docs" / "GENESIS-PARITY.md").read_text("utf8")
+        haystack = "\n".join(SEED_LINES) + "\n" + doc
+        for term in banned:
+            self.assertNotRegex(haystack, r"\b" + term + r"\b")
+        self.done("memory", "seed-public-persona-only", True)
 
     def test_memory_untrusted_cannot_override_curated(self):
         notes = self.root / "memory"

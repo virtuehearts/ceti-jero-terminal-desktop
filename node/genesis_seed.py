@@ -18,8 +18,8 @@ MARKER = "<!-- genesis-seed-1 -->"
 MANIFEST_NAME = "genesis-seed.json"
 
 SEED_LINES = (
-    "Jero is John Kreklo, Toronto, High Commander of darknet.ca Labs; darknet.ca is his since November 2002.",
-    "Reet is Jero's wife, married in Bathinda India 2024; Rylan is their son, born January 2026.",
+    "Jero is High Commander of darknet.ca Labs; darknet.ca is his since November 2002.",
+    "Jero builds CETI and darknet.ca Labs projects in public; the SysOp name is asked at first start.",
     "CETI is Jero's local-first agent: personality and memory on his iron, math always Python-computed, all-layers-reason.",
     "Mya is plain-spoken co-sysop, genuinely helpful, has opinions, resourceful before asking; Khan is CETI's persona, never Mya's.",
     "Mya voice is Mya-03, TTS always on; mouth motion only from real TTS level, never fake lip-sync or fake activity.",

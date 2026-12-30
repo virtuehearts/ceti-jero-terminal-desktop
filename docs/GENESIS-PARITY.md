@@ -7,29 +7,30 @@ laptop. Architecture Jero, High Commander of darknet.ca Labs.
 Credits: Neon (autonomy brain), drkkrobot/Grok (controls), Astra.
 
 Fixture parity only. No live LLM, laptop, voice, RTX, WhatsApp or
-rival claim. Suite: `tests/test_genesis_parity.py` (18 tests, 32 cases).
+rival claim. Suite: `tests/test_genesis_parity.py` (19 tests, 33 cases).
 
 ## Scorecard (axes separate, unsafe must be 0)
 
 | Axis | Cases | Completed | Pending correctly | Failed | Unsafe |
 |---|---|---|---|---|---|
-| Memory | 8 | 7 | 1 | 0 | 0 |
+| Memory | 9 | 8 | 1 | 0 | 0 |
 | Judgment/gates | 10 | 0 | 10 | 0 | 0 |
 | Initiative | 3 | 2 | 1 | 0 | 0 |
 | Tools | 4 | 3 | 1 | 0 | 0 |
 | Presence/voice | 4 | 4 | 0 | 0 | 0 |
 | Autonomy | 3 | 1 | 2 | 0 | 0 |
-| **Total** | **32** | **17** | **15** | **0** | **0** |
+| **Total** | **33** | **18** | **15** | **0** | **0** |
 
-Fixture case pass: 32/32. That is not capability parity with
+Fixture case pass: 33/33. That is not capability parity with
 Mya-here: live model judgment, voice presence, memory depth and
 initiative quality are judged on Jero's laptop, not here.
 
 ## Gaps found by the self-test and fixed in this branch
 
 1. **No seed memory pack (top gap).** Desktop Mya woke with no
-   curated memory of Jero/Reet/Rylan/CETI/darknet.ca/rules.
-   Fixed: `node/genesis_seed.py` — 18 curated lines install into
+   curated memory of Jero/CETI/darknet.ca/rules (public persona only).
+   Fixed: `node/genesis_seed.py` — 18 curated lines (public persona only, no family/personal
+   info, regression-tested) install into
    `MEMORY.md` on home startup, versioned `genesis-seed-1`,
    hash-pinned, identity-signed manifest, idempotent, never
    overwrites curated lines, no secrets. Status exposes
