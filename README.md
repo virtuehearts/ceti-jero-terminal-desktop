@@ -162,11 +162,11 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.55.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.56.zip -Algorithm SHA256).Hash`
 must equal
-`51859c48020ced8089651f63fd4feff020c85ca6ef7e44c52e8e75b99ba210bc`.
-Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1tPg-TtUfYd0BZWptz0DTkve_IhyDgg7J/view?usp=drivesdk)
-(126,687,402 bytes). Google Drive
+`7385a28c0647d4e5916f139851a112faaece925df1282d6562ee575ef727f2a2`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/10A7OVRDhV7aCIQpDGH1TjLIWex6Y9AZX/view?usp=drivesdk)
+(126,694,602 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
