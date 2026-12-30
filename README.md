@@ -163,15 +163,16 @@ custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.55.zip -Algorithm SHA256).Hash`
 must equal
-`e592090da716bd31602b5401b7635fb697bd4fd802390c2756f1ea4be18cd5a5`.
-Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1bFYmmQeZynBgL6rGbDTg5id8w7Hh7n7M/view?usp=drivesdk)
-(126,683,707 bytes). Google Drive
+`51859c48020ced8089651f63fd4feff020c85ca6ef7e44c52e8e75b99ba210bc`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1tPg-TtUfYd0BZWptz0DTkve_IhyDgg7J/view?usp=drivesdk)
+(126,687,402 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
 data.
 Previous packaged releases:
+[v0.11.54](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.54) ·
 [v0.11.53](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.53) ·
 [v0.11.52](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.52) ·
 [v0.11.51](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.51) ·
