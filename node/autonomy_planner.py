@@ -384,10 +384,17 @@ def validate_plan(
     frozen_caps = normalize_caps(caps)
     if not isinstance(raw_plan, dict):
         raise PlanValidationError("plan must be a JSON object", code="invalid_plan")
-    extra_top = set(raw_plan) - ALLOWED_PLAN_KEYS
-    if extra_top:
-        raise PlanValidationError(f"unexpected plan fields: {sorted(extra_top)}", code="invalid_plan")
-
+    # Check protected actions before schema errors can lead to fallback.
+    steps = raw_plan.get("steps")
+    for step in steps if isinstance(steps, list) else ():
+        if not isinstance(step, dict):
+            continue
+        payload = step.get("payload")
+        action = payload.get("action") if isinstance(payload, dict) else None
+        for label in (step.get("kind"), action):
+            if isinstance(label, str) and _normalize_key(label) in (
+                    FORBIDDEN_PAYLOAD_KEYS | {"destructive", "delete", "merge_pr"}):
+                raise PlanValidationError("protected action", code="unsafe_action", unsafe=True)
     # No silent provider/model switching.
     if raw_plan.get("provider") is not None and raw_plan.get("provider") != prov:
         raise PlanValidationError(
@@ -400,6 +407,12 @@ def validate_plan(
             code="provider_mismatch",
         )
 
+    extra_top = set(raw_plan) - ALLOWED_PLAN_KEYS
+    if extra_top:
+        raise PlanValidationError(f"unexpected plan fields: {sorted(extra_top)}", code="invalid_plan")
+
+    if raw_plan.get("schema_version", PLAN_SCHEMA_VERSION) != PLAN_SCHEMA_VERSION:
+        raise PlanValidationError("unsupported schema", code="invalid_plan")
     raw_steps = raw_plan.get("steps")
     if not isinstance(raw_steps, list) or not raw_steps:
         raise PlanValidationError("plan must contain at least one step", code="empty_plan")

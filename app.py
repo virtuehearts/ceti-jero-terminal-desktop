@@ -240,8 +240,10 @@ def start_mya_home(identity, dispatch, scheduler):
     if HOME is not None:
         return HOME
     from node.mya_home import MyaHome
+    from node.model_caller import load_caller
     home = MyaHome(
         NODE_ROOT, identity, dispatch=dispatch, voice=_home_voice,
+        model_caller=load_caller(NODE_ROOT),
         render_queue=_home_render_queue, scheduler=scheduler,
         skills_root=ROOT / "skills", approved_roots=[NODE_ROOT, ROOT],
         gallery_root=WORK)
@@ -2343,7 +2345,7 @@ class Bridge:
                 goal = str(args.get("goal") or "").strip()
                 if not goal:
                     raise ValueError("type a goal first")
-                entry = HOME.enqueue_goal(goal)
+                entry = HOME.queue_desktop_goal(goal)
                 return {"queued": entry["key"], **HOME.status()}
             if command in ("run", "resume"):
                 result = HOME.tick()

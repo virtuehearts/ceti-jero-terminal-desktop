@@ -33,6 +33,7 @@ from . import skills as skills_mod
 from . import tools as tools_mod
 from .autonomy_dispatch import dispatched_handlers
 from .autonomy_goals import AutonomyGoalStore
+from .model_caller import InvalidConfig, LocalCaller
 from .autonomy_planner import (AutonomyPlanner, AutonomyReplanner,
                                ReceiptVerifier, plan_to_queue_steps)
 from .autonomy_subagents import SubAgentManager
@@ -466,6 +467,19 @@ class MyaHome:
                        urgent=True)
         return self.status()
 
+    def queue_desktop_goal(self, goal):
+        """Only new, explicitly configured desktop goals use local inference."""
+        caller = self.model_caller
+        if isinstance(caller, InvalidConfig):
+            raise ValueError("Fix local-planner.json and restart")
+        if not isinstance(caller, LocalCaller):
+            return self.enqueue_goal(goal)
+        entry = self.goals.create_goal(
+            goal[:120], goal, provider=caller.provider, model=caller.model,
+            caps=self.autonomy.status().get("caps"), policy=self.policy,
+            channel=DesktopChannel())
+        return {"key": "goal:" + entry["goal_id"]}
+
     def enqueue_goal(self, goal, *, key=None, steps=None, due_at=None,
                      schedule=None):
         if key is None:
@@ -553,29 +567,49 @@ class MyaHome:
 
     def _dispatch_goal(self, record):
         """Neon hook: plan a due long-horizon goal into the queue."""
-        planned = self.planner.plan(
-            record["goal"], memory=self.memory,
+        queue_key = f"goal:{record['goal_id']}"
+        if any(e["key"] == queue_key for e in self.queue.entries()):
+            return {"outcome": "in_progress", "receipt_summary":
+                    dict(record.get("last_receipt") or {}, queue_key=queue_key)}
+        caller = self.model_caller
+        route = (record.get("provider", "local"), record.get("model", "local-default"))
+        if isinstance(caller, LocalCaller) and route == ("local", "local-default"):
+            caller = None  # preserve existing deterministic goals
+        if isinstance(caller, InvalidConfig) or (
+                isinstance(caller, LocalCaller) and route != (caller.provider, caller.model)
+                or caller is None and route[0] in ("ollama", "llama.cpp")):
+            return {"outcome": "parked", "plain_reason": "Frozen local planner unavailable",
+                    "receipt_summary": {"error_code": "provider_mismatch"}}
+        options = dict(
+            memory=self.memory,
             available_kinds=list(self.handlers.keys()),
             caps=record.get("frozen_caps"), policy=self.policy,
             provider=record.get("provider", "local"),
             model=record.get("model", "local-default"),
-            allow_cloud=bool(record.get("allow_cloud")),
-            model_caller=self.model_caller)
+            allow_cloud=bool(record.get("allow_cloud")))
+        if isinstance(caller, LocalCaller):
+            planned = caller.plan(self.planner, record["goal"], **options)
+        else:
+            planned = self.planner.plan(record["goal"], model_caller=caller, **options)
+        trace = planned.get("trace")
         if planned.get("status") != "ready":
             return {"outcome": "parked",
                     "plain_reason": planned.get("park_reason") or
                     "planner parked the goal",
                     "receipt_summary": {
+                        "planner": trace,
                         "error_code": planned.get("error_code"),
                         "unsafe_blocked": bool(
                             planned.get("unsafe_blocked"))}}
+        if trace and self.autonomy.shared.read()["stopped"]:
+            return {"outcome": "parked", "plain_reason": "Stopped while planning",
+                    "receipt_summary": {"planner": trace}}
         steps = plan_to_queue_steps(planned["plan"])
         # One-shot idempotency: key is per goal, never per wake, so a
         # later wake can never enqueue the same work again.
-        queue_key = f"goal:{record['goal_id']}"
         self.queue.add(queue_key, record["goal"], steps)
         return {"outcome": "in_progress",
-                "receipt_summary": {"source": planned.get("source"),
+                "receipt_summary": {"planner": trace, "source": planned.get("source"),
                                     "steps": len(steps),
                                     "queue_key": queue_key}}
 
@@ -728,6 +762,9 @@ class MyaHome:
         status = {
             "home": "Mya's home — general autonomy initiated",
             "fixture": self.fixture,
+            "planner": (dict(self.model_caller.status)
+                        if isinstance(self.model_caller, (LocalCaller, InvalidConfig))
+                        else {"state": "deterministic · local model off"}),
             "genesis_seed": verify_seed(self.root),
             "enabled": bool(raw.get("enabled")),
             "killed": bool(raw.get("killed")),
