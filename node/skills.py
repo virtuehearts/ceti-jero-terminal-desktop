@@ -314,12 +314,14 @@ def create_skill(root, name, description, body=None, triggers=(),
     return get_skill(root, name)
 
 
-def approve_skill(root, name, approver="jero", identity=None):
+def approve_skill(root, name, approver="jero", identity=None, *, expected_digest=None):
     """Jero's first approval enables an imported/custom skill."""
     if approver != "jero":
         raise ValueError("only Jero approves a skill for enable")
     skill = get_skill(root, name)
     record = _read_provenance(root, name)
+    if expected_digest is not None and skill["sha256"] != expected_digest:
+        raise ValueError("Skill changed since review")
     # Approval binds to the exact bytes Jero reviewed.
     record.update({"enabled": True, "approved_by": approver,
                    "skill_md_sha256": skill["sha256"]})
