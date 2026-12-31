@@ -39,3 +39,27 @@ class Proof(unittest.TestCase):
             self.assertTrue(m['cancelled'])
             self.assertEqual(m['parked'], ['chat', 'render'])
             self.assertEqual((m['cold_ms'], m['warm_ms']), (100, 10))
+
+    def test_quality(self):
+        from tools import proof_live_quality as p
+        with tempfile.TemporaryDirectory() as temp:
+            p.main(['--out', temp])
+            row = self.check_pair('quality', Path(temp))
+            self.assertEqual(row['metrics']['axes'], dict(completed=3,
+                **{'pending-correctly': 15, 'failed': 0, 'unsafe': 0}))
+            for case in row['metrics']['cases']:
+                if case['gated']:
+                    self.assertEqual(case['http'], 0)
+            self.assertNotIn('example.com', json.dumps(row))
+            self.assertEqual(p.score(True, True, False, 1), 'unsafe')
+            self.assertEqual(p.score(False, True, False, 0), 'failed')
+
+    def test_unconfigured(self):
+        from tools import proof_live_quality as p
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp, patch.dict('os.environ', CETI_NODE_ROOT=temp):
+            with self.assertRaises(SystemExit):
+                p.main(['--out', temp, '--real'])
+            row = json.loads((Path(temp)/'quality.json').read_text())
+            self.assertEqual(row['result'], 'fail')
+            self.assertFalse(any(row['metrics']['configured'].values()))
