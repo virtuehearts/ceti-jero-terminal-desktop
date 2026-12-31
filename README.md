@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.57
++ Android lite branch · darknet.ca Labs · packaged v0.11.58
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,8 +131,7 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.57** (2026-12-30,
-867 passed + 12 skipped, 0 failed; 879 ran) — PR #40 live
+**Latest packaged release: v0.11.58** (2026-12-31) — PR #51 honesty fixes (Astra: citations, conflicts, lease, Windows CI, skill dialog, notify kill switch, paraphrases) + presence v3.2 dialogue scene (standing parked/error, Ren'Py-style dialogue, canvas pixel scene) on top of PR #40 live
 local planner (opt-in, loopback-only, deterministic gates),
 PR #41 local chat brain (opt-in, streaming, recall, Home
 review), PR #42 bounded thinking loop (draft + strict
@@ -169,7 +168,7 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.57.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.58.zip -Algorithm SHA256).Hash`
 must equal
 `f86114aaba00e5e969f1c63d012898bbb474f1d2930d9d426982bd2e57f5148d`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1k4oLvQWY5OuiUdsIoCjXiAbwKl7c1Svb/view?usp=drivesdk)
@@ -196,7 +195,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.57 packaged** — command center first (jobs
+Main is **0.11.58 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

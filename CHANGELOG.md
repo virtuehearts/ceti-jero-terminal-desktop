@@ -1,3 +1,15 @@
+## 0.11.58 (2026-12-31) — honesty fixes + presence dialogue (PR #51, Jero 2026-12-31)
+
+PR #51 (Astra): memory citation/conflict honesty, worker lease
+try/finally, Windows/WebView2 CI green, skill approval body
+preview digest-bound, notification urgent fallback + persistent
+kill switch, false-execution paraphrase widening. Presence v3.2:
+previous HUD + full-body stage, Ren'Py-style dialogue box with
+typewriter and proposal-only choices, canvas pixel scene,
+parked/error/empty standing, lower portrait sync, no ghost.
+Genesis parity 18/15/0/0. Laptop proof still owed: real 9B,
+RTX 3060, native Windows, voice.
+
 ## 0.11.57 (2026-12-30) — local planner, local chat, thinking loop (PR #40–#42, Jero 2026-12-30)
 
 PR #40: opt-in loopback-only local planner wired into Mya's
