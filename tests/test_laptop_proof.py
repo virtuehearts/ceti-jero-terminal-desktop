@@ -28,3 +28,14 @@ class Proof(unittest.TestCase):
                 validate(row)
             with self.assertRaises(ValueError):
                 probe.checked(Image.new('RGB', (1366, 768)), folder/'black.png')
+
+    def test_tts(self):
+        from tools import proof_tts_residency as p
+        self.assertFalse(p.analyse([0]*512)['live'])
+        self.assertTrue(p.analyse([1500]*512)['live'])
+        with tempfile.TemporaryDirectory() as temp:
+            p.main(['--out', temp])
+            m = self.check_pair('tts', Path(temp))['metrics']
+            self.assertTrue(m['cancelled'])
+            self.assertEqual(m['parked'], ['chat', 'render'])
+            self.assertEqual((m['cold_ms'], m['warm_ms']), (100, 10))
