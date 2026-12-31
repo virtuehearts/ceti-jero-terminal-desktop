@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.58
++ Android lite branch · darknet.ca Labs · packaged v0.11.59
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,7 +131,7 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.58** (2026-12-31) — PR #51 honesty fixes (Astra: citations, conflicts, lease, Windows CI, skill dialog, notify kill switch, paraphrases) + presence v3.2 dialogue scene (standing parked/error, Ren'Py-style dialogue, canvas pixel scene) on top of PR #40 live
+**Latest packaged release: v0.11.59** (2026-12-31) — PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
 local planner (opt-in, loopback-only, deterministic gates),
 PR #41 local chat brain (opt-in, streaming, recall, Home
 review), PR #42 bounded thinking loop (draft + strict
@@ -168,7 +168,7 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.58.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.59.zip -Algorithm SHA256).Hash`
 must equal
 `c84d510c0e10ed6eeb0c69cf58d359704fa1ac2a5925a422cde526c6a41f5dd4`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1Um8N_4KHVKroPQzFBs97mwdJZDPFYsef/view?usp=drivesdk)
@@ -195,7 +195,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.58 packaged** — command center first (jobs
+Main is **0.11.59 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

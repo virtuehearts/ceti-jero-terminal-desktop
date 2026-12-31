@@ -1,3 +1,16 @@
+## 0.11.59 (2026-12-31) — laptop-proof harness + chat polish (PR #52–#53, Jero 2026-12-31)
+
+PR #52 (Astra): one-click laptop-proof harness
+(tools/Laptop-Proof.cmd) — native capture, PocketTTS residency,
+9B quality, endurance, parking audit; fixture never labelled
+real. Page-size dedupe: embedded page 3,755,693 -> 2,727,982
+bytes, guard unchanged. PR #53 (Astra): quiet chat metadata,
+collapsed suggestions, stable streaming/Stop/resend, presence
+sync, signed first-run enable, voice badge/interrupt; unsigned
+chat config parks before any HTTP. Genesis parity 18/15/0/0.
+Laptop proof still owed: real 9B, RTX 3060, PocketTTS,
+native Windows/WebView2.
+
 ## 0.11.58 (2026-12-31) — honesty fixes + presence dialogue (PR #51, Jero 2026-12-31)
 
 PR #51 (Astra): memory citation/conflict honesty, worker lease
