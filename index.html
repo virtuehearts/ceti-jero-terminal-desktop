@@ -1682,6 +1682,28 @@
         .nb-deck .nb-cap { flex-basis:100% }
       }
       @media(prefers-reduced-motion:reduce){.motion-layer,.voice-face{display:none!important}}
+
+      /* v3.2 dialogue scene: canvas behind stage, Ren'Py box below.
+         Parked/error/empty are STANDING full body (Jero 2026-12-31). */
+      #presenceScene{position:absolute;inset:0;width:100%;height:100%;
+        image-rendering:pixelated;pointer-events:none;z-index:0}
+      .cc-mya-wrap>*{position:relative;z-index:1}
+      .vn-box{margin-top:10px;background:rgba(4,18,24,.92);
+        border:2px solid #59dce9;border-radius:10px;padding:10px 12px;
+        display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;
+        text-align:left;cursor:pointer}
+      .vn-box[data-state="parked"]{border-color:#ffb347}
+      .vn-box[data-state="error"]{border-color:#ff6b6b}
+      .vn-box[data-state="empty_queue"]{border-color:#2ee6c8}
+      .vn-head{width:64px!important;height:64px!important;max-width:64px;object-fit:contain;image-rendering:pixelated}
+      .vn-plate{font:700 12px Consolas,monospace;letter-spacing:.18em;color:#75eafa}
+      .vn-line{font-size:16px;line-height:1.45;min-height:2.9em;color:#eaf7fb}
+      .vn-next{color:#99eeff;font-size:12px}
+      .vn-choices{grid-column:1/-1;cursor:default}
+      .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;
+        clip:rect(0 0 0 0);white-space:nowrap}
+      @media(max-width:760px){.vn-box{grid-template-columns:48px minmax(0,1fr)}
+        .vn-head{width:48px!important;height:48px!important;max-width:48px}.vn-line{font-size:15px}}
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1770,6 +1792,7 @@
 
         <div class="cc-hero">
           <div class="cc-mya-wrap">
+            <canvas id="presenceScene" width="480" height="720" aria-hidden="true"></canvas>
             <img class="cc-scene" id="ccScene" src="World/assets/logo-banner.webp" alt="Jero Terminal world" />
             <span class="cc-portrait-stage" id="ccPortraitStage"><img class="cc-portrait" id="ccPortrait" data-sprite="portrait/standing" src="assets/portrait/mya-standing.webp" alt="Mya, living in this system" /></span>
 
@@ -1783,6 +1806,12 @@
             <div class="who">MYA // WORKBENCH — DESKTOP FULL BRANCH</div>
             <div id="ccBrief"><p>Mya: Loading the command center…</p></div>
             <details id="briefMore"><summary>More detail</summary><div id="briefMoreLines"></div></details>
+            <div class="vn-box" id="vnBox" data-state="idle" data-mode="standing" title="Tap to complete line">
+              <img class="vn-head" id="vnHead" src="assets/heads/mya-neutral.webp" alt="" />
+              <div><div class="vn-plate">MYA</div>
+                <div class="vn-line"><span id="vnLine" aria-hidden="true"></span><span class="sr-only" id="vnLineFull" role="status"></span> <span class="vn-next" id="vnNext" hidden>▼</span></div></div>
+              <div class="vn-choices" id="morningHelper"></div>
+            </div>
             <div class="voice-controls">
               <button type="button" class="cc-vox" id="ccVox" aria-pressed="false" disabled>Voice checking</button>
               <button type="button" id="readBriefing" disabled>Read briefing</button>
@@ -1800,7 +1829,7 @@
             </div>
             <div class="cc-out" id="ccOut" role="status"></div>
 
-            <div id="morningHelper"></div>
+            
         <section id="myaHome" aria-label="Mya's home — general autonomy">
           <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
           <div class="meta" id="homeThinking" role="status" style="overflow-wrap:anywhere" hidden></div>
@@ -3224,6 +3253,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           : !voiceConfirmed.tts_always_on ? "Voice is not installed yet."
           : voiceConfirmed.muted ? "Voice output muted." : "Voice output enabled.";
         const display = line => line.replace(/^Voice output (muted|enabled|off)\./,currentVoice);
+        window.__vnSetLine?.(display(lines[0]||""));
         $("ccBrief").replaceChildren(...lines.slice(0, 2).map(line=>el("p",display(line))));
         $("briefMoreLines").replaceChildren(...lines.slice(2).map(line=>el("p",display(line))));
         syncStatusPills(cc);
@@ -4447,13 +4477,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (VoiceWave.speaking) return "speaking";
         if (["check","checking","verify","verifying"].includes(phase) ||
             task === "checking") return "checking";
-        if (ccState.running || ["draft","critique","revise","plan",
+        if (ccState.running || ["draft","critique","revise","plan","reflect","act","observe",
             "planning","thinking"].includes(phase) ||
             ["running","ready"].includes(task)) return "thinking";
         const waiting = (home.queue || [])
           .some(e => e.state === "waiting");
         if (!ccState.queued && !ccState.running && !ccState.pending &&
-            !waiting && (home.enabled || ccState.queued === 0))
+            !waiting && home.enabled && !home.killed)
           return "empty_queue";
         return "idle";
       }
@@ -4511,17 +4541,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const portraits={idle:"assets/portrait/mya-standing.webp",
             thinking:"assets/portrait/mya-listening.webp",
             checking:"assets/portrait/mya-technician.webp",
-            parked:"assets/portrait/mya-portrait-concerned.webp",
+            parked:"assets/portrait/mya-listening.webp",
             speaking:"assets/portrait/mya-explaining.webp",
             alert:"assets/portrait/mya-listening.webp",
             offline:"assets/portrait/mya-standing.webp",
-            error:"assets/portrait/mya-portrait-concerned.webp",
-            empty_queue:"assets/portrait/mya-portrait-neutral.webp"};
+            error:"assets/portrait/mya-listening.webp",
+            empty_queue:"assets/portrait/mya-standing.webp"};
           const portraitSprites={idle:"standing", thinking:"listening",
-            checking:"technician", parked:"portrait-concerned",
+            checking:"technician", parked:"listening",
             speaking:"explaining", alert:"listening",
-            offline:"standing", error:"portrait-concerned",
-            empty_queue:"portrait-neutral"};
+            offline:"standing", error:"listening",
+            empty_queue:"standing"};
           const railLabels={idle:"idle · neutral",
             thinking:"thinking · listening",
             checking:"checking · curious",
@@ -4532,6 +4562,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             error:"error · worried",
             empty_queue:"queue empty · pleased"};
           const head=$("ccMyaHead"), cp=$("ccPortrait");
+          const vnBox=$("vnBox"), vnHead=$("vnHead");
+          if(vnBox){vnBox.dataset.state=st;vnBox.dataset.mode="standing";}
+          if(vnHead)vnHead.src=heads[st];
           // Broken-asset guard: fall back once to the neutral base,
           // never a broken-image icon over the stage.
           for (const img of [head, cp]) {
@@ -4560,6 +4593,39 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         hudSprites?.paint();
         window.__hudLevel?.();
       };
+
+      /* v3.2 dialogue: real briefing line only, hash-keyed typewriter
+         (1.6s poll never restarts same line), tap completes, reduced
+         motion instant, full text accessible from t=0. Choices are the
+         existing helper chips mounted in #morningHelper inside the box:
+         OPEN/DRAFT/PROPOSAL ONLY, never home-approve. */
+      const vn={hash:"",timer:0,full:""};
+      const vnHash=t=>{let h=5381;for(const c of t)h=((h<<5)+h+c.codePointAt(0))>>>0;return h};
+      window.__vnSetLine=text=>{
+        text=String(text||"").replace(/^Mya:\s*/,"").trim(); if(!text)return;
+        const h=vnHash(text); if(h===vn.hash)return; vn.hash=h; vn.full=text;
+        $("vnLineFull").textContent=text; clearInterval(vn.timer);
+        const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches
+          ||document.body.classList.contains("reduced-motion");
+        if(reduced){$("vnLine").textContent=text;$("vnNext").hidden=false;return}
+        let i=0;$("vnLine").textContent="";$("vnNext").hidden=true;
+        vn.timer=setInterval(()=>{i++;$("vnLine").textContent=text.slice(0,i);
+          if(i>=text.length){clearInterval(vn.timer);$("vnNext").hidden=false}},16);
+      };
+      $("vnBox").addEventListener("click",e=>{
+        if(e.target.closest(".vn-choices,button,a,input,select"))return;
+        clearInterval(vn.timer);$("vnLine").textContent=vn.full;$("vnNext").hidden=false;});
+      /* Canvas pixel scene: draw once + on resize, no rAF loop. */
+      window.__drawPresenceScene=()=>{
+        const c=$("presenceScene"); if(!c)return; const x=c.getContext("2d");
+        const w=c.width,h=c.height;x.fillStyle="#04121a";x.fillRect(0,0,w,h);
+        x.strokeStyle="rgba(89,220,233,.14)";x.lineWidth=1;
+        for(let gx=0;gx<=w;gx+=24){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,h);x.stroke()}
+        for(let gy=0;gy<=h;gy+=24){x.beginPath();x.moveTo(0,gy);x.lineTo(w,gy);x.stroke()}
+        x.fillStyle="rgba(46,230,200,.20)";x.fillRect(0,h-72,w,72);
+        x.fillStyle="rgba(117,234,250,.5)";x.fillRect(0,h-74,w,2);};
+      window.__drawPresenceScene();
+      addEventListener("resize",()=>window.__drawPresenceScene());
       setInterval(window.__syncMya,400);
       $("ccEnter").onclick = ccRun;
       const remoteSend = $("remoteSend");

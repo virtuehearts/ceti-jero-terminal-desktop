@@ -179,9 +179,24 @@ class VideoLoaderTests(unittest.TestCase):
             'checking:"assets/heads/mya-curious.webp"', source)
         self.assertIn(
             'alert:"assets/portrait/mya-listening.webp"', source)
+        # v3.2 (Jero 2026-12-31): parked/error/empty are STANDING
+        # full body, never portrait busts.
         self.assertIn(
-            'empty_queue:"assets/portrait/mya-portrait-neutral.webp"',
-            source)
+            'parked:"assets/portrait/mya-listening.webp"', source)
+        self.assertIn(
+            'error:"assets/portrait/mya-listening.webp"', source)
+        self.assertIn(
+            'empty_queue:"assets/portrait/mya-standing.webp"', source)
+        self.assertNotIn(
+            'parked:"assets/portrait/mya-portrait-concerned.webp"', source)
+        # Dialogue delta: canvas scene, hash-keyed typewriter fed by
+        # real briefing, helper chips as choices, no fixture lines,
+        # no home-approve choice path.
+        for token in ('id="presenceScene"', 'id="vnBox"', 'id="vnHead"',
+                      "__vnSetLine", "vnHash", 'data-mode="standing"',
+                      'class="vn-choices" id="morningHelper"'):
+            self.assertIn(token, source, token)
+        self.assertNotIn("I made zero calls", source)
         self.assertIn(
             'empty_queue:"assets/heads/mya-pleased.webp"', source)
         self.assertIn('id="railPortraitLabel"', source)
