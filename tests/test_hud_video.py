@@ -143,6 +143,28 @@ class VideoLoaderTests(unittest.TestCase):
         self.assertTrue(mod._allowed(
             Path("assets/portrait/mya-standing.webp"), ()))
 
+
+    def test_presence_matrix_assets_and_badge(self):
+        source = (ROOT / "index.html").read_text("utf8")
+        for state in ("idle", "thinking", "checking", "parked",
+                      "speaking", "alert", "offline", "error",
+                      "empty_queue"):
+            self.assertIn(f'"{state}"', source, state)
+        # Every per-state static asset is a full literal path (so
+        # app.html inlines it) and exists on disk: no broken stage.
+        import re
+        paths = set(re.findall(
+            r'"(assets/(?:heads|portrait)/mya-[a-z-]+\.webp)"', source))
+        self.assertGreaterEqual(len(paths), 9)
+        for rel in paths:
+            self.assertTrue((ROOT / rel).is_file(), rel)
+        for badge in ('id="railAudio"', 'id="heroAudio"',
+                      "SILENT / FLAT", "TTS LIVE"):
+            self.assertIn(badge, source, badge)
+        # No Neon reference-sheet assets wired into the live HUD.
+        self.assertNotIn("matrix-9state", source)
+        self.assertNotIn("hud-1366x768-ref", source)
+
     @unittest.skipUnless(shutil.which("node"), "Node required for DOM fixture")
     def test_state_machine_dom_fixture(self):
         source = (ROOT / "index.html").read_text("utf8")
@@ -150,6 +172,8 @@ class VideoLoaderTests(unittest.TestCase):
             .split("/* HUD video end */")[0]
         fixture = r"""
 const assert = require('node:assert/strict');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
 class FakeVideo {
   constructor(){ this.dataset={}; this.listeners={}; this.src='';
     this.loop=false; this.paused=true; this.failPlay=false;
@@ -165,7 +189,7 @@ class FakeVideo {
   fire(n){ (this.listeners[n]||[]).forEach(f=>f()); }
 }
 const image={dataset:{sprite:'portrait/standing'}};
-const stage={children:[], append(v){ this.children.push(v); }};
+const stage={children:[], dataset:{}, append(v){ this.children.push(v); }};
 const doc={hidden:false, body:{dataset:{}},
   getElementById:id=>id==='ccPortrait'?image:stage,
   createElement:()=>new FakeVideo(), addEventListener(){}};
@@ -186,18 +210,35 @@ assert.deepEqual([hud.state().phase, v.src, hud.state().on],
 v.fire('ended');
 assert.deepEqual([hud.state().phase, v.src, v.loop],
                  ['loop','data:,s-loop',true]);
-// leave: exit plays, then next emotion loop (no enter clip there)
+// leave: exit plays, then synthetic enter over static, then loop
 hud.setState('speaking');
 assert.deepEqual([hud.state().phase, v.src], ['exit','data:,s-exit']);
 v.fire('ended');
 assert.deepEqual([hud.state().active, hud.state().phase, v.src],
-                 ['portrait/explaining','loop','data:,e-loop']);
-// no exit clip on explaining: direct crossfade to listening enter
+                 ['portrait/explaining','enter','data:,e-loop']);
+await wait(300); assert.equal(hud.state().phase,'loop');
+// no exit clip on explaining: synthetic exit fade, then enter
 hud.setState('thinking');
+assert.equal(hud.state().phase,'exit');
+await wait(320);
 assert.deepEqual([hud.state().phase, v.src], ['enter','data:,l-enter']);
 v.fire('ended'); assert.equal(hud.state().phase,'loop');
+// checking shares the listening loop (static base carries the
+// change); parked exits to static still
+hud.setState('checking');
+assert.deepEqual([hud.state().active, hud.state().phase],
+                 ['portrait/listening','loop']);
+hud.setState('parked');
+assert.equal(hud.state().phase,'exit'); await wait(320);
+assert.deepEqual([hud.state().phase, hud.state().on,
+                  doc.body.dataset.emotionVideo], ['static',false,'0']);
+// offline/error/empty_queue stay static; unknown state too
+for (const st of ['offline','error','empty_queue','bogus']) {
+  hud.setState(st); assert.equal(hud.state().phase,'static', st);
+}
 // missing emotion set: static fallback, video off
 hud.setState('alert');
+await wait(320);
 assert.deepEqual([hud.state().phase, hud.state().on,
                   doc.body.dataset.emotionVideo], ['static',false,'0']);
 // reduced motion / stale / hidden each force static
@@ -215,7 +256,7 @@ v.fire('error'); assert.equal(hud.state().phase,'static');
 hud.paint(); assert.equal(hud.state().phase,'static');
 // head instance: same machine, heads target + state map
 const headImage={dataset:{sprite:'heads/neutral'}};
-const headStage={children:[], append(v){ this.children.push(v); }};
+const headStage={children:[], dataset:{}, append(v){ this.children.push(v); }};
 const headDoc={hidden:false, body:{dataset:{}},
   getElementById:id=>id==='ccMyaHead'?headImage:headStage,
   createElement:()=>new FakeVideo(), addEventListener(){}};
@@ -230,10 +271,17 @@ const head=installEmotionVideo(headPack,()=>false,()=>false,null,headDoc,
            thinking:'listening', alert:'worried'}});
 head.setState('thinking');
 assert.deepEqual([head.state().active, head.state().phase, head.video.src],
-                 ['heads/listening','loop','data:,h-listening']);
+                 ['heads/listening','enter','data:,h-listening']);
+await wait(300); assert.equal(head.state().phase,'loop');
 head.setState('alert');
+assert.equal(head.state().phase,'exit'); await wait(320);
 assert.deepEqual([head.state().active, head.video.src],
                  ['heads/worried','data:,h-worried']);
+await wait(300); assert.equal(head.state().phase,'loop');
+head.setState('parked');
+assert.equal(head.state().phase,'exit'); await wait(320);
+assert.equal(head.state().phase,'static');
+})().catch(e => { console.error(e); process.exit(1); });
 """
         subprocess.run(["node", "-"], input=script + fixture, text=True,
                        check=True, timeout=10)

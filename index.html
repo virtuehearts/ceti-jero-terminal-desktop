@@ -1445,9 +1445,26 @@
         animation:none !important; transform:none !important; }
       /* Emotion video over static portrait; removed when calm/stale. */
       .cc-portrait-stage, .cc-head-stage { position:relative; display:block; }
+      .cc-portrait-stage > img, .cc-head-stage > img {
+        position:relative; z-index:1; }
       .cc-emotion-video { position:absolute; inset:0; width:100%;
-        height:100%; object-fit:contain; object-position:center;
+        height:100%; object-fit:contain; object-position:center; z-index:2;
         pointer-events:none; opacity:0; transition:opacity .24s ease-out; }
+      .presence-audio { display:inline-block; font-size:11px; letter-spacing:.5px;
+        padding:2px 6px; border:1px solid #33505c; color:#93a4bc;
+        background:rgba(7,11,14,.82); }
+      .presence-audio.live { color:#39ff9c; border-color:#39ff9c; }
+      .cc-mya-wrap.checking .cc-portrait, .presence-rail.checking .cc-mya-head {
+        filter:drop-shadow(0 0 10px rgba(127,212,232,.55)); }
+      .cc-mya-wrap.parked .cc-portrait, .presence-rail.parked .cc-mya-head {
+        filter:saturate(.82); }
+      .cc-mya-wrap.offline .cc-portrait, .presence-rail.offline .cc-mya-head {
+        filter:grayscale(.55) brightness(.72); }
+      .cc-mya-wrap.error .cc-portrait, .presence-rail.error .cc-mya-head {
+        filter:drop-shadow(0 0 12px rgba(255,92,92,.6)) saturate(.9); }
+      .presence-rail.error .rail-state { color:#ff8a8a; }
+      .presence-rail.offline .rail-state, .presence-rail.empty_queue .rail-state {
+        color:#93a4bc; }
       .cc-emotion-video.on { opacity:1; }
       .cc-portrait-stage canvas.cc-portrait { position:relative; z-index:2; }
       @media (prefers-reduced-motion:reduce) {
@@ -1604,6 +1621,7 @@
         <span class="cc-head-stage" id="ccHeadStage"><img class="cc-mya-head" id="ccMyaHead" data-sprite="heads/neutral" src="assets/heads/mya-neutral.webp" alt="" /></span>
         <img class="avatar" id="railAvatar" src="assets/portrait/mya-terminal-avatar.webp" alt="Mya" />
         <div class="rail-state" id="railState" role="status">● MYA — connecting</div>
+        <span class="presence-audio" id="railAudio">SILENT / FLAT</span>
         <div class="why" id="aliveLine">alive here · vector memory + render queue on this laptop</div>
         <div class="voice-wave" aria-label="Mya-03 voice waveform">
           <canvas id="railWave" width="220" height="44"></canvas>
@@ -1683,6 +1701,7 @@
 
             <span class="hud-glow" aria-hidden="true"></span>
             <span class="cc-presence" id="ccPresence">● connecting</span>
+            <span class="presence-audio" id="heroAudio">SILENT / FLAT</span>
             <p class="meta" id="aliveLineHome">alive here · vector memory + render queue on this laptop</p>
             <p class="meta art-credit">Artwork produced with a custom model via MGPU</p>
           </div>
@@ -3267,7 +3286,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           {label: loop.phase === "parked" ? "parked — needs review" : "goal · " + loop.phase}
           : home.presence || {};
         if (presence.label) {
-          $("ccPresence").textContent = "● " + presence.label;
+          // ccPresence is owned by __syncMya (9-state matrix); the
+          // home panel must not overwrite it between syncs.
           $("aliveLineHome").textContent =
             "alive here · " + presence.label +
             " · vector memory + render queue on this laptop";
@@ -3975,7 +3995,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         stage.append(video);
         const failed = new Set();
         let desired = image.dataset.sprite || opts.fallback || "portrait/standing";
-        let active = null, phase = "static", generation = 0;
+        let active = null, phase = "static", generation = 0, phaseTimer = 0;
         const clips = key => pack[key]?.clips || null;
         function setOn(on) {
           video.classList.toggle("on", !!on);
@@ -3989,10 +4009,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           onActive?.(!!on);
         }
         function toStatic() {
+          clearTimeout(phaseTimer);
           stage.querySelectorAll?.(".motion-layer.previous").forEach(c=>c.remove());
           stage.previousFrame = null;
           generation++; active = null; phase = "static";
           video.dataset.phase = phase; delete video.dataset.key;
+          if (stage.dataset) stage.dataset.phase = phase;
           try { video.pause(); } catch (e) {}
           setOn(false);
           try { video.removeAttribute("src"); video.load(); } catch (e) {}
@@ -4013,6 +4035,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const gen = ++generation;
           active = key; phase = kind;
           video.dataset.phase = kind; video.dataset.key = key;
+          video.dataset.kind = kind;
+          if (stage.dataset) stage.dataset.phase = kind;
           video.loop = kind === "loop";
           if (video.src !== set[kind]) video.src = set[kind];
           try { video.currentTime = 0; } catch (e) {}
@@ -4024,8 +4048,37 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         function enterDesired() {
           const set = clips(desired);
-          if (!set || failed.has(desired + ":loop")) { toStatic(); return; }
-          if (!start(desired, "enter")) start(desired, "loop");
+          if (!desired || !set || failed.has(desired + ":loop")) {
+            toStatic(); return; }
+          if (start(desired, "enter")) return;
+          if (!start(desired, "loop")) { toStatic(); return; }
+          // Loop-only pack: honest synthetic enter (fade-in over the
+          // static base), then loop. No enter clip is claimed.
+          const gen = generation;
+          phase = "enter"; video.dataset.phase = phase;
+          if (stage.dataset) stage.dataset.phase = phase;
+          clearTimeout(phaseTimer);
+          phaseTimer = setTimeout(() => {
+            if (gen === generation && phase === "enter" &&
+                active === desired) {
+              phase = "loop"; video.dataset.phase = phase;
+              if (stage.dataset) stage.dataset.phase = phase;
+            }
+          }, 240);
+        }
+        function exitToStaticOrNext() {
+          // Parked/offline/error/empty and state changes with no exit
+          // clip: fade the loop out over the static base, then land.
+          const gen = ++generation;
+          phase = "exit"; video.dataset.phase = phase;
+          if (stage.dataset) stage.dataset.phase = phase;
+          setOn(false);
+          clearTimeout(phaseTimer);
+          phaseTimer = setTimeout(() => {
+            if (gen !== generation || phase !== "exit") return;
+            if (desired && desired !== active) enterDesired();
+            else toStatic();
+          }, 260);
         }
         function fail(key, kind, gen) {
           if (gen !== undefined && gen !== generation) return;
@@ -4037,7 +4090,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         for (const ev of ["canplay", "playing"])
           video.addEventListener(ev, () => { if (phase !== "static") setOn(true); });
         video.addEventListener("error", () => {
-          if (active && phase !== "static") fail(active, phase);
+          if (active && phase !== "static") fail(active, video.dataset.kind || phase);
         });
         video.addEventListener("ended", () => {
           if (phase === "enter") start(active, "loop");
@@ -4050,7 +4103,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             return;
           }
           if (phase === "exit") {
-            if (desired === active) start(active, "loop");
+            if (desired && desired === active) {
+              clearTimeout(phaseTimer); start(active, "loop");
+            }
+            return;
+          }
+          if (!desired) {
+            if (active && (phase === "enter" || phase === "loop"))
+              exitToStaticOrNext();
+            else if (phase !== "static") toStatic();
             return;
           }
           if (active === desired && (phase === "enter" || phase === "loop")) return;
@@ -4059,15 +4120,25 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             start(active, "exit");
             return;
           }
+          if (active && (phase === "enter" || phase === "loop")) {
+            exitToStaticOrNext();
+            return;
+          }
           enterDesired();
         }
         if (doc.addEventListener) doc.addEventListener("visibilitychange", paint);
         return {
           paint,
           setKey(key) { desired = key; paint(); },
-          setState(state) { desired = (opts.target || "portrait") + "/" +
-            (opts.states || {idle:"standing", speaking:"explaining",
-              thinking:"listening", alert:"portrait-concerned"})[state];
+          setState(state) {
+            const map = opts.states || {idle:"standing",
+              thinking:"listening", checking:"listening",
+              speaking:"explaining", alert:"portrait-concerned",
+              parked:null, offline:null, error:null, empty_queue:null};
+            const expr = Object.prototype.hasOwnProperty.call(map, state)
+              ? map[state] : null;
+            desired = expr ? (opts.target || "portrait") + "/" + expr : null;
+            if (stage.dataset) stage.dataset.state = state;
             paint(); },
           stop: toStatic,
           state: () => ({desired, active, phase,
@@ -4080,9 +4151,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         let energy=0;
         for(const x of samples) energy+=x*x;
         const rms=Math.sqrt(energy/samples.length);
+        wave.rms=Number.isFinite(rms)?rms:0;
         if(!Number.isFinite(rms)) return 0;
         if(rms < 10**(-45/20)) {
           wave.quietSince ??= now;
+          if (now-wave.quietSince >= 120) wave.rms=0;
           return now-wave.quietSince >= 120 ? 0 : wave.level || 0;
         }
         wave.quietSince=null;
@@ -4188,8 +4261,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           ()=>hudSprites?.paint(), document,
           {image:"ccMyaHead", stage:"ccHeadStage", target:"heads",
            fallback:"heads/neutral",
-           states:{idle:"neutral", speaking:"speaking",
-                   thinking:"listening", alert:"worried"}});
+           states:{idle:"neutral", thinking:"listening",
+                   checking:"listening", speaking:"speaking",
+                   alert:"worried", parked:null, offline:null,
+                   error:null, empty_queue:null}});
         window.__installEmotionVideo = installEmotionVideo;
         hudSprites = installSprites(/*HUD_PACK*/null, calm, hudStale, VoiceWave);
         let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;
@@ -4244,16 +4319,85 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         window.__hudLevel=()=>{
           syncSpeechFace(VoiceWave,calm() || hudStale() || document.hidden);
           root.style.setProperty("--voice-level",
-          String(Math.min(1,VoiceWave.level||0).toFixed(3))); };
+          String(Math.min(1,VoiceWave.level||0).toFixed(3)));
+          // Badge from real analyser RMS only; below threshold the
+          // mouth stays flat and the badge says so.
+          const rms = VoiceWave.speaking && VoiceWave.analyser &&
+            !VoiceWave.muted && VoiceWave.enabled
+            ? (VoiceWave.rms || 0) : 0;
+          const live = rms >= 0.025;
+          const text = live ? "TTS LIVE · " + rms.toFixed(2) + " RMS"
+                            : "SILENT / FLAT";
+          for (const id of ["railAudio", "heroAudio"]) {
+            const badge = document.getElementById(id);
+            if (badge && badge.textContent !== text) {
+              badge.textContent = text;
+              badge.classList.toggle("live", live);
+            }
+          } };
+        // Reduced-motion toggles resume loops without a reload.
+        matchMedia("(prefers-reduced-motion: reduce)")
+          .addEventListener?.("change", () => window.__syncMya?.());
       })();
-      /* Presence rail + portrait follow the same real state as hero */
+      /* Presence rail + portrait follow the same real state as hero.
+         9-state coherence matrix: idle/thinking/checking/speaking/
+         alert loop over the static base; parked exits to static;
+         offline/error/empty_queue are static stills. Mya stays
+         visible in every state; no state swaps in a reference sheet. */
+      const PRESENCE_STATES = ["idle","thinking","checking","parked",
+        "speaking","alert","offline","error","empty_queue"];
+      function derivePresenceState() {
+        if (PRESENCE_STATES.includes(window.__presenceOverride))
+          return window.__presenceOverride;
+        if (!ccState) return "offline";
+        if (PRESENCE_STATES.includes(ccState.presence_state))
+          return ccState.presence_state;
+        const home = ccState.mya_home || {};
+        const loop = home.thinking || {};
+        const phase = String(loop.phase || "").toLowerCase();
+        const task = String(home.task_state || "").toLowerCase();
+        if (ccState.offline || ccState.stale ||
+            performance.now() - lastHudUpdate > 15000) return "offline";
+        if (ccState.error || ["failed","error","provider_failed"]
+            .includes(task)) return "error";
+        if (home.parked_approval || phase === "parked" ||
+            ["approval","review","parked"].includes(task)) return "parked";
+        if (ccState.pending) return "alert";
+        if (VoiceWave.speaking) return "speaking";
+        if (["check","checking","verify","verifying"].includes(phase) ||
+            task === "checking") return "checking";
+        if (ccState.running || ["draft","critique","revise","plan",
+            "planning","thinking"].includes(phase) ||
+            ["running","ready"].includes(task)) return "thinking";
+        const waiting = (home.queue || [])
+          .some(e => e.state === "waiting");
+        if (!ccState.queued && !ccState.running && !ccState.pending &&
+            !waiting && (home.enabled || ccState.queued === 0))
+          return "empty_queue";
+        return "idle";
+      }
+      window.__derivePresenceState = derivePresenceState;
+      // Fixture/debug hook: drive a presence transition on demand.
+      window.__setPresenceState = state => {
+        if (PRESENCE_STATES.includes(state)) {
+          window.__presenceOverride = state; window.__syncMya?.();
+        } };
       window.__syncMya=()=>{
-        if(!ccState)return;
-        const st=ccState.pending?"alert":VoiceWave.speaking?"speaking":
-          ccState.running?"thinking":"idle";
+        const st=derivePresenceState();
         const rail=$("presenceRail"); if(window.__hudGaze)window.__hudGaze();
-        const description=st==="alert"?ccState.pending+(ccState.pending===1?" approval waiting":" approvals waiting"):
-          st==="speaking"?"speaking":st==="thinking"?ccState.running+(ccState.running===1?" job running":" jobs running"):"idle";
+        const descriptions={
+          idle:"idle",
+          thinking:(ccState?.running||1)+((ccState?.running||1)===1?
+            " job running":" jobs running"),
+          checking:"checking receipts",
+          parked:"parked — needs your review",
+          speaking:"speaking",
+          alert:(ccState?.pending||1)+((ccState?.pending||1)===1?
+            " approval waiting":" approvals waiting"),
+          offline:"offline — static still",
+          error:"error — needs attention",
+          empty_queue:"queue empty"};
+        const description=descriptions[st];
         const message="● MYA — "+description;
         if ($("railState").textContent!==message) {
           $("railState").textContent=message;
@@ -4262,19 +4406,52 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if(rail&&rail.dataset.state!==st){
           rail.dataset.state=st;rail.className="presence-rail "+st;
           document.querySelector(".cc-mya-wrap").className="cc-mya-wrap "+st;
-          const heads={idle:"assets/heads/mya-neutral.webp", speaking:"assets/heads/mya-speaking.webp",
-            thinking:"assets/heads/mya-listening.webp", alert:"assets/heads/mya-worried.webp"};
-          $("ccMyaHead").dataset.sprite = "heads/" +
-            ({idle:"neutral", speaking:"speaking", thinking:"listening", alert:"worried"})[st];
-          $("ccPortrait").dataset.sprite = "portrait/" +
-            ({idle:"standing", speaking:"explaining", thinking:"listening", alert:"portrait-concerned"})[st];
-          $("ccMyaHead").src=heads[st];
-          $("ccMyaHead").dataset.state=st;
+          // Full literal paths: app.html() inlines each referenced
+          // asset as a data URI for the desktop window (no base URL).
+          const heads={idle:"assets/heads/mya-neutral.webp",
+            thinking:"assets/heads/mya-listening.webp",
+            checking:"assets/heads/mya-curious.webp",
+            parked:"assets/heads/mya-worried.webp",
+            speaking:"assets/heads/mya-speaking.webp",
+            alert:"assets/heads/mya-worried.webp",
+            offline:"assets/heads/mya-neutral.webp",
+            error:"assets/heads/mya-worried.webp",
+            empty_queue:"assets/heads/mya-neutral.webp"};
+          const headSprites={idle:"neutral", thinking:"listening",
+            checking:"curious", parked:"worried", speaking:"speaking",
+            alert:"worried", offline:"neutral", error:"worried",
+            empty_queue:"neutral"};
           const portraits={idle:"assets/portrait/mya-standing.webp",
-            speaking:"assets/portrait/mya-explaining.webp",
             thinking:"assets/portrait/mya-listening.webp",
-            alert:"assets/portrait/mya-listening.webp"};
-          const cp=$("ccPortrait");if(cp)cp.src=portraits[st];
+            checking:"assets/portrait/mya-technician.webp",
+            parked:"assets/portrait/mya-portrait-concerned.webp",
+            speaking:"assets/portrait/mya-explaining.webp",
+            alert:"assets/portrait/mya-portrait-concerned.webp",
+            offline:"assets/portrait/mya-standing.webp",
+            error:"assets/portrait/mya-portrait-concerned.webp",
+            empty_queue:"assets/portrait/mya-standing.webp"};
+          const portraitSprites={idle:"standing", thinking:"listening",
+            checking:"technician", parked:"portrait-concerned",
+            speaking:"explaining", alert:"portrait-concerned",
+            offline:"standing", error:"portrait-concerned",
+            empty_queue:"standing"};
+          const head=$("ccMyaHead"), cp=$("ccPortrait");
+          // Broken-asset guard: fall back once to the neutral base,
+          // never a broken-image icon over the stage.
+          for (const img of [head, cp]) {
+            if (img && !img.dataset.fallbackWired) {
+              img.dataset.fallbackWired="1";
+              const baseSrc=img.src;  // inlined data URI on desktop
+              img.addEventListener("error",()=>{
+                if (img.src!==baseSrc) img.src=baseSrc; });
+            }
+          }
+          head.dataset.sprite="heads/"+headSprites[st];
+          head.src=heads[st];
+          head.dataset.state=st;
+          if(cp){ cp.dataset.sprite="portrait/"+portraitSprites[st];
+            cp.src=portraits[st];
+            cp.dataset.state=st; }
         }
         hudVideo?.setState(st);
         hudHeadVideo?.setState(st);
