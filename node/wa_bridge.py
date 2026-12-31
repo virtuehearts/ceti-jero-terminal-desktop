@@ -171,8 +171,10 @@ class WhatsAppBridge:
             try:
                 self.proc.stdin.write(json.dumps(obj) + "\n")
                 self.proc.stdin.flush()
+                return True
             except (OSError, ValueError):
                 pass
+        return False
 
     def _reader(self):
         proc = self.proc
@@ -224,19 +226,21 @@ class WhatsAppBridge:
             if reply:
                 self.deliver(reply)
 
-    def deliver(self, reply):
+    def deliver(self, reply, *, stopped=None):
         """Public: send a reply through limiter + bridge (Neon)."""
         delay = self.limiter.delay_before_next()
         if not self.limiter.allow():
             return  # dropped, counted — never burst
         if delay > 0:
             time.sleep(delay)
+        if stopped and stopped():
+            return False
         if reply.get("image"):
-            self._send({"cmd": "sendImage", "to": reply["to"],
+            return self._send({"cmd": "sendImage", "to": reply["to"],
                         "path": str(reply["image"]),
                         "caption": reply.get("text", "")})
         else:
-            self._send({"cmd": "send", "to": reply["to"],
+            return self._send({"cmd": "send", "to": reply["to"],
                         "text": reply.get("text", "")})
 
     def qr_data_uri(self):

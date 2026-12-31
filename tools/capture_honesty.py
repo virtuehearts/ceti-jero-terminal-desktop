@@ -1,6 +1,9 @@
 """Chromium fixture with a real cancelled skill prompt. No Windows proof."""
 import os
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from node.loop import Notifier
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
@@ -27,10 +30,16 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     server, port = serve(app.html())
     try:
         page = browser.new_page(viewport={"width": 1366, "height": 768})
-        page.add_init_script(init_js(fixture_state()))
+        loop = SimpleNamespace(notifier=Notifier(history_path=root / "fixture.sqlite"))
+        def control(value):
+            with patch.object(app, "LOOP", loop):
+                return app.Bridge.notice_switch(None, value)
+        page.expose_function("controlNotices", control)
+        page.add_init_script(init_js(fixture_state()) +
+                             "window.pywebview.api.notice_switch = window.controlNotices;")
         page.goto(f"http://127.0.0.1:{port}/")
         page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
-        page.locator("#ccPortrait").wait_for(state="visible", timeout=7000)
+        page.locator("#ccPortraitStage").wait_for(state="visible", timeout=7000)
         page.evaluate("""([title, text]) => {
             const label = document.createElement('div');
             label.id='fixtureLabel';
@@ -42,7 +51,22 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             preview.textContent=title+'\\n\\n'+text;
             document.body.append(label,preview);
         }""", prompts[0])
-        page.screenshot(path="docs/screenshots/skill-review.png")
+        if not Path("docs/screenshots/skill-review.png").exists():
+            page.screenshot(path="docs/screenshots/skill-review.png")
+        page.evaluate("""() => {
+            document.getElementById('skillPreview').remove();
+            document.getElementById('fixtureLabel').textContent =
+              'FIXTURE / HOME · live switch on temporary storage · no external delivery';
+        }""")
+        page.get_by_role("button", name="Stop loop notices").click(timeout=8000)
+        page.get_by_role("button", name="Resume loop notices").wait_for(timeout=5000)
+        assert loop.notifier.stopped()
+        page.evaluate("""() => {
+            for (let p=document.getElementById("myaHome"); p; p=p.parentElement) p.scrollTop=0;
+        }""")
+        page.wait_for_timeout(400)
+        assert page.locator("#noticeSwitch").bounding_box()["y"] < 710
+        page.screenshot(path="docs/screenshots/notice-stop.png")
     finally:
         server.shutdown()
         server.server_close()

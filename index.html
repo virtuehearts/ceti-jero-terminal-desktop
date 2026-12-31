@@ -1712,6 +1712,10 @@
           <div class="who">MYA'S HOME // GENERAL AUTONOMY <span id="homeFixture" hidden>[fixture]</span></div>
           <div class="meta" id="homeThinking" role="status" style="overflow-wrap:anywhere" hidden></div>
           <div class="meta" id="homePlanner" role="status" style="overflow-wrap:anywhere">Planner · checking…</div>
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px">
+            <button id="noticeSwitch" type="button" disabled style="min-height:44px">Loop notices</button>
+            <span id="noticeState" class="meta" role="alert">Checking notice state…</span>
+          </div>
           <details id="localChoices">
             <summary>Local models · planner, thinking and chat</summary>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 0">
@@ -3195,6 +3199,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         renderSkills(cc.skills || []);
         renderMarketplace(cc);
         renderMyaHome(cc.mya_home);
+        refreshNotices();
         $("myaPresence").textContent =
           (cc.briefing && cc.briefing[1]) ||
           "Mya: I live in this system. Voice always on.";
@@ -3203,6 +3208,26 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       // Mya's home panel: real autonomy state only. Buttons call the
       // desktop Bridge.home; fixture state renders labelled, inert.
       let homeSeq = 0;
+      let noticeBusy = false;
+      async function refreshNotices(stop = null) {
+        if (noticeBusy) return;
+        noticeBusy = true;
+        const button = $("noticeSwitch"), state = $("noticeState");
+        if (stop !== null) button.disabled = true;
+        try {
+          const status = await window.pywebview.api.notice_switch(stop);
+          if (typeof status.stopped !== "boolean") throw Error();
+          button.textContent = status.stopped ? "Resume loop notices" : "Stop loop notices";
+          button.onclick = () => refreshNotices(!status.stopped);
+          button.disabled = false;
+          state.textContent = status.warning || (status.stopped
+            ? "Stopped · check Home for urgent jobs" : "Voice + paired WhatsApp");
+          state.style.color = status.warning || status.stopped ? "#ffcf82" : "";
+        } catch {
+          button.disabled = true;
+          state.textContent = "Notice switch unavailable · check Home";
+        } finally { noticeBusy = false; }
+      }
       $("usePlanner").onchange = () => {
         $("useThinking").disabled = !$("usePlanner").checked;
         if ($("useThinking").disabled) $("useThinking").checked = false;

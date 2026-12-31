@@ -50,6 +50,9 @@ class Notifier:
                  max_per_hour=12, clock=time.time, *, quiet_hours=None, history_path=None):
         self.quiet_hours = quiet_hours
         self.history_path = history_path
+        self._marker = Path(str(history_path) + ".stop") if history_path else None
+        self._stopped = False
+        self.warning = ""
         self._notice_lock = threading.Lock()
         self.voice = voice            # callable(event, text)
         self.whatsapp = whatsapp      # callable(text) -> label/None
@@ -60,48 +63,107 @@ class Notifier:
         self._sent_at = []
         self.history = []
 
+    def stopped(self):
+        if self._stopped:
+            return True
+        if self._marker is not None:
+            try:
+                self._marker.lstat()
+                return True
+            except FileNotFoundError:
+                pass
+            except OSError:
+                self.warning = "Cannot check stop switch. Review urgent jobs in Home."
+                return True
+        return False
+
+    def set_stopped(self, value):
+        if type(value) is not bool:
+            raise ValueError("Choose stop or resume")
+        with self._notice_lock:
+            if value:
+                self._stopped = True
+            if self._marker is not None:
+                if value:
+                    self._marker.parent.mkdir(parents=True, exist_ok=True)
+                    self._marker.touch(exist_ok=True)
+                else:
+                    self._marker.unlink(missing_ok=True)
+            self._stopped = value
+
+    def _reserve_local(self, key, now):
+        self._seen = {k: t for k, t in self._seen.items() if now - t < 86400}
+        if key in self._seen:
+            return "duplicate"
+        self._sent_at = [t for t in self._sent_at if now - t < 3600]
+        if self._sent_at and now - self._sent_at[-1] < self.min_gap:
+            return "rate limited (gap)"
+        if len(self._sent_at) >= self.max_per_hour:
+            return "rate limited (hourly)"
+        self._seen[key] = now
+        self._sent_at.append(now)
+
     def notify(self, event, text, key=None, now=None):
+        from .notice_window import quiet, reserve, release
         if event not in MATERIAL_EVENTS:
             return {"sent": False, "reason": "not material"}
         now = self.clock() if now is None else now
         key = key or f"{event}:{text}"
-        from .notice_window import quiet, reserve
-        if event not in ("approval_needed", "job_failed", "job_review") and quiet(now, self.quiet_hours):
-            return {"sent": False, "reason": "quiet hours"}
-        with self._notice_lock:
-            if self.history_path is not None:
-                reason = reserve(self.history_path, key, now, self.min_gap, self.max_per_hour)
-                if reason:
-                    return {"sent": False, "reason": reason}
-            else:
-                self._seen = {k: t for k, t in self._seen.items() if now - t < 86400}
-                if key in self._seen:
-                    return {"sent": False, "reason": "duplicate"}
-                self._sent_at = [t for t in self._sent_at if now - t < 3600]
-                if self._sent_at and now - self._sent_at[-1] < self.min_gap:
-                    return {"sent": False, "reason": "rate limited (gap)"}
-                if len(self._sent_at) >= self.max_per_hour:
-                    return {"sent": False, "reason": "rate limited (hourly)"}
-                self._seen[key] = now
-                self._sent_at.append(now)
+        urgent = event in ("approval_needed", "job_failed", "job_review")
         record = {"event": event, "text": text, "at": now,
                   "voice": False, "whatsapp": "not paired"}
-        if self.voice is not None:
+        if not urgent and quiet(now, self.quiet_hours):
+            return {"sent": False, "reason": "quiet hours"}
+        with self._notice_lock:
+            if self.stopped():
+                return {"sent": False, "reason": "notices stopped"}
+            persistent = self.history_path is not None
+            if persistent:
+                reason = reserve(self.history_path, key, now, self.min_gap, self.max_per_hour)
+                if reason == "notice history unavailable" and urgent:
+                    self.warning = "Notice storage unavailable. Check urgent jobs in Home."
+                    record["storage_warning"] = self.warning
+                    persistent = False
+                elif reason:
+                    return {"sent": False, "reason": reason}
+            if not persistent:
+                reason = self._reserve_local(key, now)
+                if reason:
+                    return {"sent": False, "reason": reason}
+
+        handed_off = False
+        if self.voice is not None and not self.stopped():
             try:
-                self.voice(event, text)
-                record["voice"] = True
-            except Exception as exc:  # voice failure never blocks loop
-                record["voice_error"] = str(exc)[:120]
-        if self.whatsapp is not None:
+                result = self.voice(event, text)
+                handed_off = (result.get("state") == "queued" if isinstance(result, dict)
+                              else result is not False)
+                record["voice"] = handed_off
+            except Exception:
+                record["voice_error"] = "voice unavailable"
+        if self.whatsapp is not None and not self.stopped():
             try:
                 label = self.whatsapp(text)
                 if label:
                     record["whatsapp"] = label
-            except Exception as exc:
-                record["whatsapp"] = f"error: {str(exc)[:80]}"
-        self.history.append(record)
-        del self.history[:-100]
-        return {"sent": True, **record}
+                    handed_off = True
+            except Exception:
+                record["whatsapp"] = "bridge failed"
+        with self._notice_lock:
+            if not handed_off:
+                record["reason"] = "no channel accepted notice"
+                if urgent:
+                    self.warning = "Urgent notice undelivered. Check approvals and jobs in Home."
+                if persistent:
+                    if not release(self.history_path, key, now):
+                        self.warning = "Notice reservation could not be released. Check Home."
+                elif self._seen.get(key) == now:
+                    self._seen.pop(key)
+                    self._sent_at.remove(now)
+            record["sent"] = handed_off
+            self.history.append(record)
+            del self.history[:-100]
+        return record
+
 
 
 class MemoryWriter:
