@@ -78,7 +78,10 @@ class ThinkingLoop:
             state = deepcopy(retry["thinking"])
         else:
             limit, calls, seconds = getattr(caller, "thinking_limits", (3, 6, 180))
-            state = dict(goal_id=record["goal_id"], limit=limit, iteration=0, calls=0, max_calls=calls,
+            checked = getattr(caller, "self_check", True)
+            if not checked:
+                limit, calls = 1, 1
+            state = dict(self_check=checked, goal_id=record["goal_id"], limit=limit, iteration=0, calls=0, max_calls=calls,
                          mode="local" if caller else "deterministic",
                          deadline=time.time() + min(seconds, record["frozen_caps"]["max_minutes"] * 60),
                          port=getattr(caller, "port", None))
@@ -145,10 +148,13 @@ class ThinkingLoop:
                                     ("latency_ms", "input_tokens", "output_tokens", "parse", "repairs")}
                 self.show(state, self.status["phase"], measured=True)
 
+        checked = state.get("self_check", True)
+        if caller and checked != getattr(caller, "self_check", True):
+            raise Park("Local checking mode changed")
         while state["iteration"] < state["limit"]:
             if time.time() >= state["deadline"]:
                 raise Park("Thinking deadline reached")
-            if caller and state["calls"] + 2 > state["max_calls"]:
+            if caller and state["calls"] + (2 if checked else 1) > state["max_calls"]:
                 raise Park("Model call budget exhausted before draft and check")
             state.pop("metrics", None)
             state.update(iteration=state["iteration"] + 1, confidence=None)
@@ -183,7 +189,7 @@ class ThinkingLoop:
             # A safe goal can still elicit protected instructions inside a
             # syntactically valid payload. Never accept the critic's authority.
             protected = any(gated(json.dumps(s["payload"], ensure_ascii=False)) for s in steps)
-            if caller:
+            if caller and checked:
                 raw = call([dict(role="system", content=CHECK),
                             dict(role="user", content=json.dumps(dict(plan=plan, available_kinds=kinds)))],
                            **route)
@@ -196,7 +202,7 @@ class ThinkingLoop:
             if protected:
                 state.update(protected=True)
                 raise Park("Protected draft requires Jero's review")
-            if caller:
+            if caller and checked:
                 if review["needs_approval"]:
                     raise Park("Self-check requested Jero's approval")
                 if review["confidence"] < .7:

@@ -240,10 +240,10 @@ def start_mya_home(identity, dispatch, scheduler):
     if HOME is not None:
         return HOME
     from node.mya_home import MyaHome
-    from node.model_caller import load_caller
+    from node.home_routes import resolve
     home = MyaHome(
         NODE_ROOT, identity, dispatch=dispatch, voice=_home_voice,
-        model_caller=load_caller(NODE_ROOT),
+        model_caller=resolve(NODE_ROOT, lambda: identity),
         render_queue=_home_render_queue, scheduler=scheduler,
         skills_root=ROOT / "skills", approved_roots=[NODE_ROOT, ROOT],
         gallery_root=WORK)
@@ -2270,6 +2270,8 @@ class Bridge:
         from node.local_chat import Conversation
         self._conversation = Conversation(NODE_ROOT)
         self._spoken_turn = 0
+        from node.home_routes import resolve
+        self._conversation.caller = resolve(NODE_ROOT, load_identity, chat=True)
 
     def conversation(self, command, args):
         """Only the desktop bridge exposes chat. No model tool dispatch."""
@@ -2354,6 +2356,20 @@ class Bridge:
             return runner.status()
         except Exception:
             return dict(error="Writing request refused. Refresh and check identity, caps and active run.")
+
+    def local_settings(self, settings=None):
+        from node.home_routes import apply, history
+        try:
+            if HOME is None:
+                return {"error": "Home unavailable"}
+            if settings is None:
+                rows = history(HOME.root, HOME.identity)
+                if rows:
+                    return rows[-1]["body"]["settings"]
+                return {"legacy": True}
+            return apply(HOME, self._conversation, settings, window.create_confirmation_dialog)
+        except Exception:
+            return {"error": "No change. Check the model, signed file and desktop consent. Finish active work first."}
 
     def home(self, command, args):
         """Mya's home controls. Local owner UI only — deliberately
