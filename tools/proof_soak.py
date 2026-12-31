@@ -1,0 +1,144 @@
+"""Signed scratch queue with synthetic fetches, including two process exits."""
+import os
+import multiprocessing
+from pathlib import Path
+import tempfile
+import time
+
+if __package__:
+    from .proof_common import Refused, run
+    from .proof_live_quality import scratch
+    from .proof_tts_residency import rss
+else:
+    from proof_common import Refused, run
+    from proof_live_quality import scratch
+    from proof_tts_residency import rss
+
+from node.scheduler import make_schedule
+
+LIMIT = 65536
+
+
+def append(path, text):
+    data = path.read_bytes() if path.exists() else b""
+    path.write_bytes((data + text.encode() + b"\n")[-LIMIT:])
+
+
+def leak(samples):
+    # More than 8 MiB/minute sustained, ignoring small allocator fluctuations.
+    if not samples or any(v is None for _, v in samples):
+        return None
+    elapsed = samples[-1][0] - samples[0][0]
+    growth = samples[-1][1] - samples[0][1]
+    return growth > max(32*1048576, elapsed*8*1048576/60)
+
+
+def step(number):
+    return dict(kind="research", payload=dict(goal="research public notes",
+                urls=["https://example.com/"+str(number)]),
+                cost=dict(minutes=1, tool_calls=1, tokens=100))
+
+
+def recovery(root, stage):
+    def fetch(url):
+        number = url.rsplit("/", 1)[-1]
+        append(root/"attempts", number)
+        if number == "1":
+            home.kill()
+        if number == "3":
+            raise RuntimeError("injected provider failure")
+        return "synthetic notes"
+
+    home = scratch(root, fetch)
+    if stage == 1:
+        home.enable()
+        home.enqueue_goal("research two sources", steps=[step(1), step(2)])
+        if home.tick()["status"]["steps"][0]["state"] != "done" or home.tick().get("skipped") != "autonomy stopped":
+            raise Refused("kill-not-honoured")
+    elif stage == 2:
+        if not home.status()["killed"]:
+            raise Refused("stop-lost")
+        home.enable()
+        if home.tick()["status"]["task_state"] != "done":
+            raise Refused("resume-failed")
+        home.enqueue_goal("research uncertain source", steps=[step(3)])
+        if home.tick()["status"]["task_state"] != "provider_failed":
+            raise Refused("fault-not-held")
+    elif home.tick().get("skipped") != "task held":
+        raise Refused("uncertain-replayed")
+    if stage < 3:
+        os._exit(40+stage)
+
+
+def soak(args, m, root):
+    log = root/"ticks.log"
+    m.update(restarts=0, completed=0, parked=0, failed=0, heartbeat_ticks=0,
+             scheduler_ticks=0, workload="synthetic", clock="elapsed" if args.real else "accelerated")
+    if not 1 <= args.seconds <= 86400:
+        raise Refused("duration-out-of-range")
+    for stage in (1, 2):
+        child = multiprocessing.get_context("spawn").Process(target=recovery, args=(root, stage))
+        child.start()
+        child.join(90)
+        if child.is_alive():
+            child.kill()
+            child.join()
+        if child.exitcode != 40+stage:
+            raise Refused("checkpoint-stage-"+str(stage))
+    recovery(root, 3)
+    attempts = (root/"attempts").read_text().splitlines()
+    m["attempts"] = [attempts.count(str(n)) for n in (1, 2, 3)]
+    if attempts != ["1", "2", "3"]:
+        raise Refused("replay-or-missing-step")
+    m.update(restarts=2, completed=2, parked=1, injected_provider_failures=1)
+    work = root/"steady"
+    work.mkdir()
+    home = scratch(work)
+    home.enable()
+    epoch = int(time.time())
+    home.scheduler.add(make_schedule("proof", "interval", {}, every_seconds=60, now=epoch-60))
+    start = time.monotonic()
+    samples = []
+    seconds = args.seconds if args.real else 180
+    elapsed = 0
+    while elapsed < seconds:
+        now = epoch + int(elapsed)
+        m["scheduler_ticks"] += len(home.scheduler.tick(now))
+        if not m["heartbeat_ticks"] % 10:
+            home.enqueue_goal("research notes", steps=[step(4)], key="proof-"+str(m["heartbeat_ticks"]), due_at=now)
+        result = home.tick(now=now)
+        if result.get("goals_heartbeat") is None:
+            raise Refused("missing-heartbeat")
+        if not m["heartbeat_ticks"] % 10:
+            if result["status"]["task_state"] != "done":
+                m["failed"] += 1
+                raise Refused("steady-work-failed")
+            m["completed"] += 1
+        m["heartbeat_ticks"] += 1
+        samples.append((elapsed, rss(os.getpid())))
+        append(log, str(now))
+        if args.real:
+            time.sleep(max(0, min(30, seconds-(time.monotonic()-start))))
+            elapsed = time.monotonic()-start
+        else:
+            elapsed += 30
+    samples.append((elapsed, rss(os.getpid())))
+    values = [v for _, v in samples if v is not None]
+    m.update(seconds=round(elapsed, 2), memory_start=samples[0][1], memory_end=samples[-1][1],
+             memory_peak=max(values, default=None), leak_flag=leak(samples),
+             log_bytes=log.stat().st_size, journal_bytes=sum(p.stat().st_size for p in root.rglob("*.jsonl")))
+    if m["leak_flag"] or m["journal_bytes"] > 32*1024**2 or (args.real and m["leak_flag"] is None):
+        raise Refused("memory-or-journal-budget")
+
+
+def probe(args, m):
+    with tempfile.TemporaryDirectory() as temp:
+        soak(args, m, Path(temp))
+
+
+def main(argv=None):
+    run("soak", probe, argv)
+
+
+if __name__ == "__main__":
+    main()

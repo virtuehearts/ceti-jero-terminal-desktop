@@ -63,3 +63,19 @@ class Proof(unittest.TestCase):
             row = json.loads((Path(temp)/'quality.json').read_text())
             self.assertEqual(row['result'], 'fail')
             self.assertFalse(any(row['metrics']['configured'].values()))
+
+    def test_soak(self):
+        from tools import proof_soak as p
+        self.assertTrue(p.leak([(0, 100), (60, 100_000_000), (120, 200_000_000)]))
+        self.assertFalse(p.leak([(0, 100), (120, 120)]))
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            p.main(['--out', temp])
+            m = self.check_pair('soak', folder)['metrics']
+            self.assertEqual(m['attempts'], [1, 1, 1])
+            self.assertEqual(m['restarts'], 2)
+            self.assertGreater(m['scheduler_ticks'], 0)
+            log = folder/'bounded.log'
+            for _ in range(120):
+                p.append(log, 'x'*1000)
+            self.assertLessEqual(log.stat().st_size, p.LIMIT)
