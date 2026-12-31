@@ -99,6 +99,19 @@ def check(page, width):
     assert js("chatLevel({speaking:true,enabled:true,analyser:{},rms:.024})===0")
     assert js("chatLevel({speaking:true,enabled:true,analyser:{},rms:.025})===.025")
     assert js("chatLevel({speaking:true,enabled:true,rms:.1})===0")
+    send("local model offline — deterministic mode", "Offline fallback.")
+    assert page.get_attribute('#presenceRail','data-state') == 'offline'
+    assert 'No other provider' in page.inner_text('#chatSetup')
+    assert rect('send')['y']+rect('send')['height'] <= page.viewport_size['height']
+    page.screenshot(path=out/f'chat-{width}-offline.png')
+    for state in ('invalid configuration','off'):
+        js("state=>{brainState={state};document.getElementById('route').onchange()}",state)
+        assert page.is_disabled('#send')
+        assert 'Home' in page.inner_text('#chatSetup') and 'Review & save' in page.inner_text('#chatSetup')
+        assert not page.locator('#chatSetup a').count()
+    page.click('#openChatSettings')
+    assert page.is_visible('#useChat')
+    js("go('chat')")
     assert not errors, errors
 
 

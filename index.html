@@ -624,6 +624,8 @@
       }
       #chat .source-line { margin-top:10px }
       .chat-details summary { width:fit-content; cursor:pointer; color:#8ddadc; padding:5px 0 }
+      #chatSetup { color:#ffce85; font:13px/1.45 system-ui; padding:6px 12px }
+      #chatSetup button { margin:2px 0 }
       #chatMeta[data-brain] { color:#92e8f3; overflow-wrap:anywhere; line-height:1.45 }
       #chatMeta[data-brain="offline"] { color:#ffce85 }
       .brain-face { float:left; width:86px; height:94px; object-fit:contain; margin-right:16px }
@@ -2057,6 +2059,11 @@
         <p class="art-credit">Artwork produced with a custom model via MGPU</p>
       </section>
       <section id="chat" hidden>
+        <div id="chatSetup" hidden>
+          <span id="chatReason" role="status"></span>
+          Home → Local models → Chat → installed model → Review &amp; save (signed, loopback only).
+          <button id="openChatSettings">Open Home settings</button>
+        </div>
         <div id="thread" tabindex="0" role="region" aria-label="Conversation"></div>
         <button class="mini" id="jumpLatest" hidden>Jump to latest ↓</button>
         <audio id="audio" hidden controls></audio>
@@ -5593,7 +5600,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         });
         return [...new Set(names)];
       }
+      $("openChatSettings").onclick = () => {
+        go("home");
+        $("localChoices").open = true;
+        $("useChat").focus({preventScroll:true});
+        $("localChoices").scrollIntoView({block:"center"});
+      };
       function brainBadge(data) {
+        const blocked = /^(off$|invalid|bridge unavailable)/.test(data.state);
+        const reason = data.state === "off" ? "Local chat is off."
+          : blocked ? "Local chat blocked: " + data.state + "."
+          : /offline/.test(data.state) ? "Local model unreachable. Deterministic replies only." : "";
+        $("send").disabled = blocked;
+        $("chatSetup").hidden = !reason;
+        $("chatReason").textContent = reason ? reason + " No other provider was contacted." : "";
         const badge = $("chatMeta");
         const name = chatFixture(data) ? "fixture reply — no model"
           : /9b/i.test(data.model) ? "local 9B" : "local";
@@ -5605,6 +5625,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           .filter(Boolean).join(" · ");
       }
       async function converse(question) {
+        if ($("send").disabled) return false;
         busy = brainActive = true;
         activeTurn = null;
         stopRequested = false;
@@ -5647,11 +5668,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
               brainState = data;
               reply.expression = chatExpression(data);
               window.__syncMya?.();
+              const follow = following();
               const detail = brainBadge(data);
               $("status").textContent = data.state;
               if (data.done) {
                 cancelAnimationFrame(frame);
-                const follow = following();
                 if (!reply.stopped) {
                   target = data.text;
                   reveal(true);
@@ -5755,6 +5776,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         oldRoute = route();
         $("send").disabled = route() === "Genesis" && brainState?.state === "off";
         delete $("chatMeta").dataset.brain;
+        $("chatSetup").hidden = true;
         window.__syncMya?.();
         $("agent").disabled = !local() || route() === "Genesis";
         if (route() === "Genesis") {
@@ -6515,11 +6537,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         delete state.messages.Genesis;
         if (api.conversation) {
           brainState = await api.conversation("status", {}).catch(() => ({state:"bridge unavailable"}));
-          if (brainState.state !== "off") {
-            $("route").add(new Option("Mya · local conversation", "Genesis"));
-            $("route").value = "Genesis";
-            $("route").onchange();
-          }
+          $("route").add(new Option("Mya · local conversation", "Genesis"));
+          $("route").value = "Genesis";
+          $("route").onchange();
         }
         $("autoRun").onchange = persist;
         $("cpu").onchange = persist;
