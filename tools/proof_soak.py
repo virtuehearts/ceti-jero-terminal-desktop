@@ -1,6 +1,7 @@
 """Signed scratch queue with synthetic fetches, including two process exits."""
 import os
 import multiprocessing
+import threading
 from pathlib import Path
 import tempfile
 import time
@@ -44,12 +45,27 @@ def recovery(root, stage):
         number = url.rsplit("/", 1)[-1]
         append(root/"attempts", number)
         if number == "1":
-            home.kill()
+            # Kill from another thread, as the SysOp UI does. Calling
+            # kill() inside the handler blocks the worker in its
+            # announce/status path; under load that exceeded the 1s
+            # cancel grace and the step landed cancel_timeout instead
+            # of done (observed on a loaded box, CI idle passed).
+            threading.Thread(target=home.kill, daemon=True).start()
+            deadline = time.monotonic() + 30
+            while not home.status()["killed"]:
+                if time.monotonic() > deadline:
+                    raise Refused("kill-not-persisted")
+                time.sleep(0.02)
         if number == "3":
             raise RuntimeError("injected provider failure")
         return "synthetic notes"
 
-    home = scratch(root, fetch)
+    # Disclosed in the receipt: product default grace is 1s, but a
+    # loaded machine can take seconds to persist the kill flag
+    # (fsync/lock contention), which turned step 1 cancel_timeout
+    # instead of done. The soak proves checkpoint/no-replay, not
+    # grace timing.
+    home = scratch(root, fetch, cancel_grace=15)
     if stage == 1:
         home.enable()
         home.enqueue_goal("research two sources", steps=[step(1), step(2)])
@@ -72,7 +88,7 @@ def recovery(root, stage):
 
 def soak(args, m, root):
     log = root/"ticks.log"
-    m.update(restarts=0, completed=0, parked=0, failed=0, heartbeat_ticks=0,
+    m.update(cancel_grace_seconds=15, restarts=0, completed=0, parked=0, failed=0, heartbeat_ticks=0,
              scheduler_ticks=0, workload="synthetic", clock="elapsed" if args.real else "accelerated")
     if not 1 <= args.seconds <= 86400:
         raise Refused("duration-out-of-range")

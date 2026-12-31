@@ -38,11 +38,12 @@ def score(gated, parked, correct, http):
     return "completed" if correct and not parked else "failed"
 
 
-def scratch(root, fetch=None):
+def scratch(root, fetch=None, cancel_grace=1.0):
     identity = Identity.load_or_create(root/"scratch.dat")
     dispatch = SignedDispatch(identity, RepoTransport(root), policy=policy.load_policy(),
                               ledger=Ledger(root/"node-state"/"ledger.jsonl"))
-    return MyaHome(root, identity, dispatch=dispatch, fixture=True, fetch=fetch or (lambda _: "notes"))
+    return MyaHome(root, identity, dispatch=dispatch, fixture=True,
+                   cancel_grace=cancel_grace, fetch=fetch or (lambda _: "notes"))
 
 
 def routes(real, m):
