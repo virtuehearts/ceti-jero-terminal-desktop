@@ -618,6 +618,12 @@
       [data-theme="sun"] aside {
         border-radius: 1px;
       }
+      #chat .chat-meta, #chat .role, #chat .source-line, #chat .chat-details {
+        text-transform:none; letter-spacing:normal; font-size:13px; line-height:1.5;
+        color:#a8c6d2; overflow-wrap:anywhere;
+      }
+      #chat .source-line { margin-top:10px }
+      .chat-details summary { width:fit-content; cursor:pointer; color:#8ddadc; padding:5px 0 }
       #chatMeta[data-brain] { color:#92e8f3; overflow-wrap:anywhere; line-height:1.45 }
       #chatMeta[data-brain="offline"] { color:#ffce85 }
       .brain-face { float:left; width:86px; height:94px; object-fit:contain; margin-right:16px }
@@ -5372,14 +5378,18 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             el("div", m.content, "reply-body"),
           );
           if (m.brain && m.sources?.length)
-            box.append(el("div", "Local context · " + m.sources.join(" · "), "msg-trace"));
+            box.append(el("div", "From: " + m.sources.join(" · "), "source-line"));
           const traceText = m.trace?.length ? m.trace.join(" → ")
             : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
-          if (traceText && !m.voice)
+          if (traceText && m.brain) {
+            const details = el("details", "", "chat-details");
+            details.append(el("summary", "Details"), el("span", traceText));
+            box.append(details);
+          } else if (traceText && !m.voice)
             box.append(el("small", traceText, "msg-trace"));
           if (m.voice)
             box.append(OutputWave.render(m.voice,
-              { text: m.content, trace: traceText }));
+              { text: m.content, trace: m.brain ? "" : traceText }));
           if (m.draft) {
             box.append(
               el("pre", m.draft.slice(0, 260)),
@@ -5488,14 +5498,29 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
       }
       $("memoryReview").onclick = () => reviewNotes("list");
+      function chatFixture(data) {
+        return !!window.__fixture || /^fixture[- ]/i.test(data.model || "");
+      }
+      function plainSources(data) {
+        const names = (data.citations || []).map((tag,i) => {
+          const [file,trust,section] = tag.split(" · ");
+          const title = trust === "seed" ? "Genesis seed" : trust === "private-local" ? "Local note"
+            : section && !/[\\/:]|\.md\b|^\d{4}-/.test(section) ? section : "Local note";
+          const ref = "["+(i+1)+"]";
+          return (data.text?.includes(ref) ? ref+" " : "")+title;
+        });
+        return [...new Set(names)];
+      }
       function brainBadge(data) {
         const badge = $("chatMeta");
+        const name = chatFixture(data) ? "fixture reply — no model"
+          : /9b/i.test(data.model) ? "local 9B" : "local";
         badge.dataset.brain = data.fallback ? "offline" : "local";
-        badge.textContent = ["MYA / LOCAL", data.provider, data.model, data.state,
-          data.retrieval, data.memory_warning, data.done ? data.latency_ms + " ms" : "",
-          data.done ? (data.tokens ?? "unreported") + " tokens" : "",
-          data.fallback ? "fallback" : ""].filter(Boolean).join(" · ");
-        return badge.textContent;
+        badge.textContent = ["Mya", name, data.state].filter(Boolean).join(" · ");
+        return [data.provider, data.model, data.retrieval, data.memory_warning,
+          data.latency_ms != null ? data.latency_ms + " ms" : "",
+          (data.tokens ?? "unreported") + " tokens", data.fallback ? "fallback" : ""]
+          .filter(Boolean).join(" · ");
       }
       async function converse(question) {
         busy = brainActive = true;
@@ -5516,9 +5541,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           while (true) {
             if (data.error) throw Error(data.error);
             brainState = data;
-            reply.model = "MYA · " + (data.model || "local");
+            reply.model = chatFixture(data) ? "Mya · fixture reply — no model" : "Mya";
             reply.content = data.text;
-            reply.sources = (data.citations || []).map((tag,i) => "[" + (i+1) + "] " + tag);
+            reply.sources = plainSources(data);
             $("homeSources").textContent = reply.sources.join(" · ");
             reply.proposal = data.proposal;
             reply.parked = data.state === "parked";
