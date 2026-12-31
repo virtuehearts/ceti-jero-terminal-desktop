@@ -1,4 +1,5 @@
 """Inert trial measurements. No skill runner, trainer or promotion hook."""
+import html
 import tempfile
 import time
 from pathlib import Path
@@ -29,8 +30,16 @@ def approve(root, name, identity, channel, confirm):
         raise ValueError("Desktop identity required")
     skill = reviewed_skill(root, name)
     digest = skill["sha256"]
-    prompt = ("Review SKILL.md locally before enabling. No actions will run.\n"
-              + name + "\nPermissions: " + ", ".join(skill["permissions"]) + "\nSHA256 " + digest)
+    def preview(value, limit):
+        # A native text dialog. Show control and direction overrides literally.
+        clean = "".join(c if c.isprintable() or c == "\n" else ascii(c)[1:-1]
+                        for c in html.escape(value, quote=False))
+        return clean if len(clean) <= limit else clean[:limit] + "… [truncated — review full SKILL.md]"
+
+    prompt = ("Enable " + name + "? No actions will run.\nSHA256 " + digest
+              + "\nPermissions: " + preview(", ".join(skill["permissions"]), 180)
+              + "\nDescription: " + preview(skill["description"], 240)
+              + "\n\nSkill text (untrusted)\n" + preview(skill["body"], 900))
     if confirm("Jero · enable this skill?", prompt) is not True:
         raise ValueError("Approval cancelled")
     return skills.approve_skill(root, name, identity=identity, expected_digest=digest)

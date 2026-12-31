@@ -141,10 +141,11 @@ def list_skills(root):
     root = Path(root); out = []
     if not root.exists(): return out
     for path in sorted(root.glob("*/SKILL.md")):
-        meta, body = _parse(path.read_text("utf-8"))
+        raw = path.read_bytes()
+        meta, body = _parse(raw.decode("utf-8").replace("\r\n", "\n"))
         name = meta.get("name", path.parent.name)
         prov = _read_provenance(root, path.parent.name)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = hashlib.sha256(raw).hexdigest()
         # Tamper evidence (0.11.11): provenance records the SKILL.md
         # hash at import/approval. A later edit no longer rides the
         # old approval — the skill drops to disabled + unsigned
