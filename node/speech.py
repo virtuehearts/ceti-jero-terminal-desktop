@@ -9,7 +9,9 @@ from concurrent.futures import Future
 
 
 class Resident:
-    def __init__(self, command, timeout=180):
+    def __init__(self, command, timeout=180, *, admission=None):
+        self.admission = admission
+        self.last_budget = None
         self.command = command
         self.timeout = timeout
         self.jobs = queue.Queue(16)
@@ -99,10 +101,16 @@ class Resident:
                     if self.proc and self.proc.poll() is None \
                             and env_key != self._env_key:
                         self._stop()
+                    if self.admission:
+                        cold = self.proc is None or self.proc.poll() is not None
+                        self.last_budget = self.admission(cold)
+                        if self.last_budget.get("allowed") is not True:
+                            raise RuntimeError("Voice held for RAM headroom. Text remains available.")
                     if not self.proc or self.proc.poll() is not None:
                         self._stop()
                         child_env = dict(os.environ)
                         child_env.update(overrides)
+                        child_env["CUDA_VISIBLE_DEVICES"] = ""
                         self.proc = subprocess.Popen(
                             self.command(), stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

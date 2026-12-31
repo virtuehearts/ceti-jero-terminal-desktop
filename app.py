@@ -78,7 +78,13 @@ def _voice_command():
     return [python, "-I", "-u", ROOT / "speak.py"]
 
 
-SPEECH = Resident(_voice_command)
+def _voice_budget(cold):
+    from node.voice_budget import available_mb, decide
+    return decide(available_mb(), cold=cold, rendering=swap_state == "rendering",
+                  model_loaded=bool(loaded_model))
+
+
+SPEECH = Resident(_voice_command, admission=_voice_budget)
 atexit.register(SPEECH.interrupt, close=True)
 atexit.register(lambda: unload())  # no orphan llama-server
 
@@ -107,7 +113,7 @@ _WA = None
 
 def voice_status():
     return dict(VOICE.status(), speaking=bool(SPEECH.playing),
-                playback=SPEECH.last_event)
+                playback=SPEECH.last_event, admission=SPEECH.last_budget)
 
 
 def whatsapp_bridge():
@@ -1897,7 +1903,7 @@ def handle(d):
         if "volume" in d:
             VOICE.set_volume(d["volume"])
         if d.get("interrupt") or (VOICE.muted and not was_muted):
-            VOICE.interrupt(keep_urgent=False)
+            VOICE.interrupt(keep_urgent=not d.get("interrupt"))
             SPEECH.interrupt()
         return voice_status()
     if a == "voiceNext":
