@@ -15,28 +15,43 @@ def check_dom(status):
 def probe():
     import webview
     import app
-    import time
+    from tempfile import TemporaryDirectory
+    from threading import Event
+
+    received = Event()
     result = {}
-    window = webview.create_window("CETI · CI rendering probe", html=app.html(),
-                                   width=1366, height=768)
 
-    def inspect():
-        try:
-            for _ in range(60):
-                state = window.evaluate_js("""(function(){
-                  const face = document.getElementById("ccPortrait");
-                  return {edge: !!window.chrome?.webview,
-                          home: !!document.getElementById("myaHome"),
-                          portrait: !!face?.naturalWidth};
+    class Signals:
+        def report(self, status):
+            result.update(check_dom(status))
+            received.set()
+
+    with TemporaryDirectory() as folder:
+        window = webview.create_window("CETI · CI rendering probe",
+                                       url=app.desktop_url(folder), js_api=Signals(),
+                                       width=1366, height=768)
+
+        def inspect():
+            try:
+                # run_js has no return value. Send observations through the bridge
+                # without using eval or weakening the desktop content policy.
+                window.run_js("""(function probe() {
+                    const face = document.getElementById("ccPortrait");
+                    if (!window.pywebview?.api?.report || !face?.naturalWidth) {
+                        setTimeout(probe, 200);
+                        return;
+                    }
+                    window.pywebview.api.report({
+                        edge: !!window.chrome?.webview,
+                        home: !!document.getElementById("myaHome"),
+                        portrait: face.naturalWidth > 0
+                    });
                 })()""")
-                if isinstance(state, dict) and state.get("portrait"):
-                    result.update(check_dom(state))
-                    return
-                time.sleep(.25)
-        finally:
-            window.destroy()
+                received.wait(20)
+            finally:
+                window.destroy()
 
-    webview.start(inspect, gui="edgechromium", private_mode=True)
+        webview.start(inspect, gui="edgechromium", private_mode=True)
     if not result:
         raise RuntimeError("WebView2 probe failed")
     return result

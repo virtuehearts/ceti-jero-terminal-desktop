@@ -5,6 +5,7 @@
 #   .venv/bin/python app.py --worker
 cryptography==46.0.5
 segno==1.6.6
+tzdata==2025.2
 # Desktop window only (Windows release); worker/headless does not need it.
 pywebview==6.2.1; sys_platform == "win32"
 # Optional addons are NOT here: the optional installers put them in

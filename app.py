@@ -2627,6 +2627,13 @@ class Bridge:
             GATE.release()
 
 
+def desktop_url(directory):
+    """Use a disposable file because WebView2 limits NavigateToString to 2 MiB."""
+    target = Path(directory).resolve() / "desktop.html"
+    target.write_bytes(html().encode("utf8"))
+    return target.as_uri()
+
+
 def html():
     # index.html references real relative asset paths so it also renders
     # standalone (file://, screenshots, preview). The desktop window has
@@ -2910,9 +2917,11 @@ if __name__ == "__main__":
             unload()
             station.shutdown()
         sys.exit()
+    from tempfile import TemporaryDirectory
+    desktop_page = TemporaryDirectory()
     window = webview.create_window(
         "CETI - Jero-terminal",
-        html=html(),
+        url=desktop_url(desktop_page.name),
         js_api=Bridge(),
         width=1220,
         height=810,
@@ -2931,3 +2940,4 @@ if __name__ == "__main__":
                 pass
         unload()
         station.shutdown()
+        desktop_page.cleanup()

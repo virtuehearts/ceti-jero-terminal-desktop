@@ -92,12 +92,29 @@ class Provenance(unittest.TestCase):
         self.assertIn("Beaconwave is green", self.review.pending()["suggestions"])
         self.assertEqual(before, sha256(self.file.read_bytes()).digest())
 
+    def test_pack_with_aliased_temp_root(self):
+        # Model a CI temp path that resolves to a different spelling.
+        original = self.f.root
+        alias = original / ".." / original.name
+        self.assertNotEqual(alias, original)
+        self.assertEqual(alias.resolve(strict=True), original.resolve(strict=True))
+        with patch.object(self.f, "root", alias):
+            self.check_pack_boundary()
+
     def test_pack(self):
+        self.check_pack_boundary()
+
+    def check_pack_boundary(self):
         # CI may itself place temp inside a checkout. Model only its outer
         # boundary. The nested repository marker below is real.
         from pathlib import Path
         exists = Path.exists
-        with patch.object(Path, "exists", lambda p: self.f.root in p.parents and exists(p)):
+        # import_pack resolves paths first (e.g. Windows short temp paths).
+        # Hide only outer checkout markers, never the nested fixture's .git.
+        boundary = self.f.root.resolve(strict=True)
+        outer = {parent / marker for parent in boundary.parents
+                 for marker in (".git", "app.py")}
+        with patch.object(Path, "exists", lambda p: p not in outer and exists(p)):
             self.check_pack()
 
     def check_pack(self):
