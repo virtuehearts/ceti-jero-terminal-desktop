@@ -1,5 +1,6 @@
 """0.11.9: Grok UI audit wins — narrow layout, first run, presence."""
 import pathlib
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -43,9 +44,22 @@ class TestPresenceCoherence(unittest.TestCase):
         self.assertIn("IDLE · READY", HTML)
 
     def test_presence_priority_alert_speaking_thinking(self):
-        self.assertIn('ccState.pending?"alert":VoiceWave.speaking?"speaking"',
-                      HTML)
-        self.assertIn('ccState.running?"thinking":"idle"', HTML)
+        # Exercise the shipped v3.2 function instead of matching old ternaries.
+        start = HTML.index("const PRESENCE_STATES =")
+        end = HTML.index("window.__derivePresenceState =", start)
+        script = HTML[start:end] + """
+          const window = {}, VoiceWave = {speaking:true};
+          const ccState = {pending:1, running:1}, lastHudUpdate = performance.now();
+          console.log(derivePresenceState());
+          ccState.pending = 0;
+          console.log(derivePresenceState());
+          VoiceWave.speaking = false;
+          console.log(derivePresenceState());
+          ccState.running = 0;
+          console.log(derivePresenceState());
+        """
+        states = subprocess.check_output(["node", "-"], input=script, text=True)
+        self.assertEqual(states.splitlines(), ["alert", "speaking", "thinking", "idle"])
 
     def test_music_never_forces_speaking(self):
         # music ducks under voice; no path sets VoiceWave.speaking

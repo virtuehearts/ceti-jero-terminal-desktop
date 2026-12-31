@@ -1,0 +1,14 @@
+@echo off
+setlocal
+cd /d "%~dp0.."
+if not exist "runtime\env\Scripts\python.exe" (
+ echo Run desktop setup first. See docs\LAPTOP-PROOF.md.
+ pause
+ exit /b 1
+)
+echo Real local proof. Keep the proof window focused. Cancel the review after capture.
+echo Default duration is two hours. Close this window to abort.
+"runtime\env\Scripts\python.exe" -s tools\laptop_proof.py --real
+set "result=%errorlevel%"
+pause
+exit /b %result%
