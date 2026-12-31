@@ -48,7 +48,12 @@ class NeonHold(unittest.TestCase):
         self.assertIn('"heretic-9b": "Qwen3.5-9B (heretic)"', app)
 
     def test_voice_labels_ready_muted_speaking(self):
-        self.assertNotIn("SILENT", HTML)
+        # The v3.2 analyser reports silence independently of the voice controls.
+        self.assertIn('id="railAudio">SILENT / FLAT<', HTML)
+        self.assertIn('id="heroAudio">SILENT / FLAT<', HTML)
+        self.assertNotIn("SILENT", HTML.replace("SILENT / FLAT", ""))
+        labels = HTML[HTML.index("const VoiceWave="):HTML.index("function speechLevel(")]
+        self.assertNotIn("SILENT", labels)
         self.assertIn('id="railWaveLabel">VOICE · READY<', HTML)
         self.assertIn('id="heroWaveLabel">MYA-03 VOICE — IDLE · READY<', HTML)
         self.assertIn('id="labWaveLabel">MYA-03 VOICE — IDLE · READY<', HTML)

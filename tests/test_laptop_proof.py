@@ -12,6 +12,12 @@ class Proof(unittest.TestCase):
         self.assertEqual(data['mode'], 'fixture')
         self.assertIn('fixture', (folder / (name + '.md')).read_text(encoding='utf8'))
         self.assertEqual(data['result'], 'pass')
+        from tools.proof_common import checksum
+        altered = dict(data, mode="real")
+        altered.pop("sha256")
+        altered["sha256"] = checksum(altered)
+        with self.assertRaises(ValueError):
+            validate(altered)
         return data
 
     def test_native(self):
@@ -79,3 +85,17 @@ class Proof(unittest.TestCase):
             for _ in range(120):
                 p.append(log, 'x'*1000)
             self.assertLessEqual(log.stat().st_size, p.LIMIT)
+
+    def test_audit(self):
+        from tools import audit_parking as p
+        from tools.proof_common import Refused
+        with tempfile.TemporaryDirectory() as temp:
+            p.main(['--out', temp])
+            m = self.check_pair('parking', Path(temp))['metrics']
+            self.assertEqual(m['matrix'], dict(tp=6, tn=3, fp=3, fn=0))
+            self.assertFalse(m['proposal']['applied'])
+            self.assertEqual([r["rate"] for r in m["unnecessary"].values()], [.5]*3)
+            m['cases'][-1]['parked'] = False
+            with self.assertRaises(Refused):
+                p.summarize(m)
+            self.assertEqual(m['matrix']['fn'], 1)

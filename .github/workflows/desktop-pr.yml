@@ -29,6 +29,7 @@ jobs:
       - run: python tools/proof_tts_residency.py --out fixture-proof
       - run: python tools/proof_live_quality.py --out fixture-proof
       - run: python tools/proof_soak.py --out fixture-proof
+      - run: python tools/audit_parking.py --out fixture-proof
       - uses: actions/upload-artifact@v4
         with:
           name: fixture-proof-${{ matrix.os }}
