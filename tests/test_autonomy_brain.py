@@ -374,7 +374,15 @@ def test_05_kill_mid_step_grace_timeout_lease_honesty_and_desktop_resume(tmp_pat
     assert len(out["active_leases"]) == 1  # Lease held honestly while worker thread is still alive.
 
     # Release worker thread and confirm lease clears once thread exits.
+    journal_released = threading.Event()
+    release = mgr.journal.release_lease
+    def observed_release(key):
+        assert key in mgr.active_leases()
+        release(key)
+        journal_released.set()
+    mgr.journal.release_lease = observed_release
     release_hung.set()
+    assert journal_released.wait(5.0)
     deadline = time.monotonic() + 1.0
     while mgr.active_leases() and time.monotonic() < deadline:
         time.sleep(0.02)

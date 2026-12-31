@@ -373,9 +373,10 @@ class SubAgentManager:
                 for lk in reversed(acquired):
                     lk.release()
                 done_event.set()
+                # Keep the lease visible until the final SQLite write completes.
+                self.journal.release_lease(subagent_id)
                 with self._lease_lock:
                     self._held_leases.discard(subagent_id)
-                self.journal.release_lease(subagent_id)
 
         thread = threading.Thread(target=worker, daemon=True, name=f"subagent-{spec['id']}")
         thread.start()

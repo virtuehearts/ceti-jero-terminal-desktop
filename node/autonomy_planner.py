@@ -556,7 +556,27 @@ def validate_plan(
 
 def _deterministic_plan_dict(goal, *, provider, model, available_kinds):
     """Wrap node.general_autonomy.plan_goal into strict structured plan schema."""
-    raw_steps = plan_goal(goal)
+    # Only explicit, individually addressed reads form independent checkpoints.
+    # Keep free-form instructions together, including negation and quoted text.
+    stages = re.split(r"\s+then\s+", goal.strip(), flags=re.I)
+    if len(stages) > 1 and all(re.fullmatch(r"research\s+https://[^\s<>\x22\x27]+", stage, re.I)
+                               for stage in stages):
+        if len(stages) > MAX_PLAN_STEPS_HARD or "research" not in available_kinds:
+            raise ValueError("Research chain exceeds available steps")
+        raw_steps = []
+        seen = set()
+        for stage in stages:
+            fragment = plan_goal("research " + stage.split(None, 1)[1])
+            if (len(fragment) != 1 or fragment[0]["kind"] != "research"
+                    or len(fragment[0]["payload"].get("urls", [])) != 1):
+                raise ValueError("Ambiguous read stage")
+            url = fragment[0]["payload"]["urls"][0]
+            if url in seen:
+                raise ValueError("Duplicate read stage")
+            seen.add(url)
+            raw_steps.extend(fragment)
+    else:
+        raw_steps = plan_goal(goal)
     allowed = set(available_kinds)
     steps = []
     prev_id = None
