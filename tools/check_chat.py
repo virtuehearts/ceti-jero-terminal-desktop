@@ -77,6 +77,7 @@ def check(page, width):
     assert js("partial.isConnected && document.getElementById('thread').scrollTop<35")
     page.click('#jumpLatest')
     page.screenshot(path=out/f'chat-{width}-streaming.png')
+    assert page.get_attribute("#presenceRail","data-state") == "thinking"
     before = js("partial.textContent")
     assert len(before)>=4000 and (long+' Next.').startswith(before)
     page.click('#stop')
@@ -87,6 +88,17 @@ def check(page, width):
     send(text='Next question.')
     assert 'Next question.' in page.inner_text('.assistant:last-child')
     assert js("document.activeElement.id==='prompt'")
+    assert page.get_attribute('#presenceRail','data-state') == 'idle'
+    send('parked', 'Parked for Jero. Nothing executed.')
+    assert page.get_attribute('#presenceRail','data-state') == 'parked'
+    assert js("document.querySelector('.assistant:last-child img').src===ASSETS.headWorried")
+    page.screenshot(path=out/f'chat-{width}-parked.png')
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_timeout(300)
+    assert not page.locator('#ccHeadStage video.on').count()
+    assert js("chatLevel({speaking:true,enabled:true,analyser:{},rms:.024})===0")
+    assert js("chatLevel({speaking:true,enabled:true,analyser:{},rms:.025})===.025")
+    assert js("chatLevel({speaking:true,enabled:true,rms:.1})===0")
     assert not errors, errors
 
 

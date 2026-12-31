@@ -2705,6 +2705,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (id === "canvas") $("loadGallery")?.click();
         if (id === "studio") $("refresh")?.click();
         document.body.dataset.screen = id;
+        window.__syncMya?.();
         try { helperScreen = id; renderHelper(); } catch (e) {}
         $("n" + id).scrollIntoView({block:"nearest",inline:"nearest"});
         if (id === "world") scene(0);
@@ -4361,6 +4362,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const audio = wave.active?.audio;
         if (!wave.speaking || !wave.analyser || !audio || audio.paused || audio.ended ||
             audio.muted || wave.muted || !audio.volume || audio.readyState < 2) return 0;
+        if (typeof document !== "undefined" && document.body?.dataset.tab === "chat" && !chatLevel(wave)) return 0;
         return wave.level > .26 ? 3 : wave.level > .09 ? 2 : wave.level > .018 ? 1 : 0;
       }
 
@@ -4525,6 +4527,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             !VoiceWave.muted && VoiceWave.enabled
             ? (VoiceWave.rms || 0) : 0;
           const live = rms >= 0.025;
+          if (!window.__presenceOverride && window.__chatPresence?.() && ($("presenceRail").dataset.state === "speaking") !== !!chatLevel(VoiceWave))
+            window.__syncMya?.();
           const text = live ? "TTS LIVE · " + rms.toFixed(2) + " RMS"
                             : "SILENT / FLAT";
           for (const id of ["railAudio", "heroAudio"]) {
@@ -4546,11 +4550,32 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
          Lower/head portrait changes expression + frame + label
          with every state. Mya stays
          visible in every state; no state swaps in a reference sheet. */
+      function chatLevel(wave) {
+        return wave.speaking && wave.enabled && wave.analyser && !wave.muted &&
+          Number.isFinite(wave.rms) && wave.rms >= .025 ? wave.rms : 0;
+      }
+      function chatExpression(data) {
+        if (data?.state === "parked") return "parked";
+        if (data?.fallback || /offline|off$|invalid|unavailable/.test(data?.state)) return "offline";
+        if (data && !data.done && /streaming|connected|retrieving/.test(data.state)) return "thinking";
+        return "idle";
+      }
+      window.__chatPresence = () => {
+        if (document.body.dataset.tab !== "chat" || route() !== "Genesis") return null;
+        if (chatLevel(VoiceWave)) return "speaking";
+        return chatExpression(brainState);
+      };
+      function chatHead(st) {
+        return ({thinking:ASSETS.headListening, parked:ASSETS.headWorried,
+          speaking:ASSETS.headSpeaking, idle:ASSETS.headPleased})[st] || ASSETS.headNeutral;
+      }
       const PRESENCE_STATES = ["idle","thinking","checking","parked",
         "speaking","alert","offline","error","empty_queue"];
       function derivePresenceState() {
         if (PRESENCE_STATES.includes(window.__presenceOverride))
           return window.__presenceOverride;
+        const conversation = window.__chatPresence?.();
+        if (conversation) return conversation;
         if (!ccState) return "offline";
         if (PRESENCE_STATES.includes(ccState.presence_state))
           return ccState.presence_state;
@@ -4599,7 +4624,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           offline:"offline — static still",
           error:"error — needs attention",
           empty_queue:"queue empty"};
-        const description=descriptions[st];
+        const chat = window.__chatPresence?.();
+        const description = chat ? (st === "thinking" ? "Writing a reply" :
+          st === "offline" ? "Local chat offline" : descriptions[st]) : descriptions[st];
+        const face = chat && $("thread").querySelector(".assistant:last-child .brain-face");
+        if (face && face.dataset.expression !== st) {
+          face.src = chatHead(st);
+          face.dataset.expression = st;
+        }
         const message="● MYA — "+description;
         if ($("railState").textContent!==message) {
           $("railState").textContent=message;
@@ -5427,7 +5459,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             const face = document.createElement("img");
             face.className = "brain-face";
             face.alt = "Mya";
-            face.src = $("ccMyaHead").src;
+            face.src = chatHead(m.expression);
+            face.dataset.expression = m.expression || "idle";
             box.append(face);
           }
           const when = m.at ? "   " + new Date(m.at).toLocaleTimeString() : "";
@@ -5586,6 +5619,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (msgs.length >= 40) msgs.splice(0, 2);
           if (data.state !== "withheld") msgs.push({role:"user", content:question, at:Date.now()});
           msgs.push(reply);
+          reply.expression = chatExpression(data);
           reply.model = chatFixture(data) ? "Mya · fixture reply — no model" : "Mya";
           draw();
           const box = thread.lastElementChild, partial = box.querySelector(".reply-body");
@@ -5611,6 +5645,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 reply.stopped = true;
               }
               brainState = data;
+              reply.expression = chatExpression(data);
+              window.__syncMya?.();
               const detail = brainBadge(data);
               $("status").textContent = data.state;
               if (data.done) {
@@ -5647,6 +5683,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (activeTurn) await api.conversation("stop",{id:activeTurn}).catch(()=>{});
           brainState = {state:"bridge unavailable"};
           brainBadge(brainState);
+          window.__syncMya?.();
           notice("Local chat bridge unavailable. No other provider contacted.");
           return false;
         } finally {
@@ -5718,6 +5755,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         oldRoute = route();
         $("send").disabled = route() === "Genesis" && brainState?.state === "off";
         delete $("chatMeta").dataset.brain;
+        window.__syncMya?.();
         $("agent").disabled = !local() || route() === "Genesis";
         if (route() === "Genesis") {
           $("agent").checked = false;
