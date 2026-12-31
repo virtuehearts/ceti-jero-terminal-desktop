@@ -60,7 +60,8 @@ def resolve(root, identity_loader, *, chat=False):
     target = path(root)
     try:
         if not target.is_symlink() and not target.exists():
-            return load_caller(root, chat=chat)
+            legacy = load_caller(root, chat=chat)
+            return InvalidConfig() if chat and legacy is not None else legacy
         config = history(root, identity_loader())[-1]["body"]["settings"]
         return build(root, config)[int(chat)]
     except Exception:

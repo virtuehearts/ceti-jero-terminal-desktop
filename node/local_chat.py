@@ -11,7 +11,7 @@ from .genesis_seed import SEED_LINES
 from .loop import MemoryWriter
 from .recall_lines import lines, rank, citation
 from .memory_review import import_pack
-from .model_caller import LocalCaller, local_response, load_caller
+from .model_caller import LocalCaller, local_response
 from .vector_memory import MODEL_LABEL, VectorMemory, cosine
 
 from .mya_voice import MYA, violation
@@ -168,7 +168,7 @@ class Conversation:
     def __init__(self, root, identity_loader=None):
         self.root = root
         self.identity_loader = identity_loader
-        self.caller = load_caller(root, chat=True)
+        self.caller = None  # Desktop installs the signed route after construction.
         self.history = deque(maxlen=4)
         self.lock = threading.RLock()
         self.current = None
@@ -210,7 +210,8 @@ class Conversation:
                             "I can propose that to Home. Review it before queueing. Nothing executed.")
                 return
             if not isinstance(self.caller, LocalCaller):
-                raise ValueError("Invalid configuration")
+                turn.update(done=True, state="parked", fallback=True, text="Invalid local settings. Nothing sent.")
+                return
             private = ()
             path = os.getenv("CETI_PRIVATE_PACK")
             if path:

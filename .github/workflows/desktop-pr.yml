@@ -79,11 +79,14 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tools/proof_audio_fixture.py
       - run: mkdir proof && CETI_CAPTURE_DIR=proof PYTHONPATH=.:tests python tools/capture_local_chat.py
+      - run: CETI_CAPTURE_DIR=proof PYTHONPATH=.:tests python tools/check_chat.py
       - uses: actions/upload-artifact@v4
         with:
           name: linux-chromium-fixtures
           path: |
             proof/chat-streaming.png
             proof/chat-offline.png
+            proof/chat-1366-*.png
+            proof/chat-390-*.png
           if-no-files-found: error
           retention-days: 7

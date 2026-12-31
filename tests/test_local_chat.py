@@ -90,6 +90,9 @@ class LocalChat(unittest.TestCase):
         self.config.write_text(json.dumps(settings))
         with patch.object(app, "NODE_ROOT", self.root):
             self.bridge = app.Bridge()
+        # Explicit test-only transport for the disposable server's random port.
+        from node.model_caller import load_caller
+        self.bridge._conversation.caller = load_caller(self.root, chat=True)
         return self.bridge
 
     def wait(self, state=None):
@@ -151,6 +154,17 @@ class LocalChat(unittest.TestCase):
         self.code = 307
         self.assertTrue(self.ask("Hello")["fallback"])
         self.assertEqual(len(self.calls), 1)
+
+    def test_unsigned_or_broken_chat_route_parks(self):
+        from node.home_routes import path
+        self.configure()
+        for broken in (False, True):
+            if broken:
+                path(self.root).write_text("[]")
+            with patch.object(app, "NODE_ROOT", self.root), patch.object(app, "load_identity", return_value=None):
+                self.bridge = app.Bridge()
+            self.assertEqual(self.ask("hello")["state"], "parked")
+            self.assertFalse(self.calls)
 
     def test_default_off_and_invalid(self):
         self.assertEqual(Conversation(self.root).status()["state"], "off")
