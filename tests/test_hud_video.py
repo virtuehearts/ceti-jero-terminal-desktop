@@ -169,12 +169,33 @@ class VideoLoaderTests(unittest.TestCase):
         self.assertIn("opacity:0; visibility:hidden", source)
         self.assertIn("transform:scale(1.106)", source)
         self.assertIn("transform:scale(.983)", source)
-        # Checking/alert statics match the arms-crossed loop pose.
+        # Alert static matches the arms-crossed loop pose; checking
+        # is a distinct technician/curious static so the lower
+        # portrait visibly changes from thinking instead of
+        # repeating the listening loop over a curious head.
         self.assertIn(
-            'checking:"assets/portrait/mya-listening.webp"', source)
+            'checking:"assets/portrait/mya-technician.webp"', source)
+        self.assertIn(
+            'checking:"assets/heads/mya-curious.webp"', source)
         self.assertIn(
             'alert:"assets/portrait/mya-listening.webp"', source)
-        self.assertNotIn("mya-technician", source)
+        self.assertIn(
+            'empty_queue:"assets/portrait/mya-portrait-neutral.webp"',
+            source)
+        self.assertIn(
+            'empty_queue:"assets/heads/mya-pleased.webp"', source)
+        self.assertIn('id="railPortraitLabel"', source)
+        self.assertIn('checking:"checking · curious"', source)
+        self.assertIn('empty_queue:"queue empty · pleased"', source)
+        # Checking must not be covered by the listening loop on
+        # either stage; its static expression is the proof.
+        self.assertIn('checking:null, speaking:"explaining"', source)
+        self.assertIn('checking:null, speaking:"speaking"', source)
+        # New literal assets are inlined for the desktop window.
+        app_source = (ROOT / "app.py").read_text("utf8")
+        self.assertIn('"assets/heads/mya-pleased.webp"', app_source)
+        self.assertIn(
+            '"assets/portrait/mya-portrait-neutral.webp"', app_source)
         # No Neon reference-sheet assets wired into the live HUD.
         self.assertNotIn("matrix-9state", source)
         self.assertNotIn("hud-1366x768-ref", source)

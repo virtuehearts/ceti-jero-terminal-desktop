@@ -1454,17 +1454,61 @@
         padding:2px 6px; border:1px solid #33505c; color:#93a4bc;
         background:rgba(7,11,14,.82); }
       .presence-audio.live { color:#39ff9c; border-color:#39ff9c; }
+      /* Lower/head portrait signature: expression asset + frame +
+         filter change together, so repeated base poses (worried,
+         neutral) still read as different states at a glance. */
+      #ccHeadStage { border:1px solid #33505c; background:#0a1a22;
+        transition:border-color .2s ease, background .2s ease; }
+      .rail-portrait-label { font-size:11px; letter-spacing:1px;
+        margin-top:4px; color:#9fe8ff; text-transform:uppercase; }
+      .presence-rail.idle #ccHeadStage { border-color:#33505c; }
+      .presence-rail.thinking #ccHeadStage { border-color:#ffb347;
+        background:#211a0d; }
+      .presence-rail.checking #ccHeadStage { border-color:#7fd4e8;
+        background:#0a2230; }
+      .presence-rail.parked #ccHeadStage { border-color:#d8a24a;
+        background:#241b0c; }
+      .presence-rail.speaking #ccHeadStage { border-color:#39ff9c;
+        background:#0a2418; }
+      .presence-rail.alert #ccHeadStage { border-color:#ffcf5c;
+        background:#2a1d08; }
+      .presence-rail.offline #ccHeadStage { border-color:#4a5a66;
+        background:#11181d; }
+      .presence-rail.error #ccHeadStage { border-color:#ff5c5c;
+        background:#2a0f12; }
+      .presence-rail.empty_queue #ccHeadStage { border-color:#39d6c0;
+        background:#0a2422; }
+      .cc-mya-wrap.thinking .cc-portrait,
+      .presence-rail.thinking .cc-mya-head,
+      .presence-rail.thinking #ccHeadStage .cc-emotion-video {
+        filter:drop-shadow(0 0 10px rgba(255,179,71,.55)); }
       .cc-mya-wrap.checking .cc-portrait, .presence-rail.checking .cc-mya-head {
-        filter:drop-shadow(0 0 10px rgba(127,212,232,.55)); }
+        filter:drop-shadow(0 0 10px rgba(127,212,232,.65)) saturate(1.08); }
       .cc-mya-wrap.parked .cc-portrait, .presence-rail.parked .cc-mya-head {
-        filter:saturate(.82); }
+        filter:saturate(.78) brightness(.94); }
+      .cc-mya-wrap.speaking .cc-portrait,
+      .presence-rail.speaking .cc-mya-head,
+      .presence-rail.speaking #ccHeadStage .cc-emotion-video {
+        filter:drop-shadow(0 0 10px rgba(57,255,156,.5)); }
+      .cc-mya-wrap.alert .cc-portrait,
+      .presence-rail.alert .cc-mya-head,
+      .presence-rail.alert #ccHeadStage .cc-emotion-video {
+        filter:drop-shadow(0 0 12px rgba(255,207,92,.7)) saturate(1.1); }
       .cc-mya-wrap.offline .cc-portrait, .presence-rail.offline .cc-mya-head {
-        filter:grayscale(.55) brightness(.72); }
+        filter:grayscale(.75) brightness(.68); }
       .cc-mya-wrap.error .cc-portrait, .presence-rail.error .cc-mya-head {
-        filter:drop-shadow(0 0 12px rgba(255,92,92,.6)) saturate(.9); }
-      .presence-rail.error .rail-state { color:#ff8a8a; }
-      .presence-rail.offline .rail-state, .presence-rail.empty_queue .rail-state {
-        color:#93a4bc; }
+        filter:drop-shadow(0 0 12px rgba(255,92,92,.75)) saturate(.95); }
+      .cc-mya-wrap.empty_queue .cc-portrait,
+      .presence-rail.empty_queue .cc-mya-head {
+        filter:drop-shadow(0 0 10px rgba(57,214,192,.45)) saturate(1.05); }
+      .presence-rail.error .rail-state,
+      .presence-rail.error .rail-portrait-label { color:#ff8a8a; }
+      .presence-rail.offline .rail-state,
+      .presence-rail.offline .rail-portrait-label { color:#93a4bc; }
+      .presence-rail.empty_queue .rail-state,
+      .presence-rail.empty_queue .rail-portrait-label { color:#39d6c0; }
+      .presence-rail.alert .rail-portrait-label { color:#ffcf5c; }
+      .presence-rail.parked .rail-portrait-label { color:#d8a24a; }
       .cc-emotion-video.on { opacity:1; }
       .cc-portrait-stage canvas.cc-portrait { position:relative; z-index:2; }
       @media (prefers-reduced-motion:reduce) {
@@ -1647,7 +1691,8 @@
       <nav id="nav" aria-label="Workstations"></nav>
       <div class="vents"></div>
       <div class="presence-rail" id="presenceRail">
-        <span class="cc-head-stage" id="ccHeadStage"><img class="cc-mya-head" id="ccMyaHead" data-sprite="heads/neutral" src="assets/heads/mya-neutral.webp" alt="" /></span>
+        <span class="cc-head-stage" id="ccHeadStage" data-state="idle"><img class="cc-mya-head" id="ccMyaHead" data-sprite="heads/neutral" data-state="idle" src="assets/heads/mya-neutral.webp" alt="" /></span>
+        <div class="rail-portrait-label" id="railPortraitLabel">idle · neutral</div>
         <img class="avatar" id="railAvatar" src="assets/portrait/mya-terminal-avatar.webp" alt="Mya" />
         <div class="rail-state" id="railState" role="status">● MYA — connecting</div>
         <span class="presence-audio" id="railAudio">SILENT / FLAT</span>
@@ -4285,13 +4330,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           performance.now()-lastHudUpdate > 5000;
         const videoPack = /*HUD_VIDEO_PACK*/null;
         hudVideo = installEmotionVideo(videoPack, calm, hudStale,
-          ()=>hudSprites?.paint());
+          ()=>hudSprites?.paint(), document,
+          {states:{idle:"standing", thinking:"listening",
+                   checking:null, speaking:"explaining",
+                   alert:"portrait-concerned", parked:null,
+                   offline:null, error:null, empty_queue:null}});
         hudHeadVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
           {image:"ccMyaHead", stage:"ccHeadStage", target:"heads",
            fallback:"heads/neutral",
            states:{idle:"neutral", thinking:"listening",
-                   checking:"listening", speaking:"speaking",
+                   checking:null, speaking:"speaking",
                    alert:"worried", parked:null, offline:null,
                    error:null, empty_queue:null}});
         window.__installEmotionVideo = installEmotionVideo;
@@ -4369,9 +4418,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           .addEventListener?.("change", () => window.__syncMya?.());
       })();
       /* Presence rail + portrait follow the same real state as hero.
-         9-state coherence matrix: idle/thinking/checking/speaking/
-         alert loop over the static base; parked exits to static;
-         offline/error/empty_queue are static stills. Mya stays
+         9-state coherence matrix: idle/thinking/speaking/alert
+         loop; checking is a technician/curious static (no curious
+         loop exists, so listening must not cover it); parked exits
+         to static; offline/error/empty_queue are static stills.
+         Lower/head portrait changes expression + frame + label
+         with every state. Mya stays
          visible in every state; no state swaps in a reference sheet. */
       const PRESENCE_STATES = ["idle","thinking","checking","parked",
         "speaking","alert","offline","error","empty_queue"];
@@ -4445,28 +4497,40 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             alert:"assets/heads/mya-worried.webp",
             offline:"assets/heads/mya-neutral.webp",
             error:"assets/heads/mya-worried.webp",
-            empty_queue:"assets/heads/mya-neutral.webp"};
+            empty_queue:"assets/heads/mya-pleased.webp"};
           const headSprites={idle:"neutral", thinking:"listening",
             checking:"curious", parked:"worried", speaking:"speaking",
             alert:"worried", offline:"neutral", error:"worried",
-            empty_queue:"neutral"};
+            empty_queue:"pleased"};
           // Loop-state statics match the loop pose exactly
-          // (checking/alert share the arms-crossed listening
-          // figure); a mismatched static ghosts around the loop.
+          // (alert shares the arms-crossed listening figure);
+          // checking/empty are distinct statics, so the lower
+          // portrait visibly changes instead of repeating the
+          // thinking/idle pose. A mismatched static under an
+          // opaque loop would ghost around it.
           const portraits={idle:"assets/portrait/mya-standing.webp",
             thinking:"assets/portrait/mya-listening.webp",
-            checking:"assets/portrait/mya-listening.webp",
+            checking:"assets/portrait/mya-technician.webp",
             parked:"assets/portrait/mya-portrait-concerned.webp",
             speaking:"assets/portrait/mya-explaining.webp",
             alert:"assets/portrait/mya-listening.webp",
             offline:"assets/portrait/mya-standing.webp",
             error:"assets/portrait/mya-portrait-concerned.webp",
-            empty_queue:"assets/portrait/mya-standing.webp"};
+            empty_queue:"assets/portrait/mya-portrait-neutral.webp"};
           const portraitSprites={idle:"standing", thinking:"listening",
-            checking:"listening", parked:"portrait-concerned",
+            checking:"technician", parked:"portrait-concerned",
             speaking:"explaining", alert:"listening",
             offline:"standing", error:"portrait-concerned",
-            empty_queue:"standing"};
+            empty_queue:"portrait-neutral"};
+          const railLabels={idle:"idle · neutral",
+            thinking:"thinking · listening",
+            checking:"checking · curious",
+            parked:"parked · worried",
+            speaking:"speaking · explaining",
+            alert:"alert · worried",
+            offline:"offline · neutral still",
+            error:"error · worried",
+            empty_queue:"queue empty · pleased"};
           const head=$("ccMyaHead"), cp=$("ccPortrait");
           // Broken-asset guard: fall back once to the neutral base,
           // never a broken-image icon over the stage.
@@ -4481,6 +4545,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           head.dataset.sprite="heads/"+headSprites[st];
           head.src=heads[st];
           head.dataset.state=st;
+          head.alt="Mya — "+railLabels[st];
+          const headStage=$("ccHeadStage");
+          if(headStage) headStage.dataset.state=st;
+          const railLabel=$("railPortraitLabel");
+          if(railLabel) railLabel.textContent=railLabels[st];
           if(cp){ cp.dataset.sprite="portrait/"+portraitSprites[st];
             cp.src=portraits[st];
             cp.dataset.state=st; }

@@ -2651,12 +2651,14 @@ def html():
         "assets/heads/mya-speaking.webp",
         "assets/heads/mya-curious.webp",
         "assets/heads/mya-worried.webp",
+        "assets/heads/mya-pleased.webp",
         "assets/portrait/mya-standing.webp",
         "assets/portrait/mya-explaining.webp",
         "assets/portrait/mya-listening.webp",
         "assets/portrait/mya-technician.webp",
         "assets/portrait/mya-terminal-avatar.webp",
         "assets/portrait/mya-portrait-concerned.webp",
+        "assets/portrait/mya-portrait-neutral.webp",
     ):
         try:
             page = page.replace(rel, inline(ROOT / rel, "image/webp"))
