@@ -161,6 +161,20 @@ class VideoLoaderTests(unittest.TestCase):
         for badge in ('id="railAudio"', 'id="heroAudio"',
                       "SILENT / FLAT", "TTS LIVE"):
             self.assertIn(badge, source, badge)
+        # No ghosting: static crossfades out and stays hidden
+        # under an opaque loop (360x640 clip vs 450x720 static
+        # padding otherwise shows a second tiara/hair/arms), and
+        # the loop is scaled to the static character box.
+        self.assertIn("#ccPortraitStage.clip-ready > img", source)
+        self.assertIn("opacity:0; visibility:hidden", source)
+        self.assertIn("transform:scale(1.106)", source)
+        self.assertIn("transform:scale(.983)", source)
+        # Checking/alert statics match the arms-crossed loop pose.
+        self.assertIn(
+            'checking:"assets/portrait/mya-listening.webp"', source)
+        self.assertIn(
+            'alert:"assets/portrait/mya-listening.webp"', source)
+        self.assertNotIn("mya-technician", source)
         # No Neon reference-sheet assets wired into the live HUD.
         self.assertNotIn("matrix-9state", source)
         self.assertNotIn("hud-1366x768-ref", source)
@@ -223,8 +237,8 @@ assert.equal(hud.state().phase,'exit');
 await wait(320);
 assert.deepEqual([hud.state().phase, v.src], ['enter','data:,l-enter']);
 v.fire('ended'); assert.equal(hud.state().phase,'loop');
-// checking shares the listening loop (static base carries the
-// change); parked exits to static still
+// checking shares the listening loop and its matching static;
+// parked exits to static still
 hud.setState('checking');
 assert.deepEqual([hud.state().active, hud.state().phase],
                  ['portrait/listening','loop']);

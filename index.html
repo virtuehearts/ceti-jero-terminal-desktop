@@ -1573,7 +1573,36 @@
       #railAvatar { display:none !important }
       #ccPortraitStage, #ccHeadStage { isolation:isolate; line-height:0; min-width:0 }
       #ccPortraitStage img, #ccHeadStage img { display:block; margin:auto; animation:none!important; transform:none!important }
-      .clip-ready > img, .clip-ready > .hud-sprite { visibility:hidden }
+      /* No ghosting: loop clips are 360x640 (portrait) / 480x480
+         (heads) while statics are 450x720 / 256x256 with different
+         internal padding, so a static left visible under the loop
+         peeks out as a second tiara/hair mass/arms/shoes. The
+         static crossfades OUT as the loop fades in and stays
+         hidden while the loop is opaque; it returns only on
+         exit/static (delayed, so exit is not a double exposure)
+         or if the clip fails. Scale registers the loop character
+         box onto the static character box (portrait char height
+         550/640 vs 684/720 -> x1.106 about centre; heads
+         450/480 vs 236/256 -> x0.983). */
+      #ccPortraitStage > img, #ccHeadStage > img,
+      #ccPortraitStage > .hud-sprite, #ccHeadStage > .hud-sprite {
+        opacity:1; visibility:visible;
+        transition:opacity .18s ease, visibility 0s; }
+      #ccPortraitStage.clip-ready > img,
+      #ccHeadStage.clip-ready > img,
+      #ccPortraitStage.clip-ready > .hud-sprite,
+      #ccHeadStage.clip-ready > .hud-sprite {
+        opacity:0; visibility:hidden;
+        transition:opacity .18s ease, visibility 0s .18s; }
+      #ccPortraitStage[data-phase="exit"] > img,
+      #ccHeadStage[data-phase="exit"] > img {
+        transition:opacity .18s ease .14s, visibility 0s; }
+      #ccPortraitStage .cc-emotion-video,
+      #ccPortraitStage .motion-layer {
+        transform:scale(1.106); transform-origin:50% 50%; }
+      #ccHeadStage .cc-emotion-video,
+      #ccHeadStage .motion-layer {
+        transform:scale(.983); transform-origin:50% 50%; }
       .cc-emotion-video, .motion-layer { image-rendering:pixelated; z-index:3 }
       .motion-layer { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; z-index:4 }
       .motion-layer.previous { z-index:5 }
@@ -4421,18 +4450,21 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             checking:"curious", parked:"worried", speaking:"speaking",
             alert:"worried", offline:"neutral", error:"worried",
             empty_queue:"neutral"};
+          // Loop-state statics match the loop pose exactly
+          // (checking/alert share the arms-crossed listening
+          // figure); a mismatched static ghosts around the loop.
           const portraits={idle:"assets/portrait/mya-standing.webp",
             thinking:"assets/portrait/mya-listening.webp",
-            checking:"assets/portrait/mya-technician.webp",
+            checking:"assets/portrait/mya-listening.webp",
             parked:"assets/portrait/mya-portrait-concerned.webp",
             speaking:"assets/portrait/mya-explaining.webp",
-            alert:"assets/portrait/mya-portrait-concerned.webp",
+            alert:"assets/portrait/mya-listening.webp",
             offline:"assets/portrait/mya-standing.webp",
             error:"assets/portrait/mya-portrait-concerned.webp",
             empty_queue:"assets/portrait/mya-standing.webp"};
           const portraitSprites={idle:"standing", thinking:"listening",
-            checking:"technician", parked:"portrait-concerned",
-            speaking:"explaining", alert:"portrait-concerned",
+            checking:"listening", parked:"portrait-concerned",
+            speaking:"explaining", alert:"listening",
             offline:"standing", error:"portrait-concerned",
             empty_queue:"standing"};
           const head=$("ccMyaHead"), cp=$("ccPortrait");
