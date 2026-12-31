@@ -35,7 +35,7 @@ def capture(browser, port, case):
         """)
         page.goto(f"http://127.0.0.1:{port}/")
         page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
-        page.wait_for_function('document.querySelector("#route").value==="Genesis"')
+        page.wait_for_function('()=>document.querySelector("#route").value==="Genesis"')
         page.click("#nchat")
 
         def send(text, expected):
@@ -54,10 +54,10 @@ def capture(browser, port, case):
             document.body.appendChild(d);
         }""")
         print(page.locator("#chatMeta").inner_text())
-        page.screenshot(path=ROOT / "docs/screenshots" / f"chat-{case}.png")
+        page.screenshot(path=Path(os.getenv("CETI_CAPTURE_DIR", ROOT / "docs/screenshots")) / f"chat-{case}.png")
         if case == "streaming":
             page.click("#stop")
-            page.wait_for_function('document.querySelector("#chatMeta").textContent.includes("stopped")')
+            page.wait_for_function('()=>document.querySelector("#chatMeta").textContent.includes("stopped")')
             assert fixture.disconnect.wait(2)
         send("publish this", "parked")
         send("research CETI", "proposed")
