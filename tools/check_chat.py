@@ -2,7 +2,6 @@
 from pathlib import Path
 import os
 import re
-from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 from capture_fixture import fixture_state, init_js, serve
@@ -33,7 +32,7 @@ def check(page, width):
 
     def send(status='online', text='Project notes.', done=True):
         js("""([state,text,done])=>window.response={...sample,id:1,state,text,done,tokens:8,
-            latency_ms:20,retrieval:'fts-fallback',citations:['Genesis:1 · seed','memory/file.md:2 · curated · Project notes']}""",
+            latency_ms:20,retrieval:'fts-fallback',citations:text!=='Project notes.'?[]:['Genesis:1 · seed','memory/file.md:2 · curated · Project notes']}""",
            [status, text, done])
         page.fill('#prompt', 'What is in the notes?')
         page.click('#send')
@@ -41,7 +40,14 @@ def check(page, width):
 
     send()
     out = Path(os.environ.get('CETI_CAPTURE_DIR', '../shots'))
-    page.screenshot(path=out/f'chat-{width}-collapsed.png')
+    def shot(name):
+        page.wait_for_timeout(220)
+        assert js("document.body.scrollWidth<=innerWidth && thread.scrollWidth<=thread.clientWidth")
+        assert js("Array.from(document.images).filter(i=>i.getAttribute('src')).every(i=>i.complete && i.naturalWidth)")
+        assert js("document.getElementById('send').getBoundingClientRect().bottom<=innerHeight")
+        page.screenshot(path=out/f'chat-{width}-{name}.png')
+
+    shot("collapsed")
     badge = page.inner_text('#chatMeta')
     print(badge, errors, flush=True)
     assert 'fixture reply — no model' in badge
@@ -76,7 +82,7 @@ def check(page, width):
     page.wait_for_timeout(160)
     assert js("partial.isConnected && document.getElementById('thread').scrollTop<35")
     page.click('#jumpLatest')
-    page.screenshot(path=out/f'chat-{width}-streaming.png')
+    shot("streaming")
     assert page.get_attribute("#presenceRail","data-state") == "thinking"
     before = js("partial.textContent")
     assert len(before)>=4000 and (long+' Next.').startswith(before)
@@ -92,7 +98,7 @@ def check(page, width):
     send('parked', 'Parked for Jero. Nothing executed.')
     assert page.get_attribute('#presenceRail','data-state') == 'parked'
     assert js("document.querySelector('.assistant:last-child img').src===ASSETS.headWorried")
-    page.screenshot(path=out/f'chat-{width}-parked.png')
+    shot("parked")
     page.emulate_media(reduced_motion='reduce')
     page.wait_for_timeout(300)
     assert not page.locator('#ccHeadStage video.on').count()
@@ -103,7 +109,7 @@ def check(page, width):
     assert page.get_attribute('#presenceRail','data-state') == 'offline'
     assert 'No other provider' in page.inner_text('#chatSetup')
     assert rect('send')['y']+rect('send')['height'] <= page.viewport_size['height']
-    page.screenshot(path=out/f'chat-{width}-offline.png')
+    shot("offline")
     for state in ('invalid configuration','off'):
         js("state=>{brainState={state};document.getElementById('route').onchange()}",state)
         assert page.is_disabled('#send')
@@ -112,6 +118,22 @@ def check(page, width):
     page.click('#openChatSettings')
     assert page.is_visible('#useChat')
     js("go('chat')")
+    js("syncVoice({tts_always_on:false,muted:false})")
+    assert "Voice unavailable — text only" in page.inner_text("#chatVoice")
+    js("syncVoice({tts_always_on:true,muted:true})")
+    assert "muted" in page.inner_text("#chatVoice")
+    js("syncVoice({tts_always_on:true,muted:false})")
+    assert "Voice on" in page.inner_text("#chatVoice")
+    js("updateChatVoice({speaking:true,enabled:true,analyser:{},rms:.125})")
+    assert "Fixture audio · Speaking · RMS" in page.inner_text("#chatVoice")
+    js("updateChatVoice({speaking:true,enabled:true,analyser:{},rms:0})")
+    assert "Speaking" not in page.inner_text("#chatVoice")
+    js("brainState=sample;document.getElementById('route').onchange()")
+    js("window.startEpoch=voiceEpoch;window.pywebview.api.execute=async a=>{if(a.interrupt)window.wasCut=true;return {}};true")
+    send("streaming","Still writing.",False)
+    page.click("#chatCut")
+    assert js("voiceEpoch===startEpoch+1 && window.wasCut && brainActive")
+    page.click("#stop")
     assert not errors, errors
 
 
