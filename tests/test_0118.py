@@ -20,9 +20,23 @@ class TestUiAssets(unittest.TestCase):
 
     def test_hero_scene_has_src_and_fallback(self):
         html = (ROOT / "index.html").read_text("utf8")
-        self.assertIn('id="ccScene" src="World/assets/logo-banner.webp"', html)
+        # Single-literal assets: img carries data-asset, ASSETS map
+        # holds the one path app.html() inlines (page-size guard).
+        self.assertIn('id="ccScene" data-asset="logoBanner"', html)
+        self.assertIn('logoBanner:"World/assets/logo-banner.webp"', html)
         self.assertIn("img-missing", html)
         self.assertIn("assets/heads/mya-neutral.webp", html)
+
+    def test_each_asset_path_appears_once(self):
+        # app.html() replaces every literal occurrence with a full
+        # base64 data URI; a repeated path duplicates the image in
+        # the desktop page (presence v3.2 pushed it past the size
+        # guard in test_desktop). References go through ASSETS /
+        # data-asset / CSS vars, one literal per asset.
+        html = (ROOT / "index.html").read_text("utf8")
+        refs = re.findall(r'((?:assets|World)/[^")\s]+\.(?:webp|png))', html)
+        dupes = sorted({r for r in refs if refs.count(r) > 1})
+        self.assertEqual(dupes, [])
 
     def test_app_inlines_every_referenced_asset(self):
         app = (ROOT / "app.py").read_text("utf8")

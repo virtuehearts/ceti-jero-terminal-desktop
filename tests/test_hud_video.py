@@ -174,19 +174,19 @@ class VideoLoaderTests(unittest.TestCase):
         # portrait visibly changes from thinking instead of
         # repeating the listening loop over a curious head.
         self.assertIn(
-            'checking:"assets/portrait/mya-technician.webp"', source)
+            'checking:ASSETS.portraitTechnician', source)
         self.assertIn(
-            'checking:"assets/heads/mya-curious.webp"', source)
+            'checking:ASSETS.headCurious', source)
         self.assertIn(
-            'alert:"assets/portrait/mya-listening.webp"', source)
+            'alert:ASSETS.portraitListening', source)
         # v3.2 (Jero 2026-12-31): parked/error/empty are STANDING
         # full body, never portrait busts.
         self.assertIn(
-            'parked:"assets/portrait/mya-listening.webp"', source)
+            'parked:ASSETS.portraitListening', source)
         self.assertIn(
-            'error:"assets/portrait/mya-listening.webp"', source)
+            'error:ASSETS.portraitListening', source)
         self.assertIn(
-            'empty_queue:"assets/portrait/mya-standing.webp"', source)
+            'empty_queue:ASSETS.portraitStanding', source)
         self.assertNotIn(
             'parked:"assets/portrait/mya-portrait-concerned.webp"', source)
         # Dialogue delta: canvas scene, hash-keyed typewriter fed by
@@ -198,7 +198,7 @@ class VideoLoaderTests(unittest.TestCase):
             self.assertIn(token, source, token)
         self.assertNotIn("I made zero calls", source)
         self.assertIn(
-            'empty_queue:"assets/heads/mya-pleased.webp"', source)
+            'empty_queue:ASSETS.headPleased', source)
         self.assertIn('id="railPortraitLabel"', source)
         self.assertIn('checking:"checking · curious"', source)
         self.assertIn('empty_queue:"queue empty · pleased"', source)
