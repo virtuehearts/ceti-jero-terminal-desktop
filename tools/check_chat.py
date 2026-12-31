@@ -60,6 +60,33 @@ def check(page, width):
     page.click('#chatSuggestions')
     assert not rect('sidebarHelper')
     assert js("document.body.scrollWidth<=innerWidth")
+    page.focus('#prompt')
+    page.keyboard.press('Shift+Enter')
+    assert '\n' in page.input_value('#prompt')
+    js("document.getElementById('prompt').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true}))")
+    assert page.input_value('#prompt'), 'IME Enter consumed'
+    long = 'A small change can make a long reply easier to follow. '*86
+    js("text=>window.response={...sample,state:'streaming',text,id:2,done:false}", long)
+    page.fill('#prompt', 'Walk me through the changes.')
+    page.keyboard.press('Enter')
+    page.wait_for_timeout(650)
+    assert js("document.activeElement.id==='prompt'")
+    js("window.partial=document.querySelector('.assistant:last-child .reply-body'); document.getElementById('thread').scrollTop=20")
+    js("response.text+=' Next.'")
+    page.wait_for_timeout(160)
+    assert js("partial.isConnected && document.getElementById('thread').scrollTop<35")
+    page.click('#jumpLatest')
+    page.screenshot(path=out/f'chat-{width}-streaming.png')
+    before = js("partial.textContent")
+    assert len(before)>=4000 and (long+' Next.').startswith(before)
+    page.click('#stop')
+    page.wait_for_timeout(55)
+    assert js("partial.isConnected && !document.getElementById('route').disabled")
+    assert js("partial.textContent").startswith(before)
+    assert 'stopped' in page.inner_text('.assistant:last-child')
+    send(text='Next question.')
+    assert 'Next question.' in page.inner_text('.assistant:last-child')
+    assert js("document.activeElement.id==='prompt'")
     assert not errors, errors
 
 

@@ -1716,6 +1716,8 @@
         clip:rect(0 0 0 0);white-space:nowrap}
       @media(max-width:760px){.vn-box{grid-template-columns:48px minmax(0,1fr)}
         .vn-head{width:48px!important;height:48px!important;max-width:48px}.vn-line{font-size:15px}}
+      #jumpLatest { align-self:center; flex:none; padding:6px 14px }
+      #thread { overflow-anchor:none }
       #chatSuggestions { display:none; min-height:44px; padding:5px; font-size:13px }
       body[data-tab="chat"] #chatSuggestions { display:block }
       body[data-tab="chat"]:not(.chat-tips) #sidebarHelper { display:none }
@@ -2056,6 +2058,7 @@
       </section>
       <section id="chat" hidden>
         <div id="thread" tabindex="0" role="region" aria-label="Conversation"></div>
+        <button class="mini" id="jumpLatest" hidden>Jump to latest ↓</button>
         <audio id="audio" hidden controls></audio>
         <div class="compose">
           <textarea
@@ -5339,6 +5342,33 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }).catch(e=>{if(epoch===voiceEpoch)notice("Voice: "+e.message); return "unavailable";});
         return speechChain;
       }
+      const thread = $("thread");
+      const following = () => thread.scrollHeight-thread.scrollTop-thread.clientHeight < 48;
+      function latest() {
+        $("jumpLatest").hidden = true;
+        thread.scrollTop = thread.scrollHeight;
+      }
+      thread.onscroll = () => { $("jumpLatest").hidden = following(); };
+      $("jumpLatest").onclick = latest;
+      function decorateReply(box, m) {
+        if (m.stopped) box.append(el("div","Generation stopped","source-line"));
+        if (m.sources?.length)
+          box.append(el("div", "From: " + m.sources.join(" · "), "source-line"));
+        if (m.trace?.length) {
+          const details = el("details", "", "chat-details");
+          details.append(el("summary", "Details"), el("span", m.trace.join(" · ")));
+          box.append(details);
+        }
+        if (m.voice) box.append(OutputWave.render(m.voice, {text:m.content, trace:""}));
+        if (m.proposal && !m.parked) {
+          box.append(button("Review in Home", () => {
+            if (busy) return;
+            $("homeGoal").value = m.proposal;
+            go("home");
+            $("homeGoal").focus();
+          }));
+        }
+      }
       function draw() {
         const t = $("thread");
         t.replaceChildren();
@@ -5409,19 +5439,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             ),
             el("div", m.content, "reply-body"),
           );
-          if (m.brain && m.sources?.length)
-            box.append(el("div", "From: " + m.sources.join(" · "), "source-line"));
-          const traceText = m.trace?.length ? m.trace.join(" → ")
-            : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
-          if (traceText && m.brain) {
-            const details = el("details", "", "chat-details");
-            details.append(el("summary", "Details"), el("span", traceText));
-            box.append(details);
-          } else if (traceText && !m.voice)
-            box.append(el("small", traceText, "msg-trace"));
-          if (m.voice)
-            box.append(OutputWave.render(m.voice,
-              { text: m.content, trace: m.brain ? "" : traceText }));
+          if (m.brain) decorateReply(box, m);
+          else {
+            const traceText = m.trace?.length ? m.trace.join(" → ")
+              : (m.memories_used ? "trace: " + m.memories_used + " memories used" : "");
+            if (traceText && !m.voice) box.append(el("small", traceText, "msg-trace"));
+            if (m.voice) box.append(OutputWave.render(m.voice, { text:m.content, trace:traceText }));
+          }
           if (m.draft) {
             box.append(
               el("pre", m.draft.slice(0, 260)),
@@ -5443,14 +5467,6 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             );
           }
           if (route() === "Genesis") {
-            if (m.proposal && !m.parked) {
-              box.append(button("Review in Home", () => {
-                if (busy) return;
-                $("homeGoal").value = m.proposal;
-                go("home");
-                $("homeGoal").focus();
-              }));
-            }
             t.append(box);
             return;
           }
@@ -5475,7 +5491,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           box.append(actions);
           t.append(box);
         });
-        t.scrollTop = t.scrollHeight;
+        latest();
       }
       async function requestReply(r, msgs, turns, queued = false) {
         return job(
@@ -5508,6 +5524,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           },
         );
       }
+      let wakePoll;
       let brainState, brainActive = false, stopRequested = false, activeTurn;
       async function reviewNotes(operation, index=null) {
         const target = $("reviewLines");
@@ -5569,34 +5586,63 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           if (msgs.length >= 40) msgs.splice(0, 2);
           if (data.state !== "withheld") msgs.push({role:"user", content:question, at:Date.now()});
           msgs.push(reply);
-          let partial;
-          while (true) {
-            if (data.error) throw Error(data.error);
-            brainState = data;
-            reply.model = chatFixture(data) ? "Mya · fixture reply — no model" : "Mya";
-            reply.content = data.text;
-            reply.sources = plainSources(data);
-            $("homeSources").textContent = reply.sources.join(" · ");
-            reply.proposal = data.proposal;
-            reply.parked = data.state === "parked";
-            const detail = brainBadge(data);
-            reply.trace = data.done ? [detail] : [];
-            $("status").textContent = data.state;
-            if (data.done || !partial?.isConnected) {
-              draw();
-              partial = $("thread").lastElementChild?.querySelector(".reply-body");
-            } else if (partial.textContent !== data.text) {
-              partial.textContent = data.text;
-              $("thread").scrollTop = $("thread").scrollHeight;
-            }
-            if (data.done) {
-              reply.voice_seq = data.voice_seq;
-              if (data.voice_seq) autoVoice(msgs,reply);
-              return true;
-            }
-            await new Promise(resolve => setTimeout(resolve, 55));
-            data = await api.conversation(stopRequested ? "stop" : "poll", {id:activeTurn});
+          reply.model = chatFixture(data) ? "Mya · fixture reply — no model" : "Mya";
+          draw();
+          const box = thread.lastElementChild, partial = box.querySelector(".reply-body");
+          let frame = 0, target = "";
+          function reveal(finish = false) {
+            if (stopRequested && !finish) return;
+            const follow = following();
+            const count = reply.content.length;
+            const end = finish || motionLimited() ? target.length :
+              Math.min(target.length, count + Math.max(4, Math.ceil((target.length-count)/4)));
+            reply.content = target.slice(0, end);
+            partial.textContent = reply.content;
+            if (follow) latest();
+            if (end < target.length && !stopRequested)
+              frame = requestAnimationFrame(() => reveal());
           }
+          try {
+            while (true) {
+              if (data.error) throw Error();
+              if (stopRequested && (!data.done || data.state === "stopped")) {
+                if (data.state !== "stopped") data = await api.conversation("stop", {id:activeTurn});
+                if (data.state !== "stopped") throw Error();
+                reply.stopped = true;
+              }
+              brainState = data;
+              const detail = brainBadge(data);
+              $("status").textContent = data.state;
+              if (data.done) {
+                cancelAnimationFrame(frame);
+                const follow = following();
+                if (!reply.stopped) {
+                  target = data.text;
+                  reveal(true);
+                  reply.sources = plainSources(data);
+                  reply.proposal = data.proposal;
+                  reply.parked = data.state === "parked";
+                }
+                $("homeSources").textContent = (reply.sources || []).join(" · ");
+                reply.trace = [detail];
+                decorateReply(box, reply);
+                if (follow) latest();
+                reply.voice_seq = data.voice_seq;
+                if (data.voice_seq) autoVoice(msgs,reply);
+                return true;
+              }
+              if (data.text !== target) {
+                cancelAnimationFrame(frame);
+                target = data.text;
+                reveal();
+              }
+              await new Promise(resolve => {
+                const timer = setTimeout(resolve, 55);
+                wakePoll = () => { clearTimeout(timer); resolve(); };
+              });
+              data = await api.conversation(stopRequested ? "stop" : "poll", {id:activeTurn});
+            }
+          } finally { cancelAnimationFrame(frame); wakePoll = null; }
         } catch {
           if (activeTurn) await api.conversation("stop",{id:activeTurn}).catch(()=>{});
           brainState = {state:"bridge unavailable"};
@@ -5605,6 +5651,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           return false;
         } finally {
           busy = brainActive = false;
+          if (!$("chat").hidden) $("prompt").focus({preventScroll:true});
           $("stop").hidden = true;
           $("route").disabled = false;
           $("status").textContent = "Ready";
@@ -5692,9 +5739,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (busy || !api) return;
         let q = val("prompt");
         $("prompt").value = "";
+        $("prompt").focus();
         ask(q);
       };
       $("prompt").onkeydown = (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           $("send").click();
@@ -5716,7 +5765,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         auto = false;
         if (brainActive) {
           stopRequested = true;
-          if (activeTurn) api.conversation("stop", {id:activeTurn}).catch(() => notice("Stop was not confirmed."));
+          wakePoll?.();
           return;
         }
         api.stop();
