@@ -251,6 +251,7 @@ class Conversation:
                     return
                 answer = ("I can answer from local context and propose work for Home. "
                           "Jero controls protected actions.")
+                turn.update(citations=[])
                 if "darknet.ca" in question.lower():
                     answer = SEED_LINES[0]
                     turn.update(citations=["Genesis:1 · seed"])
