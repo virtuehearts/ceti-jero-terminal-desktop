@@ -62,7 +62,7 @@ def lines(root, sensitive, private=()):
 def fact(row):
     text = DATE.sub("", row["text"]).strip(" []-()·")
     match = FACT.match(text)
-    if match:
+    if match and not re.search(r"(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)", match[2]):
         return ((row["section"].casefold(), match[1].strip().casefold()),
                 match[2].strip(". ").casefold())
     return None, None
@@ -112,7 +112,7 @@ def rank(rows, words, hits):
             continue
         if row not in selected:
             selected.append(row)
-    notes = (conflicts[:4] + selected)[:5]
+    notes = conflicts[:2] if conflicts else selected[:5]
     mode = "vector" if any((r["source"], r["line"]) in vectors for r in notes) else "fts-fallback"
     return mode, notes, bool(conflicts)
 

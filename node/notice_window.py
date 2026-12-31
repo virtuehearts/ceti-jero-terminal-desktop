@@ -45,3 +45,14 @@ def reserve(path, key, now, gap, hourly):
     except (sqlite3.Error, OSError):
         return "notice history unavailable"
     return None
+
+
+def release(path, key, now):
+    """Undo this attempt only. Do not remove a newer reservation."""
+    try:
+        with closing(sqlite3.connect(path, timeout=1)) as db, db:
+            db.execute("DELETE FROM notices WHERE digest=? AND at=?",
+                       (sha256(key.encode()).hexdigest(), now))
+        return True
+    except (sqlite3.Error, OSError):
+        return False

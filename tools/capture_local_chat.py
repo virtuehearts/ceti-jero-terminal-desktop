@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import sys
+import time
 from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
@@ -11,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from test_local_chat import LocalChat
 import app
+
+
+def wait_for(page, expression, arg=None):
+    # Playwright 1.51 wait_for_function evaluates strings inside the page.
+    deadline = time.monotonic() + 8
+    while not page.evaluate(expression, arg):
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Desktop fixture condition timed out")
+        page.wait_for_timeout(50)
 
 
 def capture(browser, port, case):
@@ -35,17 +45,17 @@ def capture(browser, port, case):
         """)
         page.goto(f"http://127.0.0.1:{port}/")
         page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
-        page.wait_for_function('()=>document.querySelector("#route").value==="Genesis"')
+        wait_for(page, '()=>document.querySelector("#route").value==="Genesis"')
         page.click("#nchat")
 
         def send(text, expected):
             page.fill("#prompt", text)
             page.click("#send")
-            page.wait_for_function('s=>document.querySelector("#chatMeta").textContent.includes(s)',
+            wait_for(page, 's=>document.querySelector("#chatMeta").textContent.includes(s)',
                                    arg=expected)
 
         send("When did I start darknet.ca?" if case == "streaming" else "What can you do?", case)
-        page.wait_for_function("""()=>{const f=document.querySelector('.brain-face');
+        wait_for(page, """()=>{const f=document.querySelector('.brain-face');
             return f && f.naturalWidth && f.offsetWidth}""")
         page.evaluate("""()=>{
             const d=document.createElement('div');
@@ -57,7 +67,7 @@ def capture(browser, port, case):
         page.screenshot(path=Path(os.getenv("CETI_CAPTURE_DIR", ROOT / "docs/screenshots")) / f"chat-{case}.png")
         if case == "streaming":
             page.click("#stop")
-            page.wait_for_function('()=>document.querySelector("#chatMeta").textContent.includes("stopped")')
+            wait_for(page, '()=>document.querySelector("#chatMeta").textContent.includes("stopped")')
             assert fixture.disconnect.wait(2)
         send("publish this", "parked")
         send("research CETI", "proposed")

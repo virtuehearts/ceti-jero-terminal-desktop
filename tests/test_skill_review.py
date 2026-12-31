@@ -11,6 +11,16 @@ from node.skill_review import approve, measure, verify_trials
 
 
 class SkillReview(unittest.TestCase):
+    def test_review_body(self):
+        messages = []
+        approve(self.root, self.name, self.identity, DesktopChannel(),
+                lambda title, msg: messages.append(msg) or True)
+        self.assertIn("Validate local notes", messages[0])
+        self.assertIn(skills.get_skill(self.root, self.name)["body"].splitlines()[0], messages[0])
+        self.file.write_bytes(self.file.read_bytes() + b"changed")
+        with self.assertRaises(ValueError):
+            skills.trial_run(self.root, self.name, ["read_file"])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

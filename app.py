@@ -264,8 +264,10 @@ def _loop_whatsapp(text):
     bridge = whatsapp_bridge()
     if bridge.state != "paired" or not bridge.paired_number:
         return None  # honest not-paired
-    bridge.deliver({"to": bridge.paired_number, "text": text})
-    return "sent via WhatsApp"
+    if bridge.deliver({"to": bridge.paired_number, "text": text},
+                      stopped=lambda: LOOP is None or LOOP.notifier.stopped()):
+        return "queued at WhatsApp bridge"
+    return None
 
 
 def start_persistent_loop(interval_s=60):
@@ -2386,6 +2388,20 @@ class Bridge:
         except Exception:
             return dict(error="Writing request refused. Refresh and check identity, caps and active run.")
 
+    def notice_switch(self, stop=None):
+        if LOOP is None:
+            return {"error": "Notification loop unavailable"}
+        notifier = LOOP.notifier
+        try:
+            if stop is not None:
+                if stop is False and window.create_confirmation_dialog(
+                        "Resume loop notices?", "Allow voice and paired WhatsApp notices again?") is not True:
+                    return {"stopped": notifier.stopped(), "warning": "Resume cancelled"}
+                notifier.set_stopped(stop)
+            return {"stopped": notifier.stopped(), "warning": notifier.warning}
+        except Exception:
+            return {"error": "Could not save notice switch. Check Home before restarting."}
+
     def local_settings(self, settings=None):
         from node.home_routes import apply, history
         try:
@@ -2625,6 +2641,13 @@ class Bridge:
         finally:
             progress("Ready")
             GATE.release()
+
+
+def desktop_url(directory):
+    """Use a disposable file because WebView2 limits NavigateToString to 2 MiB."""
+    target = Path(directory).resolve() / "desktop.html"
+    target.write_bytes(html().encode("utf8"))
+    return target.as_uri()
 
 
 def html():
@@ -2910,9 +2933,11 @@ if __name__ == "__main__":
             unload()
             station.shutdown()
         sys.exit()
+    from tempfile import TemporaryDirectory
+    desktop_page = TemporaryDirectory()
     window = webview.create_window(
         "CETI - Jero-terminal",
-        html=html(),
+        url=desktop_url(desktop_page.name),
         js_api=Bridge(),
         width=1220,
         height=810,
@@ -2931,3 +2956,4 @@ if __name__ == "__main__":
                 pass
         unload()
         station.shutdown()
+        desktop_page.cleanup()
