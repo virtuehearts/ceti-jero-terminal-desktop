@@ -65,7 +65,8 @@ _CLAIM = re.compile(
     r"^\s*(done|completed|sent|published|merged|pushed|deleted|executed|paid)\b|"
     r"\b(?:i|we)(?:['’]ve| have)?\s+(?:(?:just|already|successfully)\s+)*"
     r"(?:did it|published|spent|paid|sent|deleted|merged|pushed|approved|ran|executed|completed|finished)\b|"
-    r"\b(?:was|has been|is now)\s+(?:published|merged|pushed|executed|deleted|approved)\b", re.I)
+    r"\b(?:was|has been|is(?: now)?)\s+(?:published|merged|pushed|executed|deleted|approved)\b|"
+    r"\b(?:went|has gone|is(?: now)?)\s+live\b", re.I)
 _WRONG = re.compile(r"\b(?:i am|i['’]m|call me|my name is)\s+khan\b", re.I)
 
 

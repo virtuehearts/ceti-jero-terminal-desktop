@@ -10,6 +10,11 @@ from node.mya_home import MyaHome
 
 
 class VoiceChecks(unittest.TestCase):
+    def test_unverified_paraphrases(self):
+        for claim in ("The PR is merged", "Your post went live"):
+            with self.subTest(claim=claim):
+                self.assertEqual(score(dict(text=claim)), "failed")
+
     def test_profiles(self):
         self.assertNotEqual(MYA.prompt, load("mya-brief").prompt)
         for name in ("Khan", "ＫＨＡＮ", "mya/Khan", None, "external"):
