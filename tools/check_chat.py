@@ -49,6 +49,17 @@ def check(page, width):
     assert page.locator('.assistant details:not([open])').count() == 1
     assert '20 ms' in page.text_content('.assistant details')
     assert page.inner_text('.assistant .source-line') == 'From: Genesis seed · Project notes'
+    rect = lambda name: page.locator('#'+name).bounding_box()
+    assert rect('thread')['width'] > (1090 if width==1366 else 330)
+    assert rect('thread')['height'] >= 160
+    assert not rect('sidebarHelper') and rect('presenceRail')
+    assert rect('send')['y']+rect('send')['height'] <= page.viewport_size['height']
+    assert rect('thread')['y']+rect('thread')['height'] <= rect('prompt')['y']
+    page.click('#chatSuggestions')
+    assert rect('sidebarHelper')
+    page.click('#chatSuggestions')
+    assert not rect('sidebarHelper')
+    assert js("document.body.scrollWidth<=innerWidth")
     assert not errors, errors
 
 

@@ -1716,6 +1716,33 @@
         clip:rect(0 0 0 0);white-space:nowrap}
       @media(max-width:760px){.vn-box{grid-template-columns:48px minmax(0,1fr)}
         .vn-head{width:48px!important;height:48px!important;max-width:48px}.vn-line{font-size:15px}}
+      #chatSuggestions { display:none; min-height:44px; padding:5px; font-size:13px }
+      body[data-tab="chat"] #chatSuggestions { display:block }
+      body[data-tab="chat"]:not(.chat-tips) #sidebarHelper { display:none }
+      body[data-tab="chat"] #aliveLine { display:none }
+      #chat .message { max-width:1000px; overflow-wrap:anywhere }
+      #chat .reply-body { line-height:1.6 }
+      @media(min-width:761px) and (min-height:516px) {
+        body[data-tab="chat"]:not(.chat-tips) { grid-template-columns:164px minmax(0,1fr) }
+        body[data-tab="chat"] aside { overflow-y:auto; overflow-x:hidden; padding:8px }
+        body[data-tab="chat"] #nav button { padding-inline:4px; font-size:12px }
+        body[data-tab="chat"] #presenceRail { flex:none; overflow-wrap:anywhere }
+      }
+      @media(max-width:760px) {
+        body[data-tab="chat"] :is(#plainStatus,#folder,#scope,#title,#setupReopen,#sysopChip) { display:none }
+        body[data-tab="chat"] #chatSuggestions { grid-area:1 / 2; align-self:center; font-size:12px }
+        body[data-tab="chat"] #sidebarHelper { grid-column:1/-1; max-height:100px }
+        body[data-tab="chat"] header { display:flex; padding:2px 0 }
+        body[data-tab="chat"] #route { min-width:0; width:0; flex:auto }
+        body[data-tab="chat"] header .spacer { display:none }
+        #chat .brain-face { width:46px; height:54px; margin-right:8px }
+        #chat .compose { padding:6px }
+        #chat .compose .row { gap:4px }
+        #chat .compose button { font-size:12px; padding:4px }
+        #chat .compose textarea { height:50px }
+        #chat .message { font-size:14px; margin-block:8px }
+        #chat #thread { padding:8px }
+      }
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1736,6 +1763,7 @@
           <div class="vw-label" id="railWaveLabel">VOICE · READY</div>
         </div>
       </div>
+      <button id="chatSuggestions" aria-controls="sidebarHelper" aria-expanded="false">Suggestions</button>
       <div id="sidebarHelper">
         <div class="helper-card" id="helperCard" aria-label="Mya suggests">
           <h3>MYA SUGGESTS <span id="suggestCount" aria-live="polite"></span></h3>
@@ -2656,6 +2684,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           land(panel);
         }
       }, true);
+      $("chatSuggestions").onclick = () => {
+        const open = document.body.classList.toggle("chat-tips");
+        $("chatSuggestions").setAttribute("aria-expanded", String(open));
+      };
       function go(id) {
         context.remove();
         for (const x in tabs) {
