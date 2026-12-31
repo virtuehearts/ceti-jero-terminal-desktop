@@ -170,9 +170,9 @@ custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
 `(Get-FileHash .\CETI-Jero-Terminal-0.11.58.zip -Algorithm SHA256).Hash`
 must equal
-`f86114aaba00e5e969f1c63d012898bbb474f1d2930d9d426982bd2e57f5148d`.
-Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1k4oLvQWY5OuiUdsIoCjXiAbwKl7c1Svb/view?usp=drivesdk)
-(126,723,437 bytes). Google Drive
+`c84d510c0e10ed6eeb0c69cf58d359704fa1ac2a5925a422cde526c6a41f5dd4`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1Um8N_4KHVKroPQzFBs97mwdJZDPFYsef/view?usp=drivesdk)
+(126,766,907 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
