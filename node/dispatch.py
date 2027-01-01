@@ -61,6 +61,8 @@ class SignedDispatch:
             if not ok:
                 raise DispatchRefused(
                     "envelope invalid: " + "; ".join(problems))
+        if envelope["job_type"] != job_type:
+            raise DispatchRefused("Handler kind does not match signed proposal")
         existing = self.transport.result_for(envelope["envelope_hash"])
         if existing and existing.get("status") in ("done", "failed",
                                                    "rejected"):

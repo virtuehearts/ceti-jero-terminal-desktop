@@ -9,6 +9,22 @@ from tools import laptop_proof as proof
 
 
 class FollowUp(unittest.TestCase):
+    def fixture(self):
+        from node.identity import Identity
+        from node.transport import RepoTransport
+        from node.dispatch import SignedDispatch
+        from node.wa_control import WhatsAppControl
+        from node import policy
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        actor = Identity(123)
+        bus = RepoTransport(tmp.name)
+        pol = policy.load_policy()
+        pol["trusted_approvers"]["jero"] = [actor.node_id]
+        self.dispatch = SignedDispatch(actor, bus, policy=pol)
+        self.phone = WhatsAppControl(identity=actor, transport=bus, policy=pol, paired_number="10001")
+        self.actor, self.bus = actor, bus
+
     def test_gpu_unknown_reason_in_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -72,3 +88,14 @@ class FollowUp(unittest.TestCase):
                 state = panel_state("present", "fixture", environ={}, fetcher=Mock(side_effect=error))
                 self.assertEqual(state["error_category"], category)
                 self.assertNotIn("private", str(state))
+
+    def test_issue_1(self):
+        from node import envelope
+        from node.dispatch import DispatchRefused
+        self.fixture()
+        job = envelope.make_envelope(self.actor, "research", {"topic": "fixture"}, cost={"minutes": 5})
+        self.bus.put_proposal(job)
+        handler = Mock(return_value={})
+        with self.assertRaises(DispatchRefused):
+            self.dispatch.run("render_batch", {}, {}, handler, envelope=job)
+        handler.assert_not_called()
