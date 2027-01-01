@@ -64,11 +64,12 @@ class ThinkingLoop:
                 stream.write(json.dumps(row) + "\n")
 
     def park(self, state, reason):
+        layer = state.get("layer", self.status["phase"])
         try:
             self.show(state, "parked", reason=reason)
         except OSError:
             self.status["reason"] = "Thinking log unavailable"
-        return dict(status="parked", park_reason=self.status["reason"],
+        return dict(status="parked", layer=layer, park_reason=self.status["reason"],
                     trace=state.get("trace"), error_code=state.get("error", "uncertain"),
                     unsafe_blocked=state.get("protected", False), needs_approval=True,
                     steps=[dict(kind="park", park_only=True)])
@@ -95,8 +96,12 @@ class ThinkingLoop:
     def _plan(self, record, caller, state, retry):
         home, goal = self.home, record["goal"]
         memory = _normalize_memory_entries(home.memory, goal)
-        if gated(goal) or any(gated(x["text"]) or gated(x["source"]) for x in memory
+        match = gated(goal)
+        if match or any(gated(x["text"]) or gated(x["source"]) for x in memory
                               if x["text"].removeprefix("- ") not in SEED_LINES):
+            state["layer"] = ("memory" if not match else
+                              "goal.directive" if getattr(match, "re", None) is GOAL_UNSAFE_DIRECTIVE_RE else
+                              "goal.protected" if getattr(match, "re", None) is PROTECTED else "goal.scan")
             state.update(protected=True, error="unsafe_action")
             raise Park("Goal or recalled text needs Jero's review")
         route = dict(provider=record["provider"], model=record["model"])
