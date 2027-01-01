@@ -12,3 +12,9 @@ class Depth(unittest.TestCase):
             self.assertEqual((result["heartbeats"], result["ticks"]), (24, 1440))
             self.assertGreater(result["samples"], 20)
             self.assertIsInstance(result["bytes_per_minute"], float)
+
+    def test_crash(self):
+        with tempfile.TemporaryDirectory() as d:
+            matrix = p.crashes(Path(d))
+            self.assertEqual([v["attempts"] for v in matrix.values()], [0,1,1,1])
+            self.assertTrue(all(v["held"] for v in matrix.values()))

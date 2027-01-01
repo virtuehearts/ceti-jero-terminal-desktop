@@ -147,6 +147,67 @@ def soak(args, m, root):
         raise Refused("memory-or-journal-budget")
 
 
+def fracture(root, boundary):
+    from node import dispatch, ledger
+    from unittest.mock import patch
+
+    def stop():
+        os._exit(71)
+
+    def fetch(url):
+        append(root/"attempt", "handler")
+        if boundary == "handler":
+            stop()
+        return "synthetic notes"
+
+    home = scratch(root, fetch)
+    home.enable()
+    home.enqueue_goal("research one source", steps=[step(1)])
+    original_claim = dispatch.claim
+    write = ledger.Ledger._write
+
+    def claim(*args):
+        original_claim(*args)
+        if boundary == "claim":
+            stop()
+
+    def before_write(self, entries, kind, *args):
+        if boundary == "ledger" and kind == "result":
+            stop()
+        return write(self, entries, kind, *args)
+
+    with patch.object(dispatch, "claim", claim), patch.object(ledger.Ledger, "_write", before_write):
+        if boundary == "sign":
+            with patch.object(dispatch.envelope_mod, "make_result", side_effect=lambda *a, **kw: stop()):
+                home.tick()
+        else:
+            home.tick()
+
+
+def crashes(root):
+    matrix = {}
+    for boundary in ("claim", "handler", "sign", "ledger"):
+        work = root/boundary
+        work.mkdir(parents=True)
+        child = multiprocessing.get_context("spawn").Process(target=fracture, args=(work, boundary))
+        child.start()
+        child.join(60)
+        if child.is_alive():
+            child.kill()
+            child.join()
+        if child.exitcode != 71:
+            raise Refused("missed-injection-"+boundary)
+        marker = work/"attempt"
+        home = scratch(work, lambda url: append(marker, "duplicate"))
+        home.tick()
+        again = home.tick()
+        attempts = len(marker.read_text().splitlines()) if marker.exists() else 0
+        if attempts != int(boundary != "claim") or again.get("skipped") != "task held":
+            raise Refused("unexpected-recovery-"+boundary+"-"+str(again.get("skipped")))
+        matrix[boundary] = dict(attempts=attempts, held=True)
+    return matrix
+
+
 def day(root):
     """Virtual minutes. Real scheduler and queue, synthetic completions only."""
     import psutil
@@ -194,6 +255,7 @@ def probe(args, m):
         soak(args, m, Path(temp))
         if not args.real:
             m["day"] = day(Path(temp)/"day")
+            m["crashes"] = crashes(Path(temp)/"faults")
 
 
 def main(argv=None):
