@@ -168,17 +168,18 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.61.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.62.zip -Algorithm SHA256).Hash`
 must equal
-`87c5ae3276520dd37ff0a8c82afba455f027e474e3fed41839a54897c671ee58`.
-Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1lTDKFqJF8A09CRZS7gHQ5ZpBoylqW78k/view?usp=drivesdk)
-(187,359,870 bytes). Google Drive
+`c89f397f95b30babf86ed4fdc0dce4796ed66a095b566d0a443ac791eaa52911`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1ckwRE_GifZ2KX2n7NGv9f58rm0fwoZ10/view?usp=drivesdk)
+(180,276,813 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA, planner 9B heretic LoRA and the 16-set animated HUD loop pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
 data.
 Previous packaged releases:
+[v0.11.61](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.61) ·
 [v0.11.56](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.56) ·
 [v0.11.54](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.54) ·
 [v0.11.53](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.53) ·
