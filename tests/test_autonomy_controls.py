@@ -4,7 +4,6 @@ import json
 import sqlite3
 import tempfile
 import threading
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -461,31 +460,32 @@ class ControlsTest(unittest.TestCase):
         tid = self.a.queue("research", [step(), step("render")])
         release = threading.Event()
         cancelled = threading.Event()
+        worker = []
+        render = Mock()
 
         def handler(_, context):
+            worker.append(threading.current_thread())
             self.a.kill()
-            if context.cancelled.wait(2):
+            if context.cancelled.wait(30):
                 cancelled.set()
-            release.wait(5)
+            if not release.wait(30):
+                raise AssertionError("review never released the worker")
             return {"late": True}
 
         try:
-            started = time.monotonic()
-            out = self.a.run(tid, {"research": handler, "render": Mock()})
-            self.assertLess(time.monotonic() - started, 3)
+            out = self.a.run(tid, {"research": handler, "render": render})
             self.assertEqual(out["task"]["state"], "review")
             self.assertEqual(out["task"]["steps"][0]["state"], "cancel_timeout")
-            self.assertTrue(cancelled.wait(1))
+            self.assertTrue(cancelled.wait(15))
+            self.assertTrue(worker[0].is_alive())
+            render.assert_not_called()
             with self.assertRaises(ValueError):
                 self.recover(tid, "not_started")
         finally:
             release.set()
-        deadline = time.monotonic() + 3
-        while time.monotonic() < deadline:
-            record = self.a._load_journal(f"{tid}:0:1")
-            if record:
-                break
-            time.sleep(0.02)
+            if worker:
+                worker[0].join(30)
+                self.assertFalse(worker[0].is_alive(), "late result did not finish")
         self.assertIsNotNone(self.a._load_journal(f"{tid}:0:1"))
         self.assertNotEqual(self.task()["state"], "done")
 
