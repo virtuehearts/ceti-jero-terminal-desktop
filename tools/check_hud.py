@@ -84,6 +84,26 @@ def check(browser, port):
       tag.style.cssText='position:fixed;bottom:2px;right:8px;z-index:9999;background:#08202c;color:#9fe8ff;padding:5px;font:14px monospace';
       document.body.append(tag);
     }""")
+    moving = "[hudVideo,hudHeadVideo].every(h=>h.state().on && !h.video.paused)"
+    paused = """[hudVideo,hudHeadVideo].every(h=>h.state().phase==='static') &&
+        Array.from(document.querySelectorAll('video')).every(v=>v.paused) &&
+        ['ccPortrait','ccMyaHead'].every(id=>getComputedStyle(document.getElementById(id)).opacity==='1')"""
+    wait(page, moving)
+    page.emulate_media(reduced_motion="reduce")
+    wait(page, paused)
+    page.emulate_media(reduced_motion="no-preference")
+    wait(page, moving)
+    page.evaluate("go('settings')")
+    assert page.locator("#reduceHud").count() == 1
+    page.click("#reduceHud")
+    wait(page, paused)
+    page.emulate_media(reduced_motion="reduce")
+    page.click("#reduceHud")
+    wait(page, paused)
+    page.emulate_media(reduced_motion="no-preference")
+    wait(page, moving)
+    page.evaluate("go('home')")
+    print("Both motion controls passed", flush=True)
     results = {}
     for tab, target in (("home","#ccPortraitStage"),("world","#ccHeadStage")):
         page.evaluate("tab=>go(tab)", tab)

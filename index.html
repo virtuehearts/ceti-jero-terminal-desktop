@@ -1700,6 +1700,8 @@
         .nb-deck .nb-row { gap:6px }
         .nb-deck .nb-cap { flex-basis:100% }
       }
+      body.reduced-motion :is(.motion-layer,.voice-face) {display:none!important}
+      body.reduced-motion :is(#ccPortraitStage,#ccHeadStage) > * {transition:none!important}
       @media(prefers-reduced-motion:reduce){.motion-layer,.voice-face{display:none!important}}
 
       /* v3.2 dialogue scene: canvas behind stage, Ren'Py box below.
@@ -2478,6 +2480,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         <div class="block">
           <b>Local engine</b>
           <h1>Connections</h1>
+          <p><label><input type="checkbox" id="reduceHud"> Reduce HUD motion</label>
+            · Use stills. System reduced motion always takes priority.</p>
           <b id="fingerprint"></b>
           <pre id="nodeid"></pre>
           <button id="idFolder">Open identity folder</button>
@@ -6554,6 +6558,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("language").value = state.language || "python";
         $("editor").value = state.desk || "";
         $("filename").value = state.deskName || "scene.md";
+        $("reduceHud").checked = state.reduceHud === true;
+        const applyMotion = () => {
+          document.body.classList.toggle("reduced-motion", $("reduceHud").checked);
+          window.__syncMya?.();
+        };
+        applyMotion();
+        $("reduceHud").onchange = () => {
+          state.reduceHud = $("reduceHud").checked;
+          applyMotion();
+          persist();
+        };
         $("autoRun").checked = !!state.autoRun;
         $("cpu").checked = !!state.cpuOnly;
         state.messages ??= {};

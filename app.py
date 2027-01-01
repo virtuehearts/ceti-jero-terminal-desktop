@@ -2562,7 +2562,7 @@ class Bridge:
     _persist_defaults = {
         "messages": [], "memory": "", "queue": [], "runs": [],
         "code": "", "node": "", "gpu": "auto", "cpuOnly": False,
-        "autoRun": False, "theme": "", "scratch": "",
+        "autoRun": False, "reduceHud": False, "theme": "", "scratch": "",
         "language": "", "desk": "", "deskName": "", "schedule": [],
     }
 
