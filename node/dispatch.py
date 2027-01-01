@@ -73,6 +73,19 @@ class SignedDispatch:
                 f"already {existing['status']}; refusing duplicate "
                 "execution")
         tier, reasons = policy_mod.classify(envelope, self.policy)
+        if job_type == "cloud_inference":
+            route = envelope["payload"]
+            budget = envelope["cost"]
+            tokens = budget.get("estimated_tokens")
+            free = budget.get("free_tier") is True
+            if (not route.get("provider") or not route.get("model")
+                    or type(tokens) is not int or tokens < 1
+                    or (free and not policy_mod.is_free_route(route["provider"], route["model"]))):
+                raise DispatchRefused("Unverified cloud route or missing token budget")
+            if not free and not (local_owner and route.get("request_hash")
+                                 and type(route.get("max_tokens")) is int
+                                 and 0 < route["max_tokens"] <= tokens):
+                raise DispatchRefused("Paid request requires local consent and a bound output limit")
         decisions = [d for d in self.transport.decisions()
                      if d.get("envelope_hash") == envelope["envelope_hash"]]
         for decision in decisions:

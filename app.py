@@ -929,7 +929,8 @@ def cloud_reply(route, model, messages, brief=False):
     path = "/api/v1/chat/completions" if provider == "openrouter" else "/v1/chat/completions"
     body = dict(model=model, messages=messages, temperature=0.4,
                 max_tokens=320 if brief else 1152)
-    payload = dict(provider=provider, model=model, request_hash=sha256_hex(body))
+    payload = dict(provider=provider, model=model, request_hash=sha256_hex(body),
+                   max_tokens=body["max_tokens"])
     estimate = len(json.dumps(body).encode()) + body["max_tokens"]
     free = is_free_route(provider, model)
     consent = False

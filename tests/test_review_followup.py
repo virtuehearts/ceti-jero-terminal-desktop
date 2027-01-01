@@ -176,3 +176,16 @@ class FollowUp(unittest.TestCase):
             q.speak_next(kind="reply", seq=reply["seq"], message_id="first")
         self.assertEqual(q.history[-1]["state"], "failed")
         self.assertEqual(q.take()["text"], "briefing")
+
+    def test_issue_10(self):
+        from node.dispatch import DispatchRefused
+        self.fixture()
+        handler = Mock(return_value={})
+        for provider, model, cost in [
+                ("nvidia", "fixture", {"free_tier": True, "estimated_tokens": 5}),
+                ("openrouter", "openrouter/free", {"free_tier": True}),
+                ("amd", "fixture", {"estimated_tokens": 5})]:
+            with self.subTest(provider=provider), self.assertRaises(DispatchRefused):
+                self.dispatch.run("cloud_inference", {"provider": provider, "model": model},
+                                  cost, handler, local_owner=True)
+        handler.assert_not_called()
