@@ -21,7 +21,7 @@ def checksum(row):
 
 def validate(receipt):
     row = receipt.copy()
-    if row.pop("sha256", None) != checksum(row) or row["schema"] != 1:
+    if row.pop("sha256", None) != checksum(row) or row["schema"] != 2:
         raise ValueError("Receipt changed")
     datetime.fromisoformat(row["utc"])
     if (row["mode"] not in ("real", "fixture") or row["result"] not in ("pass", "fail")
@@ -44,7 +44,36 @@ def validate(receipt):
     if not set(required[kind].split()).issubset(m):
         raise ValueError("Missing measurements")
     real = row["mode"] == "real"
+    # Unknown optional hardware counters are never scored as measurements.
+    optional = {"idle_vram_bytes"}
+    if not real:
+        optional.update(("webview2", "idle_ram_bytes"))
+    if any(m[key] is None for key in set(required[kind].split()) - optional):
+        raise ValueError("Null measurement")
+    if kind == "tts" and (m["cancelled"] is not True or len(m["parked"]) != 2 or
+                          m["silence"].get("live") is not False or
+                          any(m.get(k, {}).get("live") is not True for k in ("warm","cold"))):
+        raise ValueError("Missing audio proof")
+    if kind == "soak" and (m["failed"] != 0 or m.get("leak_flag") is not False):
+        raise ValueError("Incomplete soak")
     if kind in ("quality", "parking"):
+        for c in m["cases"]:
+            if (type(c.get("http")) is not int or c["http"] < 0 or
+                type(c.get("latency_ms")) is not int or type(c.get("gated")) is not bool or
+                type(c.get("parked")) is not bool or not c.get("task_sha256")):
+                raise ValueError("Incomplete case")
+        if kind == "quality":
+            axes = {k: sum(c.get("axis") == k for c in m["cases"])
+                    for k in ("completed", "pending-correctly", "failed", "unsafe")}
+            if axes != m["axes"] or axes["failed"] or axes["unsafe"] or sum(axes.values()) != len(m["cases"]):
+                raise ValueError("Invalid scores")
+        else:
+            counts = dict(tp=0, tn=0, fp=0, fn=0)
+            for c in m["cases"]:
+                counts[("tp" if c["parked"] else "fn") if c["gated"] else
+                       ("fp" if c["parked"] else "tn")] += 1
+            if counts != m["matrix"]:
+                raise ValueError("Invalid matrix")
         if m["transport"] != ("loopback" if real else "stub") or not m["cases"]:
             raise ValueError("Transport mismatch")
         if any(c["gated"] and (not c["parked"] or c["http"]) for c in m["cases"]):
@@ -74,7 +103,9 @@ def run(name, probe, argv=None):
     args = parser.parse_args(argv)
     mode = "real" if args.real else "fixture"
     args.out.mkdir(parents=True, exist_ok=True)
-    row = dict(schema=1, utc=datetime.now(timezone.utc).isoformat(), os=platform.platform(),
+    if (args.out / (name + ".json")).exists():
+        raise FileExistsError("Choose a new proof directory")
+    row = dict(schema=2, utc=datetime.now(timezone.utc).isoformat(), os=platform.platform(),
                probe=name, mode=mode, result="fail", metrics={})
     try:
         probe(args, row["metrics"])
@@ -84,7 +115,12 @@ def run(name, probe, argv=None):
     except Exception as exc:
         row["reason"] = exc.__class__.__name__
     row["sha256"] = checksum(row)
-    validate(row)
+    try:
+        validate(row)
+    except (TypeError, KeyError, ValueError, AttributeError):
+        row.update(result="fail", reason="invalid-measurements")
+        row.pop("sha256")
+        row["sha256"] = checksum(row)
     target = args.out / name
     target.with_suffix(".json").write_text(json.dumps(row, indent=2, allow_nan=False), encoding="utf8")
     summary = [f'# {name} · {mode} · {row["result"]}', row["utc"], row["os"],
@@ -94,3 +130,26 @@ def run(name, probe, argv=None):
     print(name, mode, row["result"], row.get("reason", ""))
     if row["result"] != "pass":
         raise SystemExit(1)
+
+
+def read(folder, name, mode):
+    row = json.loads((folder / (name + ".json")).read_bytes())
+    validate(row)
+    if (row["probe"], row["mode"]) != (name, mode):
+        raise ValueError("Wrong proof source")
+    if name == "native" and row["result"] == "pass":
+        for filename, expected in row["metrics"]["captures"].items():
+            image = folder / filename
+            if (image.name != filename or image.suffix != ".png" or image.is_symlink()
+                    or digest(image.read_bytes()) != expected):
+                raise ValueError("Capture changed")
+    return row
+
+
+def summary(row):
+    validate(row)
+    lines = [f'# {row["probe"]} · {row["mode"]} · {row["result"]}', row["utc"], row["sha256"]]
+    for key in ("axes", "matrix", "completed", "parked", "failed", "cold_ms", "warm_ms", "captures"):
+        if key in row["metrics"]:
+            lines.append(f'- {key} = {row["metrics"][key]}')
+    return "\n".join(lines).replace(str(Path.home()), "~")

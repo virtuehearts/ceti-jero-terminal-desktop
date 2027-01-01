@@ -4,13 +4,248 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
-from proof_common import ROOT, validate
+import time
+
+if __package__:
+    from .proof_common import ROOT, read, summary, checksum
+else:
+    from proof_common import ROOT, read, summary, checksum
 
 STEPS = (("native", "proof_native_dialog"), ("tts", "proof_tts_residency"),
          ("quality", "proof_live_quality"), ("soak", "proof_soak"), ("parking", "audit_parking"))
+
+
+def dependencies():
+    import importlib.util
+    return [f"Install {package} in the desktop runtime with python -m pip install {package}."
+            for module, package in (("PIL","Pillow"), ("psutil","psutil"))
+            if importlib.util.find_spec(module) is None]
+
+
+def preflight(stamp):
+    import http.client
+    issues = dependencies()
+    if issues:
+        return issues
+    try:
+        if __package__:
+            from .proof_live_quality import routes
+        else:
+            from proof_live_quality import routes
+        caller = routes(True, {})
+        connection = http.client.HTTPConnection("127.0.0.1", caller.port, timeout=5)
+        try:
+            connection.request("GET", "/api/tags" if caller.provider == "ollama" else "/v1/models")
+            response = connection.getresponse()
+            if response.status != 200:
+                raise ValueError()
+            models = json.loads(response.read(1024*1024))
+            if caller.model not in [m.get("name", m.get("id")) for m in
+                                    models.get("models", models.get("data", []))]:
+                raise ValueError()
+            stamp.update(model=caller.model, loopback=True, port=caller.port)
+        finally:
+            connection.close()
+    except Exception:
+        issues.append("Enable matching signed local routes in Home and start the selected model on loopback.")
+    try:
+        from app import _voice_command
+        subprocess.run(_voice_command(), input=b"", capture_output=True, check=True, timeout=120,
+                       env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1"))
+    except Exception:
+        issues.append("Run Install Voice.cmd and cache PocketTTS and Mya-03 before offline proof.")
+    return issues
+
+
+def environment(folder):
+    import platform
+    import shutil
+    import psutil
+    gpu = None
+    if os.name == "nt":
+        try:
+            gpu = subprocess.check_output(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "(Get-CimInstance Win32_VideoController).Name -join ', '"],
+                timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return dict(os=platform.platform(), python=platform.python_version(), gpu=gpu,
+                disk_free=shutil.disk_usage(folder).free, ram_free=psutil.virtual_memory().available,
+                webview2=None, model=None, loopback=None)
+
+
+def _kill_tree(child, grace=5.0):
+    """Kill a probe and every process it spawned, not just the probe.
+
+    Probes launch resident workers (voice, soak); killing only the direct
+    child on STOP/timeout orphans those workers holding RAM. The probe is
+    started in its own process group/session (see execute), so POSIX can
+    signal the whole group and Windows can taskkill the tree by root PID.
+    """
+    if os.name == "nt":
+        # /T walks the tree from the root PID, /F forces it. This matches
+        # the old child.kill() forcefulness (TerminateProcess) but reaches
+        # grandchildren too. It must run while the root still exists for
+        # the tree walk to find descendants, hence before any fallback.
+        try:
+            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                           capture_output=True, timeout=max(grace, 1.0))
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if child.poll() is None:
+            try:
+                child.kill()
+            except OSError:
+                pass
+        return
+    pgid = child.pid  # start_new_session makes the child a group leader
+
+    def group_alive():
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    def signal_group(sig):
+        try:
+            os.killpg(pgid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    if not group_alive():
+        return
+    signal_group(signal.SIGTERM)
+    # Poll rather than sleep the full grace: a cooperative tree dies at
+    # once. child.poll() reaps the child so its zombie cannot keep the
+    # group looking alive; a grandchild ignoring SIGTERM keeps the group
+    # alive until the grace expires and SIGKILL finishes it.
+    for sig in (None, signal.SIGKILL):
+        if sig is not None:
+            if not group_alive():
+                return
+            signal_group(sig)
+        deadline = time.monotonic()+grace
+        while time.monotonic() < deadline:
+            child.poll()
+            if not group_alive():
+                return
+            time.sleep(.05)
+    if child.poll() is None:
+        try:
+            child.kill()
+        except OSError:
+            pass
+
+
+def execute(command, directory, timeout, grace=5.0):
+    if (directory/"STOP").exists():
+        return "stopped"
+    # Own process group/session so STOP/timeout can kill the whole tree:
+    # POSIX signals the group, Windows taskkill /T walks from the root.
+    group = (dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+             if os.name == "nt" else dict(start_new_session=True))
+    with subprocess.Popen(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""),
+                          **group) as child:
+        until = time.monotonic()+timeout
+        outcome = None
+        try:
+            while child.poll() is None:
+                if (directory/"STOP").exists():
+                    outcome = "stopped"
+                    break
+                if time.monotonic() >= until:
+                    outcome = "timeout"
+                    break
+                time.sleep(.2)
+            if outcome is None:
+                outcome = "crash" if child.returncode else "pass"
+            return outcome
+        except KeyboardInterrupt:
+            outcome = "stopped"
+            raise
+        finally:
+            # STOP/timeout/interrupt: kill the tree even if the direct
+            # child just exited, since its workers may still be resident.
+            # Normal pass/crash completion is left exactly as before.
+            if outcome in ("stopped", "timeout") or child.poll() is None:
+                _kill_tree(child, grace)
+
+
+def checkpoint(folder, record):
+    data = dict(record, sha256=checksum(record))
+    path = folder/"suite.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf8")
+    tmp.replace(path)
+    regenerate(folder)
+
+
+def regenerate(folder):
+    row = json.loads((folder/"suite.json").read_bytes())
+    if row.pop("sha256") != checksum(row) or row["schema"] != 2:
+        raise ValueError("Invalid suite")
+    if row["status"] == "pass" and row["completed"] != [name for name, _ in STEPS]:
+        raise ValueError("Incomplete suite")
+    lines = [f'# Laptop proof · {row["mode"]} · {row["status"]}', str(row["active"])]
+    lines.extend(row.get("fixes", []))
+    lines.append(json.dumps(row["environment"], ensure_ascii=False))
+    for name in row["completed"]:
+        probe = read(folder, name, row["mode"])
+        if probe["sha256"] != row["receipts"][name] or probe["result"] != "pass":
+            raise ValueError("Receipt changed")
+        lines.append(summary(probe))
+    (folder/"REPORT.md").write_text("\n\n".join(lines).replace(str(Path.home()), "~").replace(json.dumps(str(Path.home()))[1:-1], "~")+"\n", encoding="utf8")
+
+
+def suite(folder, mode, seconds):
+    if any(p.name != "STOP" for p in folder.iterdir()):
+        raise FileExistsError("Use a fresh proof directory")
+    record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
+    record["environment"] = {} if dependencies() else environment(folder)
+    issues = preflight(record["environment"]) if mode == "real" else dependencies()
+    if issues:
+        print(*issues, sep="\n")
+        record.update(status="preflight-failed", fixes=issues)
+        checkpoint(folder, record)
+        return record
+    for name, script in STEPS:
+        record["active"] = name
+        checkpoint(folder, record)
+        command = [sys.executable, "-s", str(ROOT/"tools"/(script+".py")), "--out", str(folder)]
+        if mode == "real":
+            command.append("--real")
+        if name == "soak":
+            command.extend(["--seconds", str(seconds)])
+        try:
+            outcome = execute(command, folder, seconds+300 if name == "soak" else 1800)
+            if outcome != "pass":
+                record["status"] = outcome
+                break
+            row = read(folder, name, mode)
+            if row["result"] != "pass":
+                raise ValueError()
+            if name == "native":
+                record["environment"]["webview2"] = row["metrics"]["webview2"]
+            record["receipts"][name] = row["sha256"]
+            record["completed"].append(name)
+        except KeyboardInterrupt:
+            record["status"] = "stopped"
+            break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            record["status"] = "invalid-or-missing-proof"
+            break
+    else:
+        record.update(status="pass", active=None)
+    checkpoint(folder, record)
+    return record
 
 
 def main():
@@ -18,36 +253,21 @@ def main():
     parser.add_argument("--real", action="store_true")
     parser.add_argument("--seconds", type=int, default=7200)
     parser.add_argument("--out", type=Path, default=Path.home()/"CETI-Proof")
+    parser.add_argument("--verify", type=Path)
     args = parser.parse_args()
+    if args.verify:
+        try:
+            regenerate(args.verify)
+            return int(json.loads((args.verify/"suite.json").read_bytes())["status"] != "pass")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"Invalid proof suite: {error}", file=sys.stderr)
+            return 1
     mode = "real" if args.real else "fixture"
     directory = args.out.resolve()/(mode+"-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     directory.mkdir(parents=True)
     print(directory, flush=True)
-    failed = []
-    for name, script in STEPS:
-        command = [sys.executable, "-s", str(ROOT/"tools"/(script+".py")), "--out", str(directory)]
-        if args.real:
-            command.append("--real")
-        if name == "soak":
-            command.extend(["--seconds", str(args.seconds)])
-        result = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""))
-        try:
-            row = json.loads((directory/(name+".json")).read_text(encoding="utf8"))
-            validate(row)
-            if row["mode"] != mode or row["probe"] != name:
-                raise ValueError("Wrong proof source")
-            text = (directory/(name+".md")).read_text(encoding="utf8")
-            if result.returncode or row["result"] != "pass":
-                failed.append(name)
-        except (OSError, ValueError, KeyError, TypeError):
-            text = f"# {name} · {mode} · missing or invalid receipt"
-            failed.append(name)
-        with (directory/"REPORT.md").open("a", encoding="utf8") as report:
-            report.write(text+"\n\n")
-    print(directory/"REPORT.md")
-    if failed:
-        sys.exit("Review failures: "+", ".join(failed))
+    return int(suite(directory, mode, args.seconds)["status"] != "pass")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
