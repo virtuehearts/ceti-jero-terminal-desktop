@@ -143,3 +143,10 @@ class FollowUp(unittest.TestCase):
             self.assertIsNone(app._pending_reload)
             self.assertEqual(app.swap_state, "idle-unloaded")
             start.assert_not_called()
+
+    def test_issue_6(self):
+        self.fixture()
+        with patch("node.worker.validate_budget", return_value=["unsupported model"]):
+            reply = self.phone._queue("10001", "worker", "fixture")
+        self.assertIn("Nothing was signed", reply)
+        self.assertFalse(self.bus.proposals())

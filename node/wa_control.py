@@ -298,6 +298,9 @@ class WhatsAppControl:
             payload = {"task": task, "vcpus": 2, "ram_mb": 2048,
                        "time_budget_minutes": 60, "model": "heretic",
                        "queued_via": "whatsapp"}
+            from .worker import validate_budget
+            if validate_budget(payload):
+                return "Worker model or limits unavailable. Nothing was signed."
             cost = {"minutes": 60, "vcpus": 2, "ram_mb": 2048}
         elif job_type == "schedule":
             when, _, goal = task.partition(" ")
