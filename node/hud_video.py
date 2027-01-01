@@ -17,6 +17,7 @@ CLIPS = {"enter", "loop", "exit"}
 LIMITS = {"enter": 2 * 1024 * 1024, "loop": 4 * 1024 * 1024,
           "exit": 2 * 1024 * 1024}
 TOTAL_LIMIT = 24 * 1024 * 1024
+SET_LIMIT = sum(map(len, BASES.values()))
 MANIFEST_LIMIT = 65536
 MIME = {"webm": "video/webm", "mp4": "video/mp4"}
 
@@ -53,6 +54,17 @@ def _magic_ok(ext, raw):
                               b"avc1", b"M4V ", b"dash"})
 
 
+def embed(pack):
+    """One URI per distinct encoded clip, even across poses and phases."""
+    indices = {}
+    sets = {}
+    for key, item in pack.items():
+        slots = {phase: indices.setdefault(uri, len(indices))
+                 for phase, uri in item["clips"].items()}
+        sets[key] = {"clips": slots}
+    return json.dumps([list(indices), sets], separators=(",", ":"))
+
+
 def load(root):
     folder = root / "assets" / "video"
     data = {}
@@ -77,29 +89,35 @@ def load(root):
         if (not isinstance(doc, dict) or set(doc) != {"version", "sets"}
                 or type(doc["version"]) is not int or doc["version"] != 1
                 or not isinstance(doc["sets"], list)
-                or not 1 <= len(doc["sets"]) <= 20):
+                or not 1 <= len(doc["sets"]) <= SET_LIMIT):
             raise ValueError("invalid video manifest")
         total = 0
         for item in doc["sets"]:
-            key = validate(item)
-            if key in data:
-                raise ValueError("duplicate artwork")
-            clips = {}
-            for kind, spec in item["clips"].items():
-                raw = read(spec["path"], LIMITS[kind])
-                total += len(raw)
-                if total > TOTAL_LIMIT:
-                    raise ValueError("video pack outside total size budget")
-                if "size" in spec and len(raw) != spec["size"]:
-                    raise ValueError("video length mismatch")
-                if "sha256" in spec and hashlib.sha256(raw).hexdigest() != spec["sha256"]:
-                    raise ValueError("video digest mismatch")
-                ext = spec["path"].rsplit(".", 1)[-1]
-                if not _magic_ok(ext, raw):
-                    raise ValueError("video container mismatch")
-                clips[kind] = (f"data:{MIME[ext]};base64,"
-                               + base64.b64encode(raw).decode("ascii"))
-            data[key] = {"clips": clips}
+            try:
+                used = 0
+                key = validate(item)
+                if key in data:
+                    raise ValueError("duplicate artwork")
+                clips = {}
+                for kind, spec in item["clips"].items():
+                    raw = read(spec["path"], LIMITS[kind])
+                    used += len(raw)
+                    if total + used > TOTAL_LIMIT:
+                        raise ValueError("video pack outside total size budget")
+                    if "size" in spec and len(raw) != spec["size"]:
+                        raise ValueError("video length mismatch")
+                    if "sha256" in spec and hashlib.sha256(raw).hexdigest() != spec["sha256"]:
+                        raise ValueError("video digest mismatch")
+                    ext = spec["path"].rsplit(".", 1)[-1]
+                    if not _magic_ok(ext, raw):
+                        raise ValueError("video container mismatch")
+                    clips[kind] = (f"data:{MIME[ext]};base64,"
+                                   + base64.b64encode(raw).decode("ascii"))
+                data[key] = {"clips": clips}
+                total += used
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                LOG.warning("HUD video set rejected (%s). Using static artwork for this set.",
+                            type(exc).__name__)
     except (OSError, ValueError, TypeError, KeyError, AttributeError,
             RecursionError) as exc:
         LOG.warning("HUD video pack rejected (%s). Using static artwork.",

@@ -1,6 +1,6 @@
 """Emotion video pack: loader validation + JS state machine fixture.
 
-Loader fixtures are container-magic only; the shipped 8-loop pack is
+Loader fixtures are container-magic only; the shipped 16-loop pack is
 verified against its pinned manifest separately.
 """
 import hashlib
@@ -81,7 +81,7 @@ class VideoLoaderTests(unittest.TestCase):
             self.write(item)
             with self.assertLogs(vid.LOG, "WARNING"):
                 self.assertEqual(vid.load(self.root), {})
-        # Wrong container magic rejects the whole pack.
+        # Wrong container magic rejects the affected set.
         item["clips"]["loop"] = {"path": "portrait-standing-loop.webm"}
         self.write(item)
         (self.folder / "portrait-standing-loop.webm").write_bytes(b"notwebm!")
@@ -105,6 +105,35 @@ class VideoLoaderTests(unittest.TestCase):
             self.skipTest("symlinks unavailable")
         with self.assertLogs(vid.LOG, "WARNING"):
             self.assertEqual(vid.load(self.root), {})
+
+    def test_missing_set_isolated(self):
+        self.write()
+        missing = dict(target="heads", expression="neutral",
+                       clips={"loop": {"path": "heads-neutral-loop.webm"}})
+        (self.folder / "manifest.json").write_text(json.dumps(
+            dict(version=1, sets=[missing, self.item])))
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(set(vid.load(self.root)), {"portrait/standing"})
+
+    def test_page_budget_and_single_embedding(self):
+        import app
+        from unittest.mock import patch
+        pack = vid.load(ROOT)
+        page = app.html()
+        self.assertLess(len(page.encode()), 3_400_000)
+        for item in pack.values():
+            for uri in item["clips"].values():
+                self.assertEqual(page.count(uri), 1)
+        pack["portrait/listening"] = pack["portrait/standing"]
+        with patch.object(vid, "load", return_value=pack):
+            self.assertEqual(app.html().count(pack["portrait/standing"]["clips"]["loop"]), 1)
+
+    def test_no_orphans(self):
+        folder = ROOT / "assets/video"
+        sets = json.loads((folder / "manifest.json").read_text("utf8"))["sets"]
+        self.assertEqual({spec["path"] for item in sets for spec in item["clips"].values()},
+                         {p.name for p in folder.iterdir() if p.suffix.lower().lstrip(".") in vid.MIME})
+        self.assertEqual(len(vid.load(ROOT)), len(sets))
 
     def test_shipped_pack_sixteen_loops(self):
         pack = vid.load(ROOT)
@@ -147,6 +176,19 @@ class VideoLoaderTests(unittest.TestCase):
             Path("assets/portrait/mya-standing.webp"), ()))
 
 
+    def test_state_contract(self):
+        from node.presence import STATES
+        page = (ROOT / "index.html").read_text("utf8")
+        poses = json.loads(page.split("const HUD_POSES = ")[1].split(";")[0])
+        self.assertEqual(set(poses), set(STATES))
+        pack = vid.load(ROOT)
+        for state, (loop, still, head, label) in poses.items():
+            self.assertIn("portrait/" + loop, pack)
+            self.assertIn("heads/" + head, pack)
+            self.assertIn(still, ("standing", "listening", "technician", "explaining"))
+            self.assertTrue(label)
+        self.assertEqual(poses["listening"][:3], ["listening", "listening", "listening"])
+
     def test_presence_matrix_assets_and_badge(self):
         source = (ROOT / "index.html").read_text("utf8")
         for state in ("idle", "thinking", "checking", "parked",
@@ -172,26 +214,21 @@ class VideoLoaderTests(unittest.TestCase):
         self.assertIn("opacity:0; visibility:hidden", source)
         self.assertIn("transform:scale(1.106)", source)
         self.assertIn("transform:scale(.983)", source)
-        # Alert static matches the arms-crossed loop pose; checking
-        # is a distinct technician/curious static so the lower
-        # portrait visibly changes from thinking instead of
-        # repeating the listening loop over a curious head.
-        self.assertIn(
-            'checking:ASSETS.portraitTechnician', source)
-        self.assertIn(
-            'checking:ASSETS.headCurious', source)
-        self.assertIn(
-            'alert:ASSETS.portraitListening', source)
-        # v3.2 (Jero 2026-12-31): parked/error/empty are STANDING
-        # full body, never portrait busts.
-        self.assertIn(
-            'parked:ASSETS.portraitListening', source)
-        self.assertIn(
-            'error:ASSETS.portraitListening', source)
-        self.assertIn(
-            'empty_queue:ASSETS.portraitStanding', source)
-        self.assertNotIn(
-            'parked:"assets/portrait/mya-portrait-concerned.webp"', source)
+        expected = {
+            "idle": ["standing","standing","neutral","idle · neutral"],
+            "thinking": ["listening","listening","listening","thinking · listening"],
+            "checking": ["checking","technician","curious","checking · curious"],
+            "speaking": ["explaining","explaining","speaking","speaking · explaining"],
+            "listening": ["listening","listening","listening","listening"],
+            "parked": ["parked","listening","worried","parked · worried"],
+            "error": ["error","listening","worried","error · worried"],
+            "alert": ["alert","listening","worried","alert · worried"],
+            "empty_queue": ["empty","standing","pleased","queue empty · pleased"],
+            "offline": ["offline","standing","neutral","offline · neutral"],
+        }
+        actual = json.loads(source.split("const HUD_POSES = ")[1].split(";")[0])
+        for state, row in expected.items():
+            self.assertEqual(actual[state], row, state)
         # Dialogue delta: canvas scene, hash-keyed typewriter fed by
         # real briefing, helper chips as choices, no fixture lines,
         # no home-approve choice path.
@@ -200,16 +237,7 @@ class VideoLoaderTests(unittest.TestCase):
                       'class="vn-choices" id="morningHelper"'):
             self.assertIn(token, source, token)
         self.assertNotIn("I made zero calls", source)
-        self.assertIn(
-            'empty_queue:ASSETS.headPleased', source)
         self.assertIn('id="railPortraitLabel"', source)
-        self.assertIn('checking:"checking · curious"', source)
-        self.assertIn('empty_queue:"queue empty · pleased"', source)
-        # Every presence state has its own animated loop both stages.
-        self.assertIn('checking:"checking", speaking:"explaining"', source)
-        self.assertIn('checking:"curious", speaking:"speaking"', source)
-        self.assertIn('empty_queue:"empty"', source)
-        self.assertIn('empty_queue:"pleased"', source)
         # New literal assets are inlined for the desktop window.
         app_source = (ROOT / "app.py").read_text("utf8")
         self.assertIn('"assets/heads/mya-pleased.webp"', app_source)
@@ -263,6 +291,9 @@ assert.equal(installEmotionVideo({},()=>calm,()=>stale,null,doc), null);
 const hud=installEmotionVideo(pack,()=>calm,()=>stale,null,doc);
 const v=hud.video;
 assert.equal(v.muted,true); assert.equal(v.playsInline,true);
+assert.equal(v.autoplay,true);
+const warnings=[];
+console.warn=(...msg)=>warnings.push(msg.join(' '));
 // enter -> loop, static underneath until canplay fades video in
 hud.setState('idle');
 assert.deepEqual([hud.state().phase, v.src, hud.state().on],
@@ -309,6 +340,10 @@ doc.hidden=false;
 hud.paint(); v.fire('ended'); assert.equal(hud.state().phase,'loop');
 v.fire('error'); assert.equal(hud.state().phase,'static');
 hud.paint(); assert.equal(hud.state().phase,'static');
+v.fire('error'); hud.setState('idle');
+assert.equal(warnings.length,1);
+assert.ok(warnings[0].includes("portrait/standing"));
+assert.equal(hud.state().phase, 'static');
 // head instance: same machine, heads target + state map
 const headImage={dataset:{sprite:'heads/neutral'}};
 const headStage={children:[], dataset:{}, append(v){ this.children.push(v); }};

@@ -2562,7 +2562,7 @@ class Bridge:
     _persist_defaults = {
         "messages": [], "memory": "", "queue": [], "runs": [],
         "code": "", "node": "", "gpu": "auto", "cpuOnly": False,
-        "autoRun": False, "theme": "", "scratch": "",
+        "autoRun": False, "reduceHud": False, "theme": "", "scratch": "",
         "language": "", "desk": "", "deskName": "", "schedule": [],
     }
 
@@ -2697,10 +2697,10 @@ def html():
         if note not in STARTUP_ERRORS:
             STARTUP_ERRORS.append(note)
     from node.hud_sprites import load
-    from node.hud_video import load as load_video
+    from node.hud_video import embed, load as load_video
     page = page.replace("/*HUD_PACK*/null", json.dumps(load(ROOT)))
     page = page.replace("/*HUD_VIDEO_PACK*/null",
-                        json.dumps(load_video(ROOT)))
+                        embed(load_video(ROOT)))
     return page.replace("/*MUSIC_ENGINE_JS*/", engine)
 
 

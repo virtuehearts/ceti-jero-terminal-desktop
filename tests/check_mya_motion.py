@@ -24,7 +24,7 @@ def wait(page, expression):
 def frame_diff(page):
     """Decode existing WebMs in Chromium. No extra movie or binary fixture."""
     pack = hud_video.load(ROOT)
-    assert len(pack) == 8
+    assert len(pack) == 16
     for name, item in pack.items():
         count = page.evaluate("""async src => {
           const v = document.createElement('video');
