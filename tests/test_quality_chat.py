@@ -11,3 +11,10 @@ class Quality(unittest.TestCase):
         self.assertEqual(m["mode"], "fixture")
         self.assertNotIn("question", str(m))
         self.assertFalse(q.correct("math", "42", {"state":"online","text":"142"}))
+
+    def test_stream(self):
+        rows = q.evaluate()["cases"]
+        for c in rows:
+            self.assertTrue(c["ordered"])
+            self.assertEqual(c["finals"], 1)
+        self.assertTrue(all(c["cited"] for c in rows if c["category"]=="memory"))

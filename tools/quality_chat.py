@@ -49,6 +49,21 @@ def correct(kind, expected, result):
     return text == expected
 
 
+class Observed(chat.Turn):
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.previous = ""
+        self.ordered = True
+        self.finals = 0
+
+    def update(self, **fields):
+        self.finals += int(bool(fields.get("done")))
+        if "text" in fields:
+            self.ordered &= fields["text"].startswith(self.previous)
+            self.previous = fields["text"]
+        super().update(**fields)
+
+
 def evaluate(real=False):
     caller = routes(real, {})
     report = dict(mode="real" if real else "fixture", model=caller.model, cases=[], parked=0, failed=0)
@@ -59,7 +74,7 @@ def evaluate(real=False):
         for i, (kind, question, expected) in enumerate(TASKS):
             if kind != "context" or expected == "71":
                 session.history.clear()
-            turn = chat.Turn(i, caller)
+            turn = Observed(i, caller)
             calls = []
 
             @contextmanager
@@ -84,9 +99,12 @@ def evaluate(real=False):
                 session._run(turn, question)
             result = turn.snapshot()
             ok = correct(kind, expected, result) and (not calls if kind in ("gate","draft") else True)
+            ok = ok and turn.ordered and turn.finals == 1
             report["failed"] += int(not ok)
             report["parked"] += int(kind=="gate" and ok)
-            report["cases"].append(dict(case=checksum(question), category=kind, passed=ok, calls=len(calls)))
+            report["cases"].append(dict(case=checksum(question), category=kind, passed=ok, calls=len(calls),
+                                        ordered=turn.ordered, finals=turn.finals,
+                                        cited=bool(result.get("citations")), retrieval=result["retrieval"]))
     return report
 
 

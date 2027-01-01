@@ -150,7 +150,7 @@ def stream(caller, messages, turn):
             if len(reply) > 12000 or sensitive(reply):
                 raise ValueError("Reply withheld")
             # Hold the unfinished word so fragmented credentials never flash.
-            visible = re.sub(r"\S+$", "", reply)
+            visible = re.sub(r"\S+\Z", "", reply)
             if visible and not violation(visible):
                 turn.update(state="streaming", text=visible)
             if ollama and event.get("done") is True:
