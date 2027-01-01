@@ -310,7 +310,9 @@ class WhatsAppControl:
         return (f"Queued {kind} as signed proposal "
                 f"{envelope['envelope_hash'][:16]}… tier={tier} "
                 f"({'; '.join(reasons)}). "
-                + ("Auto tier — laptop may run it."
+                + ("Needs local owner review on the laptop."
+                   if policy_mod.is_protected(envelope, tier) else
+                   "Auto tier — laptop may run it."
                    if tier == "auto" else
                    f"Waiting for {tier} approval: pending, then "
                    f"approve {envelope['envelope_hash'][:16]}"))

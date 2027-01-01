@@ -99,3 +99,11 @@ class FollowUp(unittest.TestCase):
         with self.assertRaises(DispatchRefused):
             self.dispatch.run("render_batch", {}, {}, handler, envelope=job)
         handler.assert_not_called()
+
+    def test_issue_2(self):
+        self.fixture()
+        self.phone.policy["caps"]["kaggle_launch"]["mya_max_gpu_hours"] = 1
+        reply = self.phone._queue("10001", "kaggle", "fixture")
+        self.assertIn("local owner review", reply)
+        self.assertNotIn("approve ", reply)
+        self.assertFalse(self.bus.decisions())
