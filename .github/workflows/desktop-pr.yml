@@ -43,7 +43,15 @@ jobs:
       - if: always()
         run: python tools/ci_discover.py
       - if: always()
-        run: python -m unittest test_desktop test_worker -v
+        run: python tools/ci_discover.py --root
+      - name: Preserve test names and counts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-failures-${{ matrix.os }}
+          path: ci-results/
+          if-no-files-found: error
+          retention-days: 7
   first-run:
     runs-on: windows-2022
     timeout-minutes: 15
