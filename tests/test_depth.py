@@ -28,3 +28,9 @@ class Depth(unittest.TestCase):
                 self.assertEqual(row["events"][-1], "recovered")
                 self.assertLessEqual(row["polls"], 5)
                 self.assertGreaterEqual(row["cpu_ms"], 0)
+
+    def test_hud(self):
+        self.assertEqual(p.recovery_status({"skipped":"task held","status":{"task_state":"uncertain"}}),
+                         {"task_state":"uncertain"})
+        with self.assertRaises(p.Refused):
+            p.recovery_status({"status":{"task_state":"running"}})

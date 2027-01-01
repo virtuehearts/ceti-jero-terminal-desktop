@@ -90,6 +90,7 @@ jobs:
       - run: mkdir proof && CETI_CAPTURE_DIR=proof PYTHONPATH=.:tests python tools/capture_local_chat.py
       - run: CETI_CAPTURE_DIR=proof PYTHONPATH=.:tests python tools/check_chat.py
       - run: CETI_CAPTURE_DIR=proof/hud python tools/check_hud.py
+      - run: CETI_CAPTURE_DIR=proof/hud/recovery python tools/check_recovery.py
       - uses: actions/upload-artifact@v4
         with:
           name: linux-chromium-fixtures

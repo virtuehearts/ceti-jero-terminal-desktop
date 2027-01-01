@@ -25,10 +25,11 @@ def wait(page, condition):
     raise AssertionError((condition, page.evaluate("[hudVideo?.state(),hudHeadVideo?.state()]")))
 
 
-def measure(page, target, state):
+def measure(page, target, state, override=True):
     stage = page.locator(target)
     still = state == "unknown"
-    page.evaluate("s=>window.__setPresenceState(s)", state)
+    if override:
+        page.evaluate("s=>window.__setPresenceState(s)", state)
     wait(page, "[hudVideo,hudHeadVideo].every(h=>h.state().phase==='static')" if still else
          "[hudVideo,hudHeadVideo].every(h=>h.state().phase==='loop' && h.state().on && "
          "h.video.readyState>=2 && !h.video.paused && h.video.currentTime>0.32)")

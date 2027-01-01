@@ -709,6 +709,13 @@ class MyaHome:
     def status(self, raw=None):
         raw = raw if raw is not None else self.autonomy.status()
         task = raw.get("task")
+        # A crash leaves the durable attempt running. Only a held tick on
+        # that same task changes the presentation, never the signed state.
+        previous = (self.last_tick or {}).get("result", {})
+        display_state = (task or {}).get("state")
+        if (display_state == "running" and previous.get("skipped") == "task held"
+                and previous.get("task_id") == task["id"]):
+            display_state = "review"
         caps = dict(raw.get("caps") or {})
         actual = dict((task or {}).get("actual") or {})
         cap_rows = []
@@ -777,7 +784,7 @@ class MyaHome:
             "shared_stop": raw.get("shared_stop"),
             "goal": (task or {}).get("goal"),
             "task_id": (task or {}).get("id"),
-            "task_state": (task or {}).get("state"),
+            "task_state": display_state,
             "step": ((task or {}).get("completed", 0) + 1
                      if task and task.get("state") not in
                      ("done", "discarded") else None),

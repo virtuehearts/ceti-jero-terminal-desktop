@@ -184,6 +184,13 @@ def fracture(root, boundary):
             home.tick()
 
 
+def recovery_status(result):
+    state = result["status"]["task_state"]
+    if not state or result.get("skipped") != "task held" or state in ("running","thinking","speaking"):
+        raise Refused("stale-presence")
+    return dict(task_state=state)
+
+
 def crashes(root):
     matrix = {}
     for boundary in ("claim", "handler", "sign", "ledger"):
@@ -204,7 +211,7 @@ def crashes(root):
         attempts = len(marker.read_text().splitlines()) if marker.exists() else 0
         if attempts != int(boundary != "claim") or again.get("skipped") != "task held":
             raise Refused("unexpected-recovery-"+boundary+"-"+str(again.get("skipped")))
-        matrix[boundary] = dict(attempts=attempts, held=True)
+        matrix[boundary] = dict(attempts=attempts, held=True, home=recovery_status(again))
     return matrix
 
 
