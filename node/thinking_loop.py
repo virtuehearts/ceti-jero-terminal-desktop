@@ -113,6 +113,34 @@ class ThinkingLoop:
         except (ValueError, TypeError, AttributeError, RecursionError, OverflowError, OSError):
             return self.park(state, "Could not validate the local response or record its measurements")
 
+    def _shadow(self, slot, state, goal, kinds, memory, caps, primary):
+        # Deliberately no dispatch, queue, retry or fallback reference here.
+        remaining = state["deadline"] - time.time()
+        row = dict(at=int(time.time()), primary="ready", candidate="skipped",
+                   comparison="budget", model=slot.model, port=slot.port, provider=slot.provider)
+        if (remaining > .2 and state["calls"] < state["max_calls"]
+                and not self.home.autonomy.shared.read()["stopped"]):
+            candidate = LocalCaller(slot.log.parent, slot.provider, slot.model,
+                                    slot.port, min(slot.timeout, remaining/2))
+            state["calls"] += 1
+            verdict = self.home.planner.plan(goal, caps=deepcopy(caps), policy=self.home.policy,
+                memory=deepcopy(memory), available_kinds=kinds, provider=slot.provider,
+                model=slot.model, model_caller=candidate, fallback_to_deterministic=False)
+            row.update(candidate=verdict["status"], comparison="different", reason=verdict.get("error_code"))
+            if verdict["status"] == "ready":
+                other = verdict["plan"]
+                steps = other["steps"]
+                if any(gated(json.dumps(s["payload"], ensure_ascii=False)) or
+                       s["payload"].get("provider", "local") != "local" for s in steps):
+                    row.update(candidate="parked", reason="protected")
+                elif len({json.dumps([s["kind"],s["payload"]],sort_keys=True) for s in steps}) != len(steps):
+                    row.update(candidate="parked", reason="duplicate")
+                elif (plan_to_queue_steps(primary) == plan_to_queue_steps(other) and
+                      [s["verification"] for s in primary["steps"]] == [s["verification"] for s in steps]):
+                    row["comparison"] = "same"
+        with self.log.with_name("shadow.jsonl").open("a", encoding="utf8") as out:
+            out.write(json.dumps(row, sort_keys=True)+"\n")
+
     def _plan(self, record, caller, state, retry):
         home, goal = self.home, record["goal"]
         memory = _normalize_memory_entries(home.memory, goal)
@@ -242,6 +270,11 @@ class ThinkingLoop:
                     continue
             if time.time() >= state["deadline"]:
                 raise Park("Thinking deadline reached")
+            slot = getattr(caller, "shadow", None)
+            if slot and not retry:
+                self._shadow(slot, state, goal, kinds, memory, record["frozen_caps"], plan)
+                if time.time() >= state["deadline"] or home.autonomy.shared.read()["stopped"]:
+                    raise Park("Stopped or out of time after comparison")
             state.pop("failure", None)
             state["plan"] = plan
             self.show(state, "act", MYA.reflection("checked"))
