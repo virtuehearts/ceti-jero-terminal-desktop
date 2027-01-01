@@ -147,9 +147,53 @@ def soak(args, m, root):
         raise Refused("memory-or-journal-budget")
 
 
+def day(root):
+    """Virtual minutes. Real scheduler and queue, synthetic completions only."""
+    import psutil
+    from collections import Counter
+    from node.workspace_queue import WorkspaceQueue
+    process = psutil.Process()
+    handles = process.num_handles if os.name == "nt" else process.num_fds
+    samples = []
+    queue = WorkspaceQueue()
+    home = scratch(root)
+    home.enable()
+    epoch = 1800000000
+    home.scheduler.add(make_schedule("day", "interval", {}, every_seconds=60, now=epoch-60))
+    ticks = beats = 0
+    kinds = Counter()
+    seen = set()
+    for minute in range(1440):
+        now = epoch + minute*60
+        ticks += len(home.scheduler.tick(now))
+        if minute % 60 == 0 and home.goals.heartbeat(now=now).get("silent") is True:
+            beats += 1
+        if minute % 60 == 0:
+            samples.append((process.memory_info().rss, handles()))
+        if minute % 144 == 0:
+            for i in range(50):
+                queue.enqueue("fixture", str(minute*50+i), ("research","code","render","chat")[(minute//144*50+i)%4])
+        job = queue.claim("fixture")
+        if job:
+            key = job["job_id"]
+            if key in seen or queue.complete("fixture", key)["state"] != "done":
+                raise Refused("queue-replay")
+            seen.add(key)
+            kinds[job["kind"]] += 1
+    samples.append((process.memory_info().rss, handles()))
+    if len(seen) != 500 or beats != 24 or ticks != 1440:
+        raise Refused("virtual-day-incomplete")
+    return dict(kinds=dict(kinds), workload="fixture-queue-only", virtual_hours=24,
+                ticks=ticks, heartbeats=beats, samples=len(samples),
+                bytes_per_minute=(samples[-1][0]-samples[0][0])/1440,
+                handles_delta=samples[-1][1]-samples[0][1], peak_handles=max(h for _,h in samples))
+
+
 def probe(args, m):
     with tempfile.TemporaryDirectory() as temp:
         soak(args, m, Path(temp))
+        if not args.real:
+            m["day"] = day(Path(temp)/"day")
 
 
 def main(argv=None):
