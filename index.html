@@ -4503,7 +4503,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           matchMedia("(prefers-reduced-motion: reduce)").matches;
         const hudStale = ()=>!ccState || ccState.stale ||
           performance.now()-lastHudUpdate > 5000;
-        const videoPack = /*HUD_VIDEO_PACK*/null;
+        const [sources, videoPack] = /*HUD_VIDEO_PACK*/null || [[], {}];
+        for (const {clips} of Object.values(videoPack))
+          for (const phase of Object.keys(clips)) clips[phase] = sources[clips[phase]];
         hudVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
           {});

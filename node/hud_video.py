@@ -54,6 +54,17 @@ def _magic_ok(ext, raw):
                               b"avc1", b"M4V ", b"dash"})
 
 
+def embed(pack):
+    """One URI per distinct encoded clip, even across poses and phases."""
+    indices = {}
+    sets = {}
+    for key, item in pack.items():
+        slots = {phase: indices.setdefault(uri, len(indices))
+                 for phase, uri in item["clips"].items()}
+        sets[key] = {"clips": slots}
+    return json.dumps([list(indices), sets], separators=(",", ":"))
+
+
 def load(root):
     folder = root / "assets" / "video"
     data = {}

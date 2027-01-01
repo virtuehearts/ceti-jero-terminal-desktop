@@ -115,6 +115,19 @@ class VideoLoaderTests(unittest.TestCase):
         with self.assertLogs(vid.LOG, "WARNING"):
             self.assertEqual(set(vid.load(self.root)), {"portrait/standing"})
 
+    def test_page_budget_and_single_embedding(self):
+        import app
+        from unittest.mock import patch
+        pack = vid.load(ROOT)
+        page = app.html()
+        self.assertLess(len(page.encode()), 3_400_000)
+        for item in pack.values():
+            for uri in item["clips"].values():
+                self.assertEqual(page.count(uri), 1)
+        pack["portrait/listening"] = pack["portrait/standing"]
+        with patch.object(vid, "load", return_value=pack):
+            self.assertEqual(app.html().count(pack["portrait/standing"]["clips"]["loop"]), 1)
+
     def test_no_orphans(self):
         folder = ROOT / "assets/video"
         sets = json.loads((folder / "manifest.json").read_text("utf8"))["sets"]
