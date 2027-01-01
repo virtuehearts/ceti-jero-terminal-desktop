@@ -30,3 +30,19 @@ class Integrity(unittest.TestCase):
                     pc.read(root, "native", "fixture")
             with self.assertRaises(FileExistsError):
                 native.main(["--out", d])
+
+    def test_partial(self):
+        from tools import laptop_proof as lp
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for code, expected in [("raise SystemExit(2)", "crash"), ("import time;time.sleep(9)", "timeout")]:
+                result = lp.execute([sys.executable, "-c", code], root, .4)
+                self.assertEqual(result, expected)
+            (root/"STOP").touch()
+            self.assertEqual(lp.execute([sys.executable, "-c", "pass"], root, 4), "stopped")
+            record = lp.suite(root, "fixture", 2)
+            self.assertEqual(record["status"], "stopped")
+            self.assertEqual(json.loads((root/"suite.json").read_bytes())["completed"], [])
+            with self.assertRaises(FileExistsError):
+                lp.suite(root, "fixture", 2)

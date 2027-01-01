@@ -7,10 +7,91 @@ from pathlib import Path
 import subprocess
 import sys
 
-from proof_common import ROOT, read, summary
+import time
+
+if __package__:
+    from .proof_common import ROOT, read, summary, checksum
+else:
+    from proof_common import ROOT, read, summary, checksum
 
 STEPS = (("native", "proof_native_dialog"), ("tts", "proof_tts_residency"),
          ("quality", "proof_live_quality"), ("soak", "proof_soak"), ("parking", "audit_parking"))
+
+
+def execute(command, directory, timeout):
+    if (directory/"STOP").exists():
+        return "stopped"
+    with subprocess.Popen(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH="")) as child:
+        until = time.monotonic()+timeout
+        try:
+            while child.poll() is None:
+                if (directory/"STOP").exists():
+                    return "stopped"
+                if time.monotonic() >= until:
+                    return "timeout"
+                time.sleep(.2)
+            return "crash" if child.returncode else "pass"
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def checkpoint(folder, record):
+    data = dict(record, sha256=checksum(record))
+    path = folder/"suite.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf8")
+    tmp.replace(path)
+    regenerate(folder)
+
+
+def regenerate(folder):
+    row = json.loads((folder/"suite.json").read_bytes())
+    if row.pop("sha256") != checksum(row) or row["schema"] != 2:
+        raise ValueError("Invalid suite")
+    if row["status"] == "pass" and row["completed"] != [name for name, _ in STEPS]:
+        raise ValueError("Incomplete suite")
+    lines = [f'# Laptop proof · {row["mode"]} · {row["status"]}', str(row["active"])]
+    for name in row["completed"]:
+        probe = read(folder, name, row["mode"])
+        if probe["sha256"] != row["receipts"][name] or probe["result"] != "pass":
+            raise ValueError("Receipt changed")
+        lines.append(summary(probe))
+    (folder/"REPORT.md").write_text("\n\n".join(lines)+"\n", encoding="utf8")
+
+
+def suite(folder, mode, seconds):
+    if any(p.name != "STOP" for p in folder.iterdir()):
+        raise FileExistsError("Use a fresh proof directory")
+    record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
+    for name, script in STEPS:
+        record["active"] = name
+        checkpoint(folder, record)
+        command = [sys.executable, "-s", str(ROOT/"tools"/(script+".py")), "--out", str(folder)]
+        if mode == "real":
+            command.append("--real")
+        if name == "soak":
+            command.extend(["--seconds", str(seconds)])
+        try:
+            outcome = execute(command, folder, seconds+300 if name == "soak" else 1800)
+            if outcome != "pass":
+                record["status"] = outcome
+                break
+            row = read(folder, name, mode)
+            if row["result"] != "pass":
+                raise ValueError()
+            record["receipts"][name] = row["sha256"]
+            record["completed"].append(name)
+        except KeyboardInterrupt:
+            record["status"] = "stopped"
+            break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            record["status"] = "invalid-or-missing-proof"
+            break
+    else:
+        record.update(status="pass", active=None)
+    checkpoint(folder, record)
+    return record
 
 
 def main():
@@ -18,33 +99,17 @@ def main():
     parser.add_argument("--real", action="store_true")
     parser.add_argument("--seconds", type=int, default=7200)
     parser.add_argument("--out", type=Path, default=Path.home()/"CETI-Proof")
+    parser.add_argument("--verify", type=Path)
     args = parser.parse_args()
+    if args.verify:
+        regenerate(args.verify)
+        return int(json.loads((args.verify/"suite.json").read_bytes())["status"] != "pass")
     mode = "real" if args.real else "fixture"
     directory = args.out.resolve()/(mode+"-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     directory.mkdir(parents=True)
     print(directory, flush=True)
-    failed = []
-    for name, script in STEPS:
-        command = [sys.executable, "-s", str(ROOT/"tools"/(script+".py")), "--out", str(directory)]
-        if args.real:
-            command.append("--real")
-        if name == "soak":
-            command.extend(["--seconds", str(args.seconds)])
-        result = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""))
-        try:
-            row = read(directory, name, mode)
-            text = summary(row)
-            if result.returncode or row["result"] != "pass":
-                failed.append(name)
-        except (OSError, ValueError, KeyError, TypeError):
-            text = f"# {name} · {mode} · missing or invalid receipt"
-            failed.append(name)
-        with (directory/"REPORT.md").open("a", encoding="utf8") as report:
-            report.write(text+"\n\n")
-    print(directory/"REPORT.md")
-    if failed:
-        sys.exit("Review failures: "+", ".join(failed))
+    return int(suite(directory, mode, args.seconds)["status"] != "pass")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
