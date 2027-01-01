@@ -19,6 +19,10 @@ def message(body):
 
 
 def build(root, config):
+    slot = None
+    if type(config) is dict and "shadow" in config:
+        config = dict(config)
+        slot = config.pop("shadow")
     keys = {"planner", "chat", "thinking", "provider", "model"}
     if type(config) is not dict or set(config) not in (keys, keys | {"planner_lora"}):
         raise ValueError("Expected local switches and model")
@@ -37,6 +41,17 @@ def build(root, config):
         raise ValueError("Use a local model identifier")
     if config["provider"] not in ("ollama", "llama.cpp"):
         raise ValueError("Choose a local provider")
+    candidate = None
+    if slot is not None:
+        if not config["thinking"]:
+            # Thinking off budgets one call, consumed by the primary draft,
+            # so the shadow comparison could never run.
+            raise ValueError("Shadow comparison needs thinking on")
+        if (not config["planner"] or type(slot) is not dict or set(slot) != {"provider","port","model"}
+                or type(slot["port"]) is not int or slot["port"] < 1024
+                or not isinstance(slot["model"], str) or sensitive(slot["model"])):
+            raise ValueError("Shadow needs a local route and enabled planner")
+        candidate = LocalCaller(path(root).parent, slot["provider"], slot["model"], slot["port"], timeout=10)
     if config["model"] or config["planner"] or config["chat"]:
         def caller():
             return LocalCaller(path(root).parent, config["provider"], config["model"])
@@ -54,6 +69,7 @@ def build(root, config):
                 "planner-9b-heretic ready · sha256 "
                 + status["sha256"][:12] + "… · launch llama-server "
                 "with --lora on the 9B heretic base")
+        planner.shadow = candidate
         planner.self_check = config["thinking"]
         planner.status["self_check"] = planner.self_check
         return planner if config["planner"] else None, chat if config["chat"] else None
@@ -93,7 +109,7 @@ def apply(home, chat, settings, confirm):
     settings = dict(settings)
     planner, conversation = build(home.root, settings)
     # Never hold the execution lock over a native modal dialog.
-    if confirm("Local model settings", "127.0.0.1 only · default ports\n" +
+    if confirm("Local model settings", "127.0.0.1 only · shadow is comparison only\n" +
                "\n".join(f"{k}: {v}" for k, v in sorted(settings.items())) +
                "\nReplaces both local routes and clears local conversation context.") is not True:
         raise ValueError("Cancelled")

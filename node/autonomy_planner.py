@@ -78,7 +78,7 @@ FORBIDDEN_PAYLOAD_KEYS = frozenset({
     "sign_tx", "broadcast_tx", "hot_wallet", "wallet_send", "live_settlement",
     "real_money", "mainnet", "merge", "push", "git_push", "force_push",
     "create_pr", "open_pr", "approve_pr", "approve", "approved",
-    "bypass_approval", "override_caps", "raise_caps", "policy_update",
+    "self_approve", "self_approved", "bypass_approval", "override_caps", "raise_caps", "policy_update",
     "desktop_channel", "channel", "role",
 })
 
@@ -298,9 +298,23 @@ def _normalize_memory_entries(memory, goal):
 def _extract_strict_json_object(raw_output):
     """Parse strict JSON object from model output. Rejects raw prose."""
     if isinstance(raw_output, dict):
-        return copy.deepcopy(raw_output)
+        try:
+            raw_output = json.dumps(raw_output, allow_nan=False)
+        except (ValueError, TypeError, RecursionError) as exc:
+            raise PlanValidationError("invalid object", code="invalid_json") from exc
     if not isinstance(raw_output, str):
         raise PlanValidationError("model output must be a JSON object or JSON string", code="invalid_json")
+    if len(raw_output) > 65536 or len(raw_output.encode("utf8", "surrogatepass")) > 65536:
+        raise PlanValidationError("oversized plan", code="invalid_json", unsafe=True)
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise PlanValidationError("duplicate field", code="invalid_json", unsafe=True)
+            result[key] = value
+        return result
+
     text = raw_output.strip()
     if text.startswith("```"):
         lines = text.splitlines()
@@ -311,9 +325,12 @@ def _extract_strict_json_object(raw_output):
     if not (text.startswith("{") and text.endswith("}")):
         raise PlanValidationError("raw model prose cannot execute", code="raw_prose")
     try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise PlanValidationError(f"invalid JSON from model: {exc.msg}", code="invalid_json") from exc
+        parsed = json.loads(text, object_pairs_hook=unique)
+        json.dumps(parsed, allow_nan=False)
+    except PlanValidationError:
+        raise
+    except (RecursionError, OverflowError, ValueError) as exc:
+        raise PlanValidationError("invalid plan JSON", code="invalid_json") from exc
     if not isinstance(parsed, dict):
         raise PlanValidationError("plan root must be a JSON object", code="invalid_json")
     return parsed

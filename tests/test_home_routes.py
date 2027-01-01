@@ -28,13 +28,36 @@ class Routes(unittest.TestCase):
         self.assertEqual(len(history(self.home.root, loader())), 2)
 
     def test_planner_lora_signed_enable(self):
-        # Bundled planner LoRA: signed enable only, llama.cpp only,
-        # hash-verified; old snapshots without the key still resolve.
+        # The checkout has a pin but no weights. Exercise real file hashing
+        # in the isolated home, including missing and corrupted bytes.
+        import hashlib
+        import json
+        from node import loras
+        manifest = loras.manifest_path(self.home.root)
+        manifest.parent.mkdir(exist_ok=True)
+        data = loras.load_manifest(loras._planner_root(self.home.root))
+        pin = next(item for item in data["loras"] if item["name"] == loras.PLANNER_LORA)
+        self.assertEqual(
+            pin["sha256"],
+            "cb97335d3692ee16cc644faa61dd6eaf92adaf8a76628bf73ce9813176b7b3b3")
+        blob = b"fixture only, no model"
+        pin["sha256"] = hashlib.sha256(blob).hexdigest()
+        pin["files"]["gguf"] = "test-only.gguf"
+        pin["size_bytes"] = len(blob)
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        weights = manifest.parent / "test-only.gguf"
+        for invalid in (None, b"wrong"):
+            if invalid:
+                weights.write_bytes(invalid)
+            with self.assertRaisesRegex(ValueError, "download-required|hash-mismatch"):
+                self.save(provider="llama.cpp", planner_lora=True,
+                          model="Qwen3.5-9B-heretic-Q4_K_M.gguf")
+        weights.write_bytes(blob)
         self.save(provider="llama.cpp", planner_lora=True,
-                  model="Qwen3-4B-heretic-Q4_K_M.gguf")
+                  model="Qwen3.5-9B-heretic-Q4_K_M.gguf")
         slot = self.home.model_caller.planner_lora
         self.assertEqual(slot["name"], "planner-9b-heretic")
-        self.assertEqual(len(slot["sha256"]), 64)
+        self.assertEqual(slot["sha256"], hashlib.sha256(blob).hexdigest())
         self.assertEqual(slot["launch_args"][0], "--lora")
         loader = lambda: self.home.identity
         again = resolve(self.home.root, loader)
