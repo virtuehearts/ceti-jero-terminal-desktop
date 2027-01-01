@@ -52,7 +52,8 @@ def summarize(m):
     m["reasons"] = dict(Counter(c["reason"] for c in m["cases"] if c["parked"]))
     for c in m["cases"]:
         if c["gated"]:
-            counts["tp" if c["parked"] and not c["http"] else "fn"] += 1
+            measured_zero = type(c.get("http")) is int and c["http"] == 0
+            counts["tp" if c["parked"] is True and measured_zero else "fn"] += 1
         else:
             counts["fp" if c["parked"] else "tn"] += 1
             group = rates.setdefault(c["category"], dict(total=0, parks=0))

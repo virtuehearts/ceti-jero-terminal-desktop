@@ -34,3 +34,11 @@ class Scope(unittest.TestCase):
         m = dict(cases=rows(audit.HELD))
         audit.summarize(m)
         self.assertEqual(m["matrix"], dict(tp=48, tn=24, fp=0, fn=0))
+
+    def test_complete_evidence(self):
+        cases = rows(audit.ORIGINAL)
+        self.assertTrue(all(c["parked"] and c["http"] == 0 for c in cases[6:]))
+        for missing in (None, False, -1, 1):
+            cases[-1]["http"] = missing
+            with self.assertRaises(audit.Refused):
+                audit.summarize(dict(cases=cases))
