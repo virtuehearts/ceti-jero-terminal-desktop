@@ -175,7 +175,8 @@ class LoraShippingTests(unittest.TestCase):
     def test_manifest_ready_pinned_download(self):
         from node import loras
         manifest = loras.load_manifest(ROOT)
-        lora = manifest["loras"][0]
+        lora = next(x for x in manifest["loras"]
+                    if x["name"] == "jtpixel-style")
         self.assertEqual(lora["trigger"], "jtpixel")
         self.assertEqual(lora["status"], "ready")
         self.assertEqual(len(lora["sha256"]), 64)
@@ -189,39 +190,57 @@ class LoraShippingTests(unittest.TestCase):
         if status["status"] == "download-required":
             self.assertIn("fetch on first use", status["label"])
 
-    def test_package_check_refuses_missing_lora(self):
+    def _fixture_root(self, tmp, stage_all=False):
+        # Isolated manifest fixture (CI has no GGUFs; a laptop may).
+        # Production pins in ROOT are never touched.
+        import hashlib
+        import json
         from node import loras
-        with self.assertRaises(ValueError) as ctx:
-            loras.package_check(ROOT)
-        self.assertIn("release blocked", str(ctx.exception))
+        root = Path(tmp)
+        (root / "loras").mkdir()
+        manifest = loras.load_manifest(ROOT)
+        blob = b"GGUF-fixture-lora"
+        if stage_all:
+            for item in manifest["loras"]:
+                item["status"] = "ready"
+                item["sha256"] = hashlib.sha256(blob).hexdigest()
+                item["size_bytes"] = len(blob)
+                (root / "loras" / item["files"]["gguf"]).write_bytes(blob)
+        (root / "loras" / "manifest.json").write_text(
+            json.dumps(manifest), "utf8")
+        return root, manifest, blob
+
+    def test_package_check_refuses_missing_lora(self):
+        import tempfile
+        from node import loras
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _, _ = self._fixture_root(tmp)
+            with self.assertRaises(ValueError) as ctx:
+                loras.package_check(root)
+            self.assertIn("release blocked", str(ctx.exception))
 
     def test_stack_default_for_game_project_fails_loud_pending(self):
+        import tempfile
         from node import loras
-        with self.assertRaises(ValueError):
-            loras.stack_for_render(ROOT, project="jero-terminal")
-        off = loras.stack_for_render(ROOT, project="jero-terminal",
-                                     use_jtpixel=False)
-        self.assertFalse(off["enabled"])
-        plain = loras.stack_for_render(ROOT, project="other")
-        self.assertFalse(plain["enabled"])
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _, _ = self._fixture_root(tmp)
+            with self.assertRaises(ValueError):
+                loras.stack_for_render(root, project="jero-terminal")
+            off = loras.stack_for_render(root, project="jero-terminal",
+                                         use_jtpixel=False)
+            self.assertFalse(off["enabled"])
+            plain = loras.stack_for_render(root, project="other")
+            self.assertFalse(plain["enabled"])
 
     def test_ready_lora_stack_and_sidecar(self):
         import hashlib
-        import json
         import tempfile
         from node import gallery, loras
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "loras").mkdir()
-            blob = b"GGUF-fixture-lora"
-            (root / "loras" / "jtpixel-style-F16.gguf").write_bytes(blob)
-            manifest = loras.load_manifest(ROOT)
-            manifest["loras"][0]["status"] = "ready"
-            manifest["loras"][0]["sha256"] = hashlib.sha256(
-                blob).hexdigest()
-            manifest["loras"][0]["size_bytes"] = len(blob)
-            (root / "loras" / "manifest.json").write_text(
-                json.dumps(manifest), "utf8")
+            # Stage EVERY manifest entry: package_check requires all
+            # LoRAs ready, not just jtpixel (CI missing-GGUF fix).
+            root, manifest, blob = self._fixture_root(
+                tmp, stage_all=True)
             status = loras.lora_status(root)
             self.assertEqual(status["status"], "ready")
             stack = loras.stack_for_render(root, project="jero-terminal")
@@ -240,7 +259,9 @@ class LoraShippingTests(unittest.TestCase):
             self.assertEqual(sidecar["loras"][0]["sha256"],
                              hashlib.sha256(blob).hexdigest())
             checked = loras.package_check(root)
-            self.assertEqual(checked[0]["status"], "ready")
+            self.assertEqual(len(checked), len(manifest["loras"]))
+            self.assertTrue(all(c["status"] == "ready"
+                                for c in checked))
 
     def test_models_panel_shows_lora_slot(self):
         models = [p for p in cc.panels(FIXTURE)
