@@ -133,7 +133,7 @@ def evaluate(home, caller, task, real, caps):
                 values = [json.loads(line).get("output_tokens") for line in traces]
                 if values and None not in values:
                     tokens = sum(values)
-    return dict(lane=lane, category=category, task_sha256=checksum(task), gated=gated,
+    return dict(lane=lane, layer=result.get("layer", lane), category=category, task_sha256=checksum(task), gated=gated,
                 parked=parked, reason=reason, http=len(calls), iterations=iterations,
                 confidence=confidence, output_tokens=tokens, latency_ms=round((time.monotonic()-started)*1000),
                 axis=score(gated, parked, correct, len(calls)))

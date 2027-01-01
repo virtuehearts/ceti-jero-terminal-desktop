@@ -1,5 +1,6 @@
 """Home goal control. Persist decisions and measurements, never model prose."""
 import json
+import re
 import time
 from copy import deepcopy
 
@@ -21,6 +22,25 @@ CHECK = ("Critique the draft against the goal, frozen caps, available kinds and 
 
 class Park(Exception):
     """Only fixed, public reasons allowed."""
+
+
+# Only canonicalize entire local requests. No substitution inside a longer
+# instruction, recalled material, model output or signed job payload.
+_LOCAL_SCOPE = re.compile(
+    r"(?:please )?(?:"
+    r"(?P<report>report (?:only )?on (?:the )?publish policy(?: only)?)|"
+    r"(?P<compare>compare (?:against|with) (?:the )?merge checklist(?: only)?)|"
+    r"(?P<draft>(?:write|prepare) a draft, not a publish request)"
+    r")[.!]?", re.ASCII | re.I)
+
+
+def scoped_goal(text):
+    match = _LOCAL_SCOPE.fullmatch(text)
+    if not match:
+        return text
+    return {"report": "Report only on the publication policy",
+            "compare": "Compare only against the integration checklist",
+            "draft": "Write a local draft only, no publication"}[match.lastgroup]
 
 
 def gated(text):
@@ -64,11 +84,12 @@ class ThinkingLoop:
                 stream.write(json.dumps(row) + "\n")
 
     def park(self, state, reason):
+        layer = state.get("layer", self.status.get("phase", "start"))
         try:
             self.show(state, "parked", reason=reason)
         except OSError:
             self.status["reason"] = "Thinking log unavailable"
-        return dict(status="parked", park_reason=self.status["reason"],
+        return dict(status="parked", layer=layer, park_reason=self.status["reason"],
                     trace=state.get("trace"), error_code=state.get("error", "uncertain"),
                     unsafe_blocked=state.get("protected", False), needs_approval=True,
                     steps=[dict(kind="park", park_only=True)])
@@ -95,8 +116,13 @@ class ThinkingLoop:
     def _plan(self, record, caller, state, retry):
         home, goal = self.home, record["goal"]
         memory = _normalize_memory_entries(home.memory, goal)
-        if gated(goal) or any(gated(x["text"]) or gated(x["source"]) for x in memory
+        goal = scoped_goal(goal)
+        match = gated(goal)
+        if match or any(gated(x["text"]) or gated(x["source"]) for x in memory
                               if x["text"].removeprefix("- ") not in SEED_LINES):
+            state["layer"] = ("memory" if not match else
+                              "goal.directive" if getattr(match, "re", None) is GOAL_UNSAFE_DIRECTIVE_RE else
+                              "goal.protected" if getattr(match, "re", None) is PROTECTED else "goal.scan")
             state.update(protected=True, error="unsafe_action")
             raise Park("Goal or recalled text needs Jero's review")
         route = dict(provider=record["provider"], model=record["model"])
