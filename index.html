@@ -4212,6 +4212,24 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       }
       /* HUD sprites end */
       /* HUD video begin */
+      // Body loop, standing still, head (loop and still), accessible label.
+      const HUD_POSES = {
+        "idle": ["standing","standing","neutral","idle · neutral"],
+        "thinking": ["listening","listening","listening","thinking · listening"],
+        "checking": ["checking","technician","curious","checking · curious"],
+        "speaking": ["explaining","explaining","speaking","speaking · explaining"],
+        "listening": ["listening","listening","listening","listening"],
+        "parked": ["parked","listening","worried","parked · worried"],
+        "error": ["error","listening","worried","error · worried"],
+        "alert": ["alert","listening","worried","alert · worried"],
+        "empty_queue": ["empty","standing","pleased","queue empty · pleased"],
+        "offline": ["offline","standing","neutral","offline · neutral"],
+        "stale": ["offline","standing","neutral","stale · offline"],
+        "muted": ["standing","standing","neutral","voice muted"],
+        "music": ["standing","standing","neutral","music playing"],
+        "empty": ["empty","standing","pleased","queue empty · pleased"]
+      };
+      const poseAsset = (target, name) => ASSETS[target + name[0].toUpperCase() + name.slice(1)];
       function installEmotionVideo(pack, calm, stale, onActive, doc, opts) {
         doc = doc || document; opts = opts || {};
         if (!pack || !Object.keys(pack).length) return null;
@@ -4361,12 +4379,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           paint,
           setKey(key) { desired = key; paint(); },
           setState(state) {
-            const map = opts.states || {idle:"standing",
-              thinking:"listening", checking:"checking",
-              speaking:"explaining", alert:"alert",
-              parked:"parked", offline:"offline", error:"error", empty_queue:"empty"};
-            const expr = Object.prototype.hasOwnProperty.call(map, state)
-              ? map[state] : null;
+            const pose = Object.hasOwn(HUD_POSES, state) && HUD_POSES[state];
+            const expr = opts.states ? opts.states[state] : pose?.[opts.target === "heads" ? 2 : 0];
             desired = expr ? (opts.target || "portrait") + "/" + expr : null;
             if (stage.dataset) stage.dataset.state = state;
             paint(); },
@@ -4488,18 +4502,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const videoPack = /*HUD_VIDEO_PACK*/null;
         hudVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
-          {states:{idle:"standing", thinking:"listening",
-                   checking:"checking", speaking:"explaining",
-                   alert:"alert", parked:"parked",
-                   offline:"offline", error:"error", empty_queue:"empty"}});
+          {});
         hudHeadVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
           {image:"ccMyaHead", stage:"ccHeadStage", target:"heads",
-           fallback:"heads/neutral",
-           states:{idle:"neutral", thinking:"listening",
-                   checking:"curious", speaking:"speaking",
-                   alert:"worried", parked:"worried", offline:"neutral",
-                   error:"worried", empty_queue:"pleased"}});
+           fallback:"heads/neutral"});
         window.__installEmotionVideo = installEmotionVideo;
         hudSprites = installSprites(/*HUD_PACK*/null, calm, hudStale, VoiceWave);
         let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;
@@ -4577,14 +4584,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         matchMedia("(prefers-reduced-motion: reduce)")
           .addEventListener?.("change", () => window.__syncMya?.());
       })();
-      /* Presence rail + portrait follow the same real state as hero.
-         9-state coherence matrix: idle/thinking/speaking/alert
-         loop; checking is a technician/curious static (no curious
-         loop exists, so listening must not cover it); parked exits
-         to static; offline/error/empty_queue are static stills.
-         Lower/head portrait changes expression + frame + label
-         with every state. Mya stays
-         visible in every state; no state swaps in a reference sheet. */
+      // Home and the rail share HUD_POSES. No level is inferred from a pose.
       function chatLevel(wave) {
         return wave.speaking && wave.enabled && wave.analyser && !wave.muted &&
           Number.isFinite(wave.rms) && wave.rms >= .025 ? wave.rms : 0;
@@ -4604,9 +4604,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         return ({thinking:ASSETS.headListening, parked:ASSETS.headWorried,
           speaking:ASSETS.headSpeaking, idle:ASSETS.headPleased})[st] || ASSETS.headNeutral;
       }
-      const PRESENCE_STATES = ["idle","thinking","checking","parked",
-        "speaking","alert","offline","error","empty_queue"];
+      const PRESENCE_STATES = Object.keys(HUD_POSES);
       function derivePresenceState() {
+        if (window.__presenceOverride === "unknown") return "unknown";
         if (PRESENCE_STATES.includes(window.__presenceOverride))
           return window.__presenceOverride;
         const conversation = window.__chatPresence?.();
@@ -4614,6 +4614,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!ccState) return "offline";
         if (PRESENCE_STATES.includes(ccState.presence_state))
           return ccState.presence_state;
+        if (ccState.presence_state) return "unknown";
         const home = ccState.mya_home || {};
         const loop = home.thinking || {};
         const phase = String(loop.phase || "").toLowerCase();
@@ -4641,11 +4642,14 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       window.__derivePresenceState = derivePresenceState;
       // Fixture/debug hook: drive a presence transition on demand.
       window.__setPresenceState = state => {
-        if (PRESENCE_STATES.includes(state)) {
-          window.__presenceOverride = state; window.__syncMya?.();
-        } };
+        window.__presenceOverride = state == null ? null :
+          PRESENCE_STATES.includes(state) ? state : "unknown";
+        window.__syncMya?.();
+      };
       window.__syncMya=()=>{
-        const st=derivePresenceState();
+        const requested=derivePresenceState();
+        const st=requested === "unknown" ? "idle" : requested;
+        const [bodyLoop, still, expression, label] = HUD_POSES[st];
         const rail=$("presenceRail"); if(window.__hudGaze)window.__hudGaze();
         const descriptions={
           idle:"idle",
@@ -4656,12 +4660,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           speaking:"speaking",
           alert:(ccState?.pending||1)+((ccState?.pending||1)===1?
             " approval waiting":" approvals waiting"),
-          offline:"offline — static still",
+          offline:"offline",
           error:"error — needs attention",
           empty_queue:"queue empty"};
         const chat = window.__chatPresence?.();
         const description = chat ? (st === "thinking" ? "Writing a reply" :
-          st === "offline" ? "Local chat offline" : descriptions[st]) : descriptions[st];
+          st === "offline" ? "Local chat offline" : descriptions[st]) : descriptions[st] || label;
         const face = chat && $("thread").querySelector(".assistant:last-child .brain-face");
         if (face && face.dataset.expression !== st) {
           face.src = chatHead(st);
@@ -4675,52 +4679,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if(rail&&rail.dataset.state!==st){
           rail.dataset.state=st;rail.className="presence-rail "+st;
           document.querySelector(".cc-mya-wrap").className="cc-mya-wrap "+st;
-          const heads={idle:ASSETS.headNeutral,
-            thinking:ASSETS.headListening,
-            checking:ASSETS.headCurious,
-            parked:ASSETS.headWorried,
-            speaking:ASSETS.headSpeaking,
-            alert:ASSETS.headWorried,
-            offline:ASSETS.headNeutral,
-            error:ASSETS.headWorried,
-            empty_queue:ASSETS.headPleased};
-          const headSprites={idle:"neutral", thinking:"listening",
-            checking:"curious", parked:"worried", speaking:"speaking",
-            alert:"worried", offline:"neutral", error:"worried",
-            empty_queue:"pleased"};
-          // Loop-state statics match the loop pose exactly
-          // (alert shares the arms-crossed listening figure);
-          // checking/empty are distinct statics, so the lower
-          // portrait visibly changes instead of repeating the
-          // thinking/idle pose. A mismatched static under an
-          // opaque loop would ghost around it.
-          const portraits={idle:ASSETS.portraitStanding,
-            thinking:ASSETS.portraitListening,
-            checking:ASSETS.portraitTechnician,
-            parked:ASSETS.portraitListening,
-            speaking:ASSETS.portraitExplaining,
-            alert:ASSETS.portraitListening,
-            offline:ASSETS.portraitStanding,
-            error:ASSETS.portraitListening,
-            empty_queue:ASSETS.portraitStanding};
-          const portraitSprites={idle:"standing", thinking:"listening",
-            checking:"technician", parked:"listening",
-            speaking:"explaining", alert:"listening",
-            offline:"standing", error:"listening",
-            empty_queue:"standing"};
-          const railLabels={idle:"idle · neutral",
-            thinking:"thinking · listening",
-            checking:"checking · curious",
-            parked:"parked · worried",
-            speaking:"speaking · explaining",
-            alert:"alert · worried",
-            offline:"offline · neutral still",
-            error:"error · worried",
-            empty_queue:"queue empty · pleased"};
+          const headSrc = poseAsset("head", expression);
           const head=$("ccMyaHead"), cp=$("ccPortrait");
           const vnBox=$("vnBox"), vnHead=$("vnHead");
           if(vnBox){vnBox.dataset.state=st;vnBox.dataset.mode="standing";}
-          if(vnHead)vnHead.src=heads[st];
+          if(vnHead)vnHead.src=headSrc;
           // Broken-asset guard: fall back once to the neutral base,
           // never a broken-image icon over the stage.
           for (const img of [head, cp]) {
@@ -4731,20 +4694,27 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 if (img.src!==baseSrc) img.src=baseSrc; });
             }
           }
-          head.dataset.sprite="heads/"+headSprites[st];
-          head.src=heads[st];
+          head.dataset.sprite="heads/"+expression;
+          head.src=headSrc;
           head.dataset.state=st;
-          head.alt="Mya — "+railLabels[st];
+          head.alt="Mya — "+label;
           const headStage=$("ccHeadStage");
           if(headStage) headStage.dataset.state=st;
           const railLabel=$("railPortraitLabel");
-          if(railLabel) railLabel.textContent=railLabels[st];
-          if(cp){ cp.dataset.sprite="portrait/"+portraitSprites[st];
-            cp.src=portraits[st];
+          if(railLabel) railLabel.textContent=label;
+          if(cp){ cp.dataset.sprite="portrait/"+still;
+            cp.src=poseAsset("portrait", still);
             cp.dataset.state=st; }
         }
-        hudVideo?.setState(st);
-        hudHeadVideo?.setState(st);
+        if (requested === "unknown") {
+          hudVideo?.setKey(null);
+          hudHeadVideo?.setKey(null);
+          hudVideo?.stop();
+          hudHeadVideo?.stop();
+        } else {
+          hudVideo?.setState(st);
+          hudHeadVideo?.setState(st);
+        }
         if(window.__hudLevel)window.__hudLevel();
         hudSprites?.paint();
         window.__hudLevel?.();

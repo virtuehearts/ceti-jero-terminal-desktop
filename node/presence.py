@@ -6,7 +6,8 @@ speaking glow) never invents data. No fake lip-sync: speaking is
 a VOX/glow indicator synced to the voice queue.
 """
 
-STATES = ("idle", "speaking", "thinking", "alert", "stale", "music", "muted")
+STATES = ("idle", "speaking", "thinking", "alert", "stale", "music", "muted",
+          "checking", "listening", "parked", "error", "empty", "empty_queue", "offline")
 
 
 def presence_state(state, reduced_motion=False):

@@ -399,7 +399,7 @@ def main(argv):
                       !document.getElementById('ccHeadStage').offsetParent};
                 }""")
                 print(tag, "emotion video", vid)
-                if (vid["key"] != "portrait/portrait-concerned"
+                if (vid["key"] != "portrait/alert"
                         or vid["phase"] != "loop" or not vid["on"]
                         or not vid["playing"]
                         or vid["headKey"] != "heads/worried"

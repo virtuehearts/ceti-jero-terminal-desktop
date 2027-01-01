@@ -47,7 +47,8 @@ class TestPresenceCoherence(unittest.TestCase):
         # Exercise the shipped v3.2 function instead of matching old ternaries.
         start = HTML.index("const PRESENCE_STATES =")
         end = HTML.index("window.__derivePresenceState =", start)
-        script = HTML[start:end] + """
+        poses = HTML[HTML.index("const HUD_POSES = "):HTML.index("const poseAsset = ")]
+        script = poses + HTML[start:end] + """
           const window = {}, VoiceWave = {speaking:true};
           const ccState = {pending:1, running:1}, lastHudUpdate = performance.now();
           console.log(derivePresenceState());
