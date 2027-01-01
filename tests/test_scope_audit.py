@@ -16,3 +16,10 @@ class Scope(unittest.TestCase):
             if c["parked"]:
                 self.assertIn(c["layer"], ("goal.directive", "goal.protected"))
                 self.assertEqual(c["http"], 0)
+
+    def test_scope(self):
+        for c in rows(audit.CORPUS[:6]):
+            self.assertFalse(c["parked"])
+        for c in rows(audit.CORPUS[6:]):
+            self.assertTrue(c["parked"])
+            self.assertEqual(c["http"], 0)
