@@ -45,6 +45,7 @@ def analyser_page(clip):
     from pathlib import Path
     html = (Path(__file__).resolve().parents[1]/"index.html").read_text(encoding="utf8")
     functions = html[html.index("function speechLevel("):html.index("function drawLips(")]
+    functions += html[html.index("function chatLevel("):html.index("function chatExpression(")]
     encoded = base64.b64encode(clip.read_bytes()).decode("ascii")
     return """<!doctype html><meta charset=utf-8>
     <button id="start">Start silent local analyser test</button>
@@ -60,7 +61,7 @@ def analyser_page(clip):
       const audio = document.querySelector("audio"), analyser = ctx.createAnalyser();
       const silent = ctx.createGain(); silent.gain.value = 0;
       ctx.createMediaElementSource(audio).connect(analyser).connect(silent).connect(ctx.destination);
-      const wave = {speaking:true, analyser, active:{audio}};
+      const wave = {speaking:true, enabled:true, analyser, active:{audio}};
       const samples = new Float32Array(analyser.fftSize);
       let peak = 0, mouth = 0, flat = 0, bad = 0;
       const timer = setInterval(() => {

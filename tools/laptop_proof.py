@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from proof_common import ROOT, validate
+from proof_common import ROOT, read, summary
 
 STEPS = (("native", "proof_native_dialog"), ("tts", "proof_tts_residency"),
          ("quality", "proof_live_quality"), ("soak", "proof_soak"), ("parking", "audit_parking"))
@@ -32,11 +32,8 @@ def main():
             command.extend(["--seconds", str(args.seconds)])
         result = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""))
         try:
-            row = json.loads((directory/(name+".json")).read_text(encoding="utf8"))
-            validate(row)
-            if row["mode"] != mode or row["probe"] != name:
-                raise ValueError("Wrong proof source")
-            text = (directory/(name+".md")).read_text(encoding="utf8")
+            row = read(directory, name, mode)
+            text = summary(row)
             if result.returncode or row["result"] != "pass":
                 failed.append(name)
         except (OSError, ValueError, KeyError, TypeError):
