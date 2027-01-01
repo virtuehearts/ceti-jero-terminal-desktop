@@ -19,3 +19,27 @@ class FollowUp(unittest.TestCase):
             self.assertIsNone(env["gpu"])
             self.assertEqual(env["gpu_error"], "PermissionError")
             self.assertNotIn("private", str(env))
+
+    def test_failed_cleanup_blocks_suite(self):
+        child = Mock(pid=4321)
+        child.poll.return_value = None
+        child.kill.side_effect = PermissionError("private")
+        from contextlib import nullcontext
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(proof, "_probe_process", return_value=nullcontext(child)), \
+                patch.object(proof, "_kill_tree", side_effect=PermissionError("private")), \
+                patch.object(proof, "time", monotonic=Mock(side_effect=[0, 99999])), \
+                patch.object(proof, "os", wraps=proof.os) as system:
+            system.name = "posix"
+            folder = Path(tmp)
+            proof.suite(folder, "fixture", 1)
+            row = json.loads((folder/"suite.json").read_text())
+            self.assertEqual(row["status"], "cleanup-failed")
+            self.assertEqual(row["active"], "native")
+
+    def test_final_kill_denied(self):
+        child = Mock(pid=4321)
+        child.poll.return_value = None
+        child.kill.side_effect = PermissionError("private")
+        with patch.object(proof.os, "killpg", create=True), patch.object(proof.signal, "SIGKILL", 9, create=True), self.assertRaises(OSError):
+            proof._kill_tree(child, grace=0)
