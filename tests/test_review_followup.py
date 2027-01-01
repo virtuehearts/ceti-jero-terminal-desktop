@@ -189,3 +189,19 @@ class FollowUp(unittest.TestCase):
                 self.dispatch.run("cloud_inference", {"provider": provider, "model": model},
                                   cost, handler, local_owner=True)
         handler.assert_not_called()
+
+    def test_issue_11(self):
+        from node import envelope, harness
+        self.fixture()
+        job = envelope.make_envelope(self.actor, "research", {"topic": "fixture"}, cost={"minutes": 1})
+        self.bus.put_proposal(job)
+        receipt = envelope.make_result(self.actor, job, "failed", "fixture")
+        self.bus.put_result(receipt)
+        def beat():
+            return harness.run_once(self.bus.root, self.actor, self.bus)["heartbeat"]
+        self.assertEqual(beat()["queued"], 0)
+        self.bus.put_result(dict(receipt, status="done"))
+        self.assertEqual(beat()["queued"], 1)
+        self.bus.put_result(envelope.make_result(self.actor, job, "done", "ok"))
+        self.assertEqual(beat()["completed"], 1)
+        self.assertIsNone(beat()["ledger_ok"])

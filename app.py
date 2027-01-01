@@ -2062,8 +2062,8 @@ def command_center_state():
                 continue
         decisions = [_by_name[f.name] for f in _files
                      if f.name in _by_name] or decisions
-    decided = {d.get("envelope_hash") for d in decisions}
-    done = {r.get("envelope_hash") for r in results}
+    from node.harness import job_counts
+    counts = job_counts(proposals, decisions, results, ident.get("node_id"))
     ledger_path = NODE_ROOT / "node-state" / "ledger.jsonl"
     if ledger_path.exists():
         ledger = Ledger(ledger_path)
@@ -2078,10 +2078,8 @@ def command_center_state():
         if WORK.exists() else []
     voice = voice_status()
     state = {
-        "pending": sum(1 for p in proposals
-                       if p.get("envelope_hash") not in decided
-                       and p.get("envelope_hash") not in done),
-        "queued": sum(1 for j in jobs if j.get("state") == "queued"),
+        **counts,
+        "station_queued": sum(1 for j in jobs if j.get("state") == "queued"),
         "running": sum(1 for j in jobs if j.get("state") == "running"),
         "heartbeat_label": hb.age_label(record),
         "heartbeat_stale": hb.is_stale(record),

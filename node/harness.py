@@ -49,6 +49,49 @@ def load_wake_files(root):
     return loaded
 
 
+def job_counts(proposals, decisions, results, node_id, now=None):
+    """Use the same signed local receipts and tier decisions on both surfaces."""
+    from . import identity
+    policy = policy_mod.load_policy(Path(__file__).with_name("policy.json"))
+    terminal = {}
+    for row in results:
+        try:
+            if (not isinstance(row, dict) or row.get("schema") != envelope_mod.RESULT_SCHEMA
+                    or row.get("status") not in ("done", "failed", "rejected")
+                    or row.get("detail", {}).get("dry_run") or row.get("executor") != node_id):
+                continue
+            pub = row["executor_public_key"]
+            body = envelope_mod._unsigned(row)
+            digest = envelope_mod.sha256_hex({k: v for k, v in body.items() if k != "result_hash"})
+            if (identity.node_id_for_public_key(bytes.fromhex(pub)) == node_id
+                    and digest == row["result_hash"]
+                    and identity.verify(pub, envelope_mod.canonical(body), row["signature"])):
+                terminal[row["envelope_hash"]] = row["status"]
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+    counts = dict(pending=0, queued=0, completed=0)
+    seen = set()
+    for job in proposals:
+        if not envelope_mod.verify_envelope(job, now=now)[0]:
+            continue
+        ref = job["envelope_hash"]
+        if ref in seen:
+            continue
+        seen.add(ref)
+        if ref in terminal:
+            counts["completed"] += int(terminal[ref] == "done")
+            continue
+        tier, _ = policy_mod.classify(job, policy)
+        valid = [d for d in decisions if isinstance(d, dict) and d.get("envelope_hash") == ref
+                 and envelope_mod.verify_decision(d, job, now=now)[0]]
+        if any(policy_mod.denial_satisfies(d, policy) for d in valid):
+            continue
+        approved = tier == "auto" or any(policy_mod.decision_satisfies(d, tier, policy)
+                                          for d in valid)
+        counts["queued" if approved else "pending"] += 1
+    return counts
+
+
 def run_once(root, identity, transport, ledger=None, goal=None,
              scheduler=None, dry_run=True, now=None):
     """One harness wake. Returns a report dict; executes nothing real
@@ -56,26 +99,9 @@ def run_once(root, identity, transport, ledger=None, goal=None,
     approval gates (wired by the caller)."""
     root = Path(root)
     report = {"wake_files": load_wake_files(root), "dry_run": dry_run}
-    proposals = transport.proposals()
-    decisions = transport.decisions()
-    decided = {d["envelope_hash"] for d in decisions}
-    rejected = {d["envelope_hash"] for d in decisions
-                if d.get("verdict") == "reject"}
-    done = {r["envelope_hash"] for r in transport.results()
-            if r.get("status") == "done"
-            and not (r.get("detail") or {}).get("dry_run")}
-    # Pending approvals != queued work (Astra #11): approvals wait on
-    # a decision; queued work is auto/approved and not yet done.
-    pending = queued = 0
-    for prop in proposals:
-        h = prop["envelope_hash"]
-        if h in done or h in rejected:
-            continue
-        tier, _ = policy_mod.classify(prop)
-        if tier != "auto" and h not in decided:
-            pending += 1
-        else:
-            queued += 1
+    counts = job_counts(transport.proposals(), transport.decisions(), transport.results(),
+                        identity.node_id, now)
+    pending, queued = counts["pending"], counts["queued"]
     due = []
     if scheduler:
         from .autonomy_stop import SharedStop
@@ -90,6 +116,7 @@ def run_once(root, identity, transport, ledger=None, goal=None,
         ledger_ok, _ = ledger.verify()
     record = hb.beat(pending=pending, queued=queued, due=len(due),
                      ledger_ok=ledger_ok, disk_path=str(root), now=now)
+    record["completed"] = counts["completed"]
     store = hb.HeartbeatStore(root / "node-state" / "heartbeat.json")
     previous = store.load()
     if not dry_run:
