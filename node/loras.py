@@ -90,7 +90,7 @@ def lora_status(root, name="jtpixel-style"):
             "lora": lora, "path": str(gguf)}
 
 
-PLANNER_LORA = "planner-4b-heretic"
+PLANNER_LORA = "planner-9b-heretic"
 
 
 def _planner_root(root):
@@ -109,7 +109,7 @@ def planner_lora_status(root):
 def planner_launch_args(root):
     """llama-server args for the planner LoRA; fail loud if not ready.
 
-    The adapter only loads on its exact base (Qwen3-4B heretic);
+    The adapter only loads on its exact base (Qwen3.5-9B heretic);
     enabling it for any other base is refused by the caller.
     """
     status = planner_lora_status(root)

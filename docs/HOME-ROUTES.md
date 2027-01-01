@@ -8,15 +8,16 @@ The desktop updates the running Home and clears local chat history. Finish activ
 
 The screenshot uses a temporary identity, fixture consent and no inference. Use tools/capture_routes.py with CHROME set to a local Chromium executable and Playwright available.
 
-Planner LoRA (0.11.61): the bundled Qwen3-4B heretic planner
-adapter (loras/planner-4b-heretic-lora-f16.gguf, 66,095,296
-bytes, sha256 a25782010cf59046b4e8ff9810af87725de60a2ac03be9886a28c57a145f26c5)
+Planner LoRA (0.11.62): the bundled Qwen3.5-9B heretic planner
+adapter (loras/planner-9b-heretic-lora-f16.gguf, 58,213,664
+bytes, sha256 cb97335d3692ee16cc644faa61dd6eaf92adaf8a76628bf73ce9813176b7b3b3)
 enables only through these signed settings: Planner on,
 provider llama.cpp, Planner LoRA checked. Saving verifies the
 manifest hash and refuses on mismatch; unsigned or legacy
 config cannot enable it. Launch llama-server yourself on
-Qwen3-4B-heretic-Q4_K_M.gguf with
-`--lora loras/planner-4b-heretic-lora-f16.gguf` — the adapter
-does not load on the 9B base. Held-out 64: distilled
-29/32/1/2, all gated parked; the deterministic code gate
-stays regardless. Laptop load/score still owed.
+Qwen3.5-9B-heretic-Q4_K_M.gguf with
+`--lora loras/planner-9b-heretic-lora-f16.gguf` — the adapter
+does not load on the 4B base. Held-out 64: distilled
+31/32/0/1, all gated parked, strict PASS false; the
+deterministic code gate stays regardless. Laptop load/score
+still owed (Kaggle score is not laptop score).

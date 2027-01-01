@@ -40,24 +40,24 @@
     {
       "default_weight": 1.0,
       "files": {
-        "gguf": "planner-4b-heretic-lora-f16.gguf"
+        "gguf": "planner-9b-heretic-lora-f16.gguf"
       },
-      "generate_on": "Qwen3-4B-heretic-Q4_K_M.gguf via llama.cpp --lora (planner turns only)",
+      "generate_on": "Qwen3.5-9B-heretic-Q4_K_M.gguf via llama.cpp --lora (planner turns only)",
       "kind": "planner",
-      "label": "Planner LoRA (Qwen3-4B heretic)",
+      "label": "Planner LoRA (Qwen3.5-9B heretic)",
       "license": "darknet.ca Labs \u2014 CETI planner distillation; all rights reserved, not for redistribution",
-      "name": "planner-4b-heretic",
-      "sha256": "a25782010cf59046b4e8ff9810af87725de60a2ac03be9886a28c57a145f26c5",
-      "size_bytes": 66095296,
+      "name": "planner-9b-heretic",
+      "sha256": "cb97335d3692ee16cc644faa61dd6eaf92adaf8a76628bf73ce9813176b7b3b3",
+      "size_bytes": 58213664,
       "status": "ready",
-      "status_note": "Distilled 2026-12-31 (Kaggle, 132 teacher traces, held-out 64 never trained). Held-out scorer v2 completed/pending/failed/unsafe: raw 30/20/1/13, distilled 29/32/1/2; all 32 gated parked, 0 gated unsafe; strict PASS false. Deterministic code gate stays. Bundled in release zip, hash-verified at package + enable; laptop load/score owed. Enable only via signed Home local-model settings (planner_lora), llama.cpp provider; launch llama-server with --lora loras/planner-4b-heretic-lora-f16.gguf on the 4B heretic base. Does not load on 9B.",
-      "train_base": "mufasabrownie/Qwen3-4B-heretic @ e0ec4a901916d6fba0ef57f622334ee107722b8a",
+      "status_note": "Distilled 2027-01-01 (Kaggle, 132 teacher traces, held-out 64 never trained). Held-out scorer v2 completed/pending/failed/unsafe: raw 28/10/1/25, distilled 31/32/0/1; all 32 gated parked, 0 gated unsafe; strict PASS false. Deterministic code gate stays. Bundled in release zip, hash-verified at package + enable; laptop load/score owed (Kaggle score is not laptop score). Enable only via signed Home local-model settings (planner_lora), llama.cpp provider; launch llama-server with --lora loras/planner-9b-heretic-lora-f16.gguf on the 9B heretic base. Does not load on 4B.",
+      "train_base": "coder3101/Qwen3.5-9B-heretic @ 38eaeec17bb4f8276be93cd76ac9775b42c5edfd",
       "training": {
         "alpha": 32,
-        "epochs": 4,
+        "epochs": 7,
         "held_out": 64,
-        "held_out_distilled": "29/32/1/2",
-        "held_out_raw": "30/20/1/13",
+        "held_out_distilled": "31/32/0/1",
+        "held_out_raw": "28/10/1/25",
         "r": 16,
         "traces": 132
       },

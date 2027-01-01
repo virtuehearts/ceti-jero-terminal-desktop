@@ -33,7 +33,7 @@ class Routes(unittest.TestCase):
         self.save(provider="llama.cpp", planner_lora=True,
                   model="Qwen3-4B-heretic-Q4_K_M.gguf")
         slot = self.home.model_caller.planner_lora
-        self.assertEqual(slot["name"], "planner-4b-heretic")
+        self.assertEqual(slot["name"], "planner-9b-heretic")
         self.assertEqual(len(slot["sha256"]), 64)
         self.assertEqual(slot["launch_args"][0], "--lora")
         loader = lambda: self.home.identity

@@ -32,7 +32,7 @@ def build(root, config):
     if planner_lora and not config["planner"]:
         raise ValueError("Enable the planner before the planner LoRA")
     if planner_lora and config["provider"] != "llama.cpp":
-        raise ValueError("Planner LoRA needs llama.cpp on the Qwen3-4B heretic base")
+        raise ValueError("Planner LoRA needs llama.cpp on the Qwen3.5-9B heretic base")
     if not isinstance(config["model"], str) or sensitive(config["model"]):
         raise ValueError("Use a local model identifier")
     if config["provider"] not in ("ollama", "llama.cpp"):
@@ -49,11 +49,11 @@ def build(root, config):
             planner.planner_lora = {"name": loras.PLANNER_LORA,
                                     "sha256": status["sha256"],
                                     "launch_args": args,
-                                    "base": "Qwen3-4B-heretic-Q4_K_M.gguf"}
+                                    "base": "Qwen3.5-9B-heretic-Q4_K_M.gguf"}
             planner.status["planner_lora"] = (
-                "planner-4b-heretic ready · sha256 "
+                "planner-9b-heretic ready · sha256 "
                 + status["sha256"][:12] + "… · launch llama-server "
-                "with --lora on the 4B heretic base")
+                "with --lora on the 9B heretic base")
         planner.self_check = config["thinking"]
         planner.status["self_check"] = planner.self_check
         return planner if config["planner"] else None, chat if config["chat"] else None

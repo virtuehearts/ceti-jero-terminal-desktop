@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.61
++ Android lite branch · darknet.ca Labs · packaged v0.11.62
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,7 +131,7 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.61** (2026-12-31) — PR #55 parking fix (unnecessary parks 0/24 fixture, protected 48/48) + bundled Qwen3-4B heretic planner LoRA (66,095,296 B, sha256 a2578201…, signed-enable only, llama.cpp --lora on the 4B base, held-out distilled 29/32/1/2, code gate stays) on v0.11.60 fully animated HUD: loops for all nine presence states (16-set manifest), PR #54 loader isolation/state map/frame-diff tests/reduce-motion; on PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
+**Latest packaged release: v0.11.62** (2027-01-01) — planner LoRA moves to the 9B main model: bundled Qwen3.5-9B heretic planner LoRA (58,213,664 B, sha256 cb97335d…, signed-enable only, llama.cpp --lora on the 9B base, held-out distilled 31/32/0/1, strict PASS false, code gate stays; 4B planner LoRA dropped from zip) on v0.11.61 PR #55 parking fix (unnecessary parks 0/24 fixture, protected 48/48) and v0.11.60 fully animated HUD: loops for all nine presence states (16-set manifest), PR #54 loader isolation/state map/frame-diff tests/reduce-motion; on PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
 local planner (opt-in, loopback-only, deterministic gates),
 PR #41 local chat brain (opt-in, streaming, recall, Home
 review), PR #42 bounded thinking loop (draft + strict
@@ -173,7 +173,7 @@ must equal
 `87c5ae3276520dd37ff0a8c82afba455f027e474e3fed41839a54897c671ee58`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1lTDKFqJF8A09CRZS7gHQ5ZpBoylqW78k/view?usp=drivesdk)
 (187,359,870 bytes). Google Drive
-may show a large-file notice — click *Download anyway*. JT pixel LoRA, planner 4B heretic LoRA and the 16-set animated HUD loop pack inside
+may show a large-file notice — click *Download anyway*. JT pixel LoRA, planner 9B heretic LoRA and the 16-set animated HUD loop pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
@@ -195,7 +195,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.61 packaged** — command center first (jobs
+Main is **0.11.62 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //
