@@ -248,8 +248,16 @@ def suite(folder, mode, seconds):
     if any(p.name != "STOP" for p in folder.iterdir()):
         raise FileExistsError("Use a fresh proof directory")
     record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
+    if (folder/"STOP").exists():
+        record.update(status="stopped", environment={})
+        checkpoint(folder, record)
+        return record
     record["environment"] = {} if dependencies() else environment(folder)
     issues = preflight(record["environment"]) if mode == "real" else dependencies()
+    if (folder/"STOP").exists():
+        record.update(status="stopped")
+        checkpoint(folder, record)
+        return record
     if issues:
         print(*issues, sep="\n")
         record.update(status="preflight-failed", fixes=issues)

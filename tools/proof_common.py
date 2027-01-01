@@ -54,6 +54,14 @@ def validate(receipt):
                           m["silence"].get("live") is not False or
                           any(m.get(k, {}).get("live") is not True for k in ("warm","cold"))):
         raise ValueError("Missing audio proof")
+    if real and kind == "tts":
+        audio = m.get("web_audio")
+        if (not isinstance(audio, dict)
+                or type(audio.get("peak")) not in (int, float) or not .025 <= audio["peak"] <= 1
+                or type(audio.get("aperture")) is not int or audio["aperture"] not in (1, 2, 3)
+                or type(audio.get("silent_frames")) is not int or audio["silent_frames"] < 1
+                or type(audio.get("bad_frames")) is not int or audio["bad_frames"] != 0):
+            raise ValueError("Missing or invalid WebView speech measurements")
     if kind == "soak" and (m["failed"] != 0 or m.get("leak_flag") is not False):
         raise ValueError("Incomplete soak")
     if kind in ("quality", "parking"):
