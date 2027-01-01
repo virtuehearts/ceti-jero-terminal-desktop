@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
@@ -78,22 +79,104 @@ def environment(folder):
                 webview2=None, model=None, loopback=None)
 
 
-def execute(command, directory, timeout):
+def _kill_tree(child, grace=5.0):
+    """Kill a probe and every process it spawned, not just the probe.
+
+    Probes launch resident workers (voice, soak); killing only the direct
+    child on STOP/timeout orphans those workers holding RAM. The probe is
+    started in its own process group/session (see execute), so POSIX can
+    signal the whole group and Windows can taskkill the tree by root PID.
+    """
+    if os.name == "nt":
+        # /T walks the tree from the root PID, /F forces it. This matches
+        # the old child.kill() forcefulness (TerminateProcess) but reaches
+        # grandchildren too. It must run while the root still exists for
+        # the tree walk to find descendants, hence before any fallback.
+        try:
+            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                           capture_output=True, timeout=max(grace, 1.0))
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if child.poll() is None:
+            try:
+                child.kill()
+            except OSError:
+                pass
+        return
+    pgid = child.pid  # start_new_session makes the child a group leader
+
+    def group_alive():
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    def signal_group(sig):
+        try:
+            os.killpg(pgid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    if not group_alive():
+        return
+    signal_group(signal.SIGTERM)
+    # Poll rather than sleep the full grace: a cooperative tree dies at
+    # once. child.poll() reaps the child so its zombie cannot keep the
+    # group looking alive; a grandchild ignoring SIGTERM keeps the group
+    # alive until the grace expires and SIGKILL finishes it.
+    for sig in (None, signal.SIGKILL):
+        if sig is not None:
+            if not group_alive():
+                return
+            signal_group(sig)
+        deadline = time.monotonic()+grace
+        while time.monotonic() < deadline:
+            child.poll()
+            if not group_alive():
+                return
+            time.sleep(.05)
+    if child.poll() is None:
+        try:
+            child.kill()
+        except OSError:
+            pass
+
+
+def execute(command, directory, timeout, grace=5.0):
     if (directory/"STOP").exists():
         return "stopped"
-    with subprocess.Popen(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH="")) as child:
+    # Own process group/session so STOP/timeout can kill the whole tree:
+    # POSIX signals the group, Windows taskkill /T walks from the root.
+    group = (dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+             if os.name == "nt" else dict(start_new_session=True))
+    with subprocess.Popen(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""),
+                          **group) as child:
         until = time.monotonic()+timeout
+        outcome = None
         try:
             while child.poll() is None:
                 if (directory/"STOP").exists():
-                    return "stopped"
+                    outcome = "stopped"
+                    break
                 if time.monotonic() >= until:
-                    return "timeout"
+                    outcome = "timeout"
+                    break
                 time.sleep(.2)
-            return "crash" if child.returncode else "pass"
+            if outcome is None:
+                outcome = "crash" if child.returncode else "pass"
+            return outcome
+        except KeyboardInterrupt:
+            outcome = "stopped"
+            raise
         finally:
-            if child.poll() is None:
-                child.kill()
+            # STOP/timeout/interrupt: kill the tree even if the direct
+            # child just exited, since its workers may still be resident.
+            # Normal pass/crash completion is left exactly as before.
+            if outcome in ("stopped", "timeout") or child.poll() is None:
+                _kill_tree(child, grace)
 
 
 def checkpoint(folder, record):
@@ -173,8 +256,12 @@ def main():
     parser.add_argument("--verify", type=Path)
     args = parser.parse_args()
     if args.verify:
-        regenerate(args.verify)
-        return int(json.loads((args.verify/"suite.json").read_bytes())["status"] != "pass")
+        try:
+            regenerate(args.verify)
+            return int(json.loads((args.verify/"suite.json").read_bytes())["status"] != "pass")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"Invalid proof suite: {error}", file=sys.stderr)
+            return 1
     mode = "real" if args.real else "fixture"
     directory = args.out.resolve()/(mode+"-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     directory.mkdir(parents=True)
