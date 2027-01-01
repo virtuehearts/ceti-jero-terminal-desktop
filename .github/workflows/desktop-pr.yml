@@ -30,12 +30,16 @@ jobs:
       - run: python tools/proof_live_quality.py --out fixture-proof
       - run: python tools/proof_soak.py --out fixture-proof
       - run: python tools/audit_parking.py --out fixture-proof
-      - uses: actions/upload-artifact@v4
+      # always(): a failing proof step must not mask the full suite
+      # (or the partial proof artifact); the job still fails on the proof.
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: fixture-proof-${{ matrix.os }}
           path: fixture-proof/
           if-no-files-found: error
-      - run: python -m unittest discover -s tests -v
+      - if: always()
+        run: python -m unittest discover -s tests -v
       - if: always()
         run: python -m unittest test_desktop test_worker -v
   first-run:

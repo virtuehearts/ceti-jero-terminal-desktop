@@ -234,6 +234,22 @@ class MyaHomeTest(unittest.TestCase):
         # uncertain effect holds across restart; no replay
         self.assertEqual(self.restart().tick()["skipped"], "task held")
 
+    def test_held_running_task_status_aligns_review_everywhere(self):
+        # Crash leaves durable state "running"; a held tick displays it
+        # as review. Presence/plain_reason must agree, not say running.
+        self.home.last_tick = {"result": {"skipped": "task held",
+                                          "task_id": "held-1"}}
+        raw = {"enabled": True, "killed": False, "caps": {},
+               "task": {"id": "held-1", "state": "running",
+                        "goal": "research endurance", "completed": 0,
+                        "steps": [], "actual": {}, "calls": 1}}
+        status = self.home.status(raw)
+        self.assertEqual(status["task_state"], "review")
+        self.assertIn("review", status["plain_reason"])
+        self.assertNotIn("running", status["plain_reason"])
+        self.assertEqual(status["presence"]["state"], "parked")
+        self.assertIn("review", status["presence"]["label"])
+
     def test_loop_ticks_home_with_wake_budget(self):
         self.home.enable()
         self.home.enqueue_goal("research endurance",

@@ -251,10 +251,20 @@ def pressure(root):
                 events.append("recovered")
                 append(root/"pressure.log", fault+" recovered")
                 break
-            time.sleep(.025)
-        if healthy != 2 or min(b-a for a,b in zip(times,times[1:])) < .02:
+            # Sleep to a monotonic deadline, not once: Windows timer
+            # quantization (~15.6ms) can wake a single 25ms sleep early,
+            # and the 20ms floor below would refuse the fixture itself.
+            # Re-sleeping the remainder keeps polls genuinely spaced
+            # (backpressure, no busy loop) on quantized timers too.
+            deadline = times[-1] + .025
+            while time.monotonic() < deadline:
+                time.sleep(deadline - time.monotonic())
+        intervals = [b-a for a, b in zip(times, times[1:])]
+        if healthy != 2 or min(intervals) < .02:
             raise Refused("backpressure-loop")
-        report[fault] = dict(events=events, polls=len(times), cpu_ms=round(1000*(time.process_time()-cpu),3))
+        report[fault] = dict(events=events, polls=len(times),
+                             min_interval_ms=round(1000*min(intervals), 3),
+                             cpu_ms=round(1000*(time.process_time()-cpu),3))
     return report
 
 
