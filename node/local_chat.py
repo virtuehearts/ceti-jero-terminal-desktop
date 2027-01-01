@@ -252,8 +252,8 @@ class Conversation:
             with self.lock:
                 if turn.snapshot()["done"]:
                     return
-                answer = ("I can answer from local context and propose work for Home. "
-                          "Jero controls protected actions.")
+                answer = ("The local reply failed. Nothing executed or sent to another provider. "
+                          "Check Home, then Retry by sending your message again.")
                 turn.update(citations=[])
                 if "darknet.ca" in question.lower():
                     answer = SEED_LINES[0]

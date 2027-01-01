@@ -28,3 +28,12 @@ class Quality(unittest.TestCase):
                 self.assertIsNotNone(row["first_ms"])
                 self.assertLessEqual(row["first_ms"], row["total_ms"])
             self.assertIsNone(row["tokens_per_second"])
+
+    def test_failure(self):
+        for error in [ConnectionRefusedError(), TimeoutError(), b"[]\n"]:
+            result, count = q.failure(error)
+            self.assertEqual(count, 1)
+            self.assertTrue(result["fallback"])
+            self.assertIn("Retry", result["text"])
+            self.assertIn("Nothing executed", result["text"])
+            self.assertEqual(result["citations"], [])

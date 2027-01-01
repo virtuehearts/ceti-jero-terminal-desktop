@@ -94,3 +94,14 @@ error codes or exception classes go into failures.
 
 For a local fixture smoke run use Python 3.12 with the desktop requirements,
 Pillow and psutil, then run `python tools/laptop_proof.py` from the source root.
+
+### Chat quality
+
+Run `python tools/quality_chat.py` for scripted Ollama-format fixtures or add
+`--real` for the signed matching loopback routes. Redirect stdout to a JSON file.
+The output excludes prompts and completions. First latency measures the first
+nonempty content fragment. Throughput includes startup and requires a reported
+token count. Unknown counters stay null. The 43 cases include 10 linked turns
+using the normal bounded history. Arithmetic uses Python reference values.
+Matching a phrase and a citation tests recall mechanics, not overall quality.
+The scripted answers never measure model ability. No judge model is used.

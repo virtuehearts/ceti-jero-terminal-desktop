@@ -117,6 +117,27 @@ def evaluate(real=False):
     return report
 
 
+def failure(fault):
+    """Count local attempts while injecting a transport failure or invalid record."""
+    count = 0
+
+    @contextmanager
+    def response(*args):
+        nonlocal count
+        count += 1
+        if isinstance(fault, Exception):
+            raise fault
+        yield BytesIO(fault)
+
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, CETI_PRIVATE_PACK=""):
+        session = chat.Conversation(Path(folder))
+        session.caller = routes(False, {})
+        turn = Observed(1, session.caller)
+        with patch.object(chat, "local_response", response):
+            session._run(turn, "How does a local queue work?")
+        return turn.snapshot(), count
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--real", action="store_true")
