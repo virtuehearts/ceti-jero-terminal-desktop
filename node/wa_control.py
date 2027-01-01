@@ -248,12 +248,17 @@ class WhatsAppControl:
         if cmd in ("music", "tracks", "ambience"):
             fn = self.context.get("music")
             if fn:
-                return fn(text)
+                try:
+                    ack = fn(text)
+                except (OSError, RuntimeError, ValueError):
+                    ack = None
+                if isinstance(ack, str) and ack.strip():
+                    return ack
             # No desktop audio callback registered: say so plainly
             # instead of reporting playback from a detached in-memory
             # player (Astra #7).
             return ("Music control is not paired to desktop audio yet "
-                    "— nothing is playing from this message. Use the "
+                    "— playback unconfirmed. Use the "
                     "app player.")
         if cmd in ("pause", "resume"):
             fn = self.context.get(cmd)

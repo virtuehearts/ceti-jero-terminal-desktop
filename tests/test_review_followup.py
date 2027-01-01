@@ -150,3 +150,10 @@ class FollowUp(unittest.TestCase):
             reply = self.phone._queue("10001", "worker", "fixture")
         self.assertIn("Nothing was signed", reply)
         self.assertFalse(self.bus.proposals())
+
+    def test_issue_7(self):
+        self.fixture()
+        self.phone.context["music"] = Mock(return_value=None)
+        for cmd in ("music play", "music pause"):
+            reply = self.phone.handle(dict(id=cmd, remoteJid="10001@s.whatsapp.net", fromMe=True, text=cmd))
+            self.assertIn("not paired", reply["text"])
