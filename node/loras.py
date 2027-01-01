@@ -30,12 +30,22 @@ def load_manifest(root):
 
 
 def validate_manifest(data):
-    if data.get("schema") != MANIFEST_SCHEMA:
+    if not isinstance(data, dict) or data.get("schema") != MANIFEST_SCHEMA:
         raise ValueError("unknown LoRA manifest schema")
     loras = data.get("loras")
     if not isinstance(loras, list) or not loras:
         raise ValueError("manifest has no loras")
     for lora in loras:
+        if not isinstance(lora, dict) or not isinstance(lora.get("files"), dict):
+            raise ValueError("invalid LoRA manifest entry")
+        filename = lora["files"].get("gguf")
+        if (not isinstance(filename, str) or not filename.lower().endswith(".gguf")
+                or any(ch in filename for ch in ("/", "\\", ":", "\0"))
+                or not isinstance(lora.get("label"), str)):
+            raise ValueError("invalid LoRA file or label")
+        if lora.get("status") == "ready" and (type(lora.get("size_bytes")) is not int
+                                               or lora["size_bytes"] < 1):
+            raise ValueError("missing LoRA size")
         for key in REQUIRED:
             if not lora.get(key):
                 raise ValueError(f"lora missing {key}: {lora.get('name')}")
@@ -79,13 +89,18 @@ def lora_status(root, name="jtpixel-style"):
                          f"({dl.get('route', 'see manifest')}), "
                          f"sha256 {str(lora.get('sha256'))[:12]}…",
                 "lora": lora}
-    actual = sha256_file(gguf)
+    try:
+        actual = sha256_file(gguf)
+        size = gguf.stat().st_size
+    except OSError as exc:
+        return {"name": name, "status": "unreadable",
+                "label": f"{name}: check GGUF file and permissions ({type(exc).__name__})"}
     if actual != lora["sha256"]:
         return {"name": name, "status": "hash-mismatch",
                 "label": f"{lora['label']}: HASH MISMATCH — do not ship",
                 "lora": lora, "actual_sha256": actual}
     return {"name": name, "status": "ready", "trigger": lora["trigger"],
-            "sha256": actual, "size_bytes": gguf.stat().st_size,
+            "sha256": actual, "size_bytes": size,
             "label": f"{lora['label']}: ready · sha256 {actual[:12]}…",
             "lora": lora, "path": str(gguf)}
 
@@ -170,7 +185,10 @@ def package_check(root):
     Raises with a plain message when anything is missing — a release
     without its LoRA does not ship silently.
     """
-    manifest = load_manifest(root)
+    try:
+        manifest = load_manifest(root)
+    except (ValueError, OSError) as exc:
+        raise ValueError("release blocked: check loras/manifest.json and permissions") from exc
     checked = []
     for lora in manifest["loras"]:
         status = lora_status(root, lora["name"])

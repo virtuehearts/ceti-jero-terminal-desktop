@@ -1,4 +1,5 @@
 """Bounded read-only memory for autonomy planning. Never writes or indexes."""
+import logging
 import re
 import unicodedata
 from pathlib import Path
@@ -31,6 +32,7 @@ def bounded_recall(memory, query, max_items=MAX_ITEMS, max_chars=MAX_CHARS):
             return []
         iterator = iter(hits or [])
     except Exception:
+        logging.getLogger(__name__).warning("Planner memory unavailable")
         return []
     out = []
     remaining = max_chars
@@ -41,6 +43,7 @@ def bounded_recall(memory, query, max_items=MAX_ITEMS, max_chars=MAX_CHARS):
         except StopIteration:
             break
         except Exception:
+            logging.getLogger(__name__).warning("Planner memory interrupted")
             break
         seen += 1
         if not isinstance(hit, dict):

@@ -4,12 +4,16 @@ Real MemorySearch hits carry path/snippet; PromotionQueue records
 carry state. Untrusted sources suggest only — never auto-promote.
 """
 
+import logging
+
+
 def recall_for_briefing(search, query="", limit=3):
     if not search or not str(query or "").strip():
         return []
     try:
         hits = search.search(query, limit=max(1, min(int(limit), 3)))
     except Exception:
+        logging.getLogger(__name__).warning("Briefing recall unavailable")
         return []
     out = []
     for h in hits[:3]:
@@ -25,7 +29,7 @@ def promotion_status(queue):
     try:
         pending = sum(1 for r in queue.list() if r.get("state") == "review")
     except Exception:
-        pending = 0
+        return {"pending": None, "label": "Memory promotion queue unavailable"}
     return {"pending": pending,
             "label": (f"{pending} memory suggestion(s) waiting for your review"
                       if pending else "promotion queue empty")}

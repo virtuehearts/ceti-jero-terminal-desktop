@@ -26,13 +26,22 @@ def main():
     ap.add_argument("--name", default="jtpixel-style")
     args = ap.parse_args()
     root = Path(args.root)
+    try:
+        return install(root, args)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Install blocked ({type(exc).__name__}). Check loras/manifest.json, GGUF file and permissions.",
+              file=sys.stderr)
+        return 1
+
+
+def install(root, args):
     manifest = loras.load_manifest(root)
     lora = next((x for x in manifest["loras"] if x["name"] == args.name), None)
     if lora is None:
         raise SystemExit(f"unknown LoRA: {args.name}")
     src = Path(args.from_file)
-    if not src.exists():
-        raise SystemExit(f"not found: {src}")
+    if not src.is_file():
+        raise SystemExit("GGUF file not found. Select a downloaded file.")
     size = src.stat().st_size
     if size != lora["size_bytes"]:
         raise SystemExit(

@@ -1,5 +1,6 @@
 """Run each probe in a fresh process and assemble the public summaries."""
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
@@ -52,6 +53,8 @@ def preflight(stamp):
             connection.close()
     except Exception:
         issues.append("Enable matching signed local routes in Home and start the selected model on loopback.")
+    if issues:
+        return issues
     try:
         from app import _voice_command
         subprocess.run(_voice_command(), input=b"", capture_output=True, check=True, timeout=120,
@@ -79,30 +82,76 @@ def environment(folder):
                 webview2=None, model=None, loopback=None)
 
 
-def _kill_tree(child, grace=5.0):
-    """Kill a probe and every process it spawned, not just the probe.
-
-    Probes launch resident workers (voice, soak); killing only the direct
-    child on STOP/timeout orphans those workers holding RAM. The probe is
-    started in its own process group/session (see execute), so POSIX can
-    signal the whole group and Windows can taskkill the tree by root PID.
-    """
-    if os.name == "nt":
-        # /T walks the tree from the root PID, /F forces it. This matches
-        # the old child.kill() forcefulness (TerminateProcess) but reaches
-        # grandchildren too. It must run while the root still exists for
-        # the tree walk to find descendants, hence before any fallback.
-        try:
-            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"],
-                           capture_output=True, timeout=max(grace, 1.0))
-        except (OSError, subprocess.SubprocessError):
-            pass
-        if child.poll() is None:
-            try:
-                child.kill()
-            except OSError:
-                pass
+@contextmanager
+def _probe_process(command):
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH="")
+    if os.name != "nt":
+        with subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True) as child:
+            yield child
         return
+
+    # The isolated launcher cannot spawn the probe until it is inside our
+    # non-inheritable, kill-on-close Job. EOF (including parent death) aborts.
+    import ctypes as ct
+    from ctypes import wintypes as wt
+
+    class Limits(ct.Structure):
+        _fields_ = [("process_time", ct.c_int64), ("job_time", ct.c_int64),
+                    ("flags", wt.DWORD), ("min_working", ct.c_size_t),
+                    ("max_working", ct.c_size_t), ("active", wt.DWORD),
+                    ("affinity", ct.c_size_t), ("priority", wt.DWORD),
+                    ("scheduling", wt.DWORD)]
+
+    class Extended(ct.Structure):
+        _fields_ = [("limits", Limits), ("io", ct.c_uint64 * 6),
+                    ("memory", ct.c_size_t * 4)]
+
+    kernel = ct.WinDLL("kernel32", use_last_error=True)
+    def bind(name, result, *args):
+        fn = getattr(kernel, name)
+        fn.argtypes, fn.restype = args, result
+        return fn
+
+    handle = wt.HANDLE
+    create = bind("CreateJobObjectW", handle, ct.c_void_p, wt.LPCWSTR)
+    configure = bind("SetInformationJobObject", wt.BOOL, handle, ct.c_int,
+                     ct.c_void_p, wt.DWORD)
+    assign = bind("AssignProcessToJobObject", wt.BOOL, handle, handle)
+    close = bind("CloseHandle", wt.BOOL, handle)
+    job = create(None, None)
+    if not job:
+        raise ct.WinError(ct.get_last_error())
+    try:
+        info = Extended()
+        info.limits.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not configure(job, 9, ct.byref(info), ct.sizeof(info)):
+            raise ct.WinError(ct.get_last_error())
+        launcher = ("import sys,subprocess; "
+                    "sys.exit(subprocess.call(sys.argv[1:], stdin=subprocess.DEVNULL) "
+                    "if sys.stdin.buffer.read(1)==b'1' else 125)")
+        child = subprocess.Popen([sys.executable, "-I", "-S", "-c", launcher, *command],
+                                 cwd=ROOT, env=env, stdin=subprocess.PIPE,
+                                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+        try:
+            if not assign(job, int(child._handle)):
+                raise ct.WinError(ct.get_last_error())
+            child.stdin.write(b"1")
+            child.stdin.close()
+            yield child
+        finally:
+            # Close before waiting, including when the root has already exited.
+            if not close(job):
+                raise ct.WinError(ct.get_last_error())
+            job = None
+            child.stdin.close()
+            child.wait(timeout=10)
+    finally:
+        if job and not close(job):
+            raise ct.WinError(ct.get_last_error())
+
+
+def _kill_tree(child, grace=5.0):
+    """Reap the private POSIX group even if its leader has exited."""
     pgid = child.pid  # start_new_session makes the child a group leader
 
     def group_alive():
@@ -117,7 +166,7 @@ def _kill_tree(child, grace=5.0):
     def signal_group(sig):
         try:
             os.killpg(pgid, sig)
-        except (ProcessLookupError, PermissionError):
+        except ProcessLookupError:
             pass
 
     if not group_alive():
@@ -148,12 +197,7 @@ def _kill_tree(child, grace=5.0):
 def execute(command, directory, timeout, grace=5.0):
     if (directory/"STOP").exists():
         return "stopped"
-    # Own process group/session so STOP/timeout can kill the whole tree:
-    # POSIX signals the group, Windows taskkill /T walks from the root.
-    group = (dict(creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-             if os.name == "nt" else dict(start_new_session=True))
-    with subprocess.Popen(command, cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1", PYTHONPATH=""),
-                          **group) as child:
+    with _probe_process(command) as child:
         until = time.monotonic()+timeout
         outcome = None
         try:
@@ -172,10 +216,7 @@ def execute(command, directory, timeout, grace=5.0):
             outcome = "stopped"
             raise
         finally:
-            # STOP/timeout/interrupt: kill the tree even if the direct
-            # child just exited, since its workers may still be resident.
-            # Normal pass/crash completion is left exactly as before.
-            if outcome in ("stopped", "timeout") or child.poll() is None:
+            if os.name != "nt":
                 _kill_tree(child, grace)
 
 
@@ -209,8 +250,16 @@ def suite(folder, mode, seconds):
     if any(p.name != "STOP" for p in folder.iterdir()):
         raise FileExistsError("Use a fresh proof directory")
     record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
+    if (folder/"STOP").exists():
+        record.update(status="stopped", environment={})
+        checkpoint(folder, record)
+        return record
     record["environment"] = {} if dependencies() else environment(folder)
     issues = preflight(record["environment"]) if mode == "real" else dependencies()
+    if (folder/"STOP").exists():
+        record.update(status="stopped")
+        checkpoint(folder, record)
+        return record
     if issues:
         print(*issues, sep="\n")
         record.update(status="preflight-failed", fixes=issues)
@@ -239,7 +288,7 @@ def suite(folder, mode, seconds):
         except KeyboardInterrupt:
             record["status"] = "stopped"
             break
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
             record["status"] = "invalid-or-missing-proof"
             break
     else:
@@ -263,6 +312,15 @@ def main():
             print(f"Invalid proof suite: {error}", file=sys.stderr)
             return 1
     mode = "real" if args.real else "fixture"
+    try:
+        return start_suite(args, mode)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Cannot complete proof ({type(exc).__name__}). Check the proof folder, free space and permissions.",
+              file=sys.stderr)
+        return 1
+
+
+def start_suite(args, mode):
     directory = args.out.resolve()/(mode+"-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     directory.mkdir(parents=True)
     print(directory, flush=True)

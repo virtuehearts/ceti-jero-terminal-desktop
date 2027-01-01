@@ -14,6 +14,7 @@ CETI_VAULT_ALLOW_FILE=1 (dev/test only, 0600 file, labelled as such
 in status). Honest limit: same-user processes are a boundary against
 the agent/model, not against a compromised OS account.
 """
+import logging
 import atexit, base64, getpass, html, json, os, re, subprocess, sys, threading, time
 from urllib.parse import quote as _urlquote
 from pathlib import Path
@@ -126,7 +127,8 @@ class VaultStore:
             os.replace(tmp, self.file)
         except BaseException:
             try: tmp.unlink()
-            except OSError: pass
+            except OSError:
+                logging.getLogger(__name__).warning("Vault temporary file cleanup failed")
             raise
 
     def backend(self):
@@ -358,7 +360,8 @@ class VaultClient:
         reader.start(); reader.join(timeout=90)
         if reader.is_alive():
             try: proc.kill()
-            except OSError: pass
+            except OSError:
+                logging.getLogger(__name__).warning("Vault worker termination failed")
             self._proc = None
             raise ValueError("vault process timed out")
         line = box.get("line", "")
@@ -379,7 +382,8 @@ class VaultClient:
             except Exception: self._proc.kill()
             for stream in (self._proc.stdin, self._proc.stdout):
                 try: stream.close()
-                except Exception: pass
+                except Exception:
+                    logging.getLogger(__name__).warning("Vault stream cleanup failed")
             try:
                 self._proc.wait(timeout=3)
             except subprocess.TimeoutExpired:

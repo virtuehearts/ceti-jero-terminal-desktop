@@ -14,9 +14,9 @@ PROBES = ("native", "tts", "quality", "soak", "parking")
 REQUIRED = {
     "native": "captures webview2",
     "tts": "engine cold_ms warm_ms idle_ram_bytes idle_vram_bytes parked cancelled silence cold warm",
-    "quality": "provider model caps corpus_sha256 cases axes transport",
+    "quality": "provider model port caps corpus_sha256 cases axes transport",
     "soak": "completed parked failed restarts heartbeat_ticks scheduler_ticks clock memory_start memory_peak memory_end log_bytes leak_flag seconds attempts journal_bytes",
-    "parking": "provider model caps corpus_sha256 cases matrix reasons unnecessary proposal transport",
+    "parking": "provider model port caps corpus_sha256 cases matrix reasons unnecessary proposal transport",
 }
 
 
@@ -129,6 +129,8 @@ def verify_metrics(kind, m, mode):
     if kind in ("quality", "parking"):
         if not all(isinstance(m[k], str) and m[k] for k in ("provider", "model", "corpus_sha256")):
             raise Invalid("invalid model provenance")
+        if type(m["port"]) is not int or not 1 <= m["port"] <= 65535:
+            raise Invalid("invalid model port")
         if not isinstance(m["caps"], dict) or not isinstance(m["cases"], list):
             raise Invalid("invalid scoring data")
         if not any(c["gated"] for c in m["cases"]) or not any(not c["gated"] for c in m["cases"]):
@@ -208,6 +210,8 @@ def inspect_suite(folder, expect, rows):
         return "fail", "suite did not finish successfully (inspect local checkpoint)"
     if suite.get("mode") != expect:
         return "unknown", "suite mode differs from requested evidence"
+    if "active" not in suite:
+        return "unknown", "missing suite.active"
     if suite.get("completed") != list(PROBES) or suite.get("active") is not None:
         return "fail", "incomplete or active suite"
     refs = suite.get("receipts")
@@ -229,6 +233,8 @@ def inspect_suite(folder, expect, rows):
     fields = missing(env, required, "environment.")
     if fields:
         return "unknown", "missing or null " + ", ".join(fields)
+    if not all(isinstance(env[k], str) and env[k].strip() for k in ("os", "python")):
+        return "fail", "invalid environment versions"
     if not all(finite(env[k], minimum=1) for k in ("disk_free", "ram_free")):
         return "fail", "invalid environment counters"
     if expect == "real" and (env["loopback"] is not True or env["webview2"] != rows["native"]["metrics"].get("webview2")

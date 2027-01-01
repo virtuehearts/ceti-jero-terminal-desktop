@@ -20,6 +20,7 @@ and a failure parks instead of rerouting.
 import hashlib
 import ipaddress
 import json
+import logging
 import re
 import socket
 import threading
@@ -546,7 +547,8 @@ class MyaHome:
             self.voice("approval_needed" if urgent else "job_done",
                        text, urgent)
         except Exception:
-            pass  # voice failure never blocks home
+            self._announced.discard(key)
+            logging.getLogger(__name__).warning("Home voice announcement unavailable")
 
     def _announce_state(self, before, after):
         task = (after or {}).get("task") or {}
@@ -619,7 +621,7 @@ class MyaHome:
         try:
             entries = self.queue.entries()
         except Exception:
-            return
+            return "Queue unavailable. Reconciliation paused before further work."
         keys = {e["key"] for e in entries
                 if e.get("task_id") == task.get("id")}
         if not keys:
@@ -666,7 +668,9 @@ class MyaHome:
             if not budget.charge_tool("autonomy-home-tick"):
                 return {"skipped": "wake budget exhausted",
                         "wake_digest": budget.digest()}
-            self._reconcile_goals()
+            problem = self._reconcile_goals()
+            if problem:
+                return {"skipped": "reconciliation paused", "reason": problem}
             before = self.autonomy.status()
             task = before.get("task")
             heartbeat = None
@@ -692,7 +696,9 @@ class MyaHome:
                           "task_id": task["id"]}
             else:
                 result = self.queue.tick(self.handlers, now=now)
-            self._reconcile_goals()
+            problem = self._reconcile_goals()
+            if problem:
+                result = dict(result, reconciliation_error=problem)
             after = self.autonomy.status()
             self._announce_state(before, after)
             result = dict(result, status=self.status(after),
@@ -762,7 +768,7 @@ class MyaHome:
             entries = self.queue.entries()
         except Exception as exc:
             entries = []
-            queue_error = str(exc)[:160]
+            queue_error = "Queue unavailable (" + type(exc).__name__ + ")"
         else:
             queue_error = None
         parked = None
@@ -832,7 +838,7 @@ class MyaHome:
                 limit=3)
         except Exception as exc:
             status["goals"] = []
-            status["goals_error"] = str(exc)[:160]
+            status["goals_error"] = "Goals unavailable (" + type(exc).__name__ + ")"
             brain = []
         suggestions = self._suggestions(status)
         seen = {s["label"] for s in suggestions}

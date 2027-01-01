@@ -10,6 +10,7 @@ under the approval tiers. Unknown stays unknown — a panel with
 no connection shows no balances, no jobs, no trust.
 """
 
+import logging
 import json
 import os
 import urllib.error
@@ -34,7 +35,7 @@ def _load_token(env):
             if raw and len(raw) >= 32 and raw.isascii() and raw.isprintable():
                 return raw
         except (OSError, ValueError):
-            pass
+            logging.getLogger(__name__).warning("Local board credential file unavailable")
     return None
 
 

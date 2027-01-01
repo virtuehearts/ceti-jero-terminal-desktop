@@ -5,6 +5,7 @@ Render batches pause above temperature/power thresholds or on
 battery; presets auto-switch day/night/battery. Laptop proof owed:
 nvidia-smi fields and battery reading verified on Windows.
 """
+import logging
 import shutil
 import subprocess
 import time
@@ -48,7 +49,7 @@ def probe(runner=None, battery_reader=None):
             if reading["gpu"]:
                 reading["source"] = "nvidia-smi"
         except (OSError, subprocess.TimeoutExpired):
-            pass
+            logging.getLogger(__name__).warning("GPU readings unavailable")
     try:
         if battery_reader:
             batt = battery_reader()
@@ -62,7 +63,7 @@ def probe(runner=None, battery_reader=None):
             plugged = batt.get("plugged")
             reading["on_battery"] = None if plugged is None else not plugged
     except Exception:
-        pass
+        logging.getLogger(__name__).warning("Battery readings unavailable")
     return reading
 
 

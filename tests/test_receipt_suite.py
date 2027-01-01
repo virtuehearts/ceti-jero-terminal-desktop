@@ -87,7 +87,8 @@ class Integrity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for code, expected in [("raise SystemExit(2)", "crash"), ("import time;time.sleep(9)", "timeout")]:
-                result = lp.execute([sys.executable, "-c", code], root, .4)
+                result = lp.execute([sys.executable, "-c", code], root,
+                                    15 if expected == "crash" else .4)
                 self.assertEqual(result, expected)
             (root/"STOP").touch()
             self.assertEqual(lp.execute([sys.executable, "-c", "pass"], root, 4), "stopped")

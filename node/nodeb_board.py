@@ -113,16 +113,27 @@ def _seed(now):
 
 def load_board(path):
     p = Path(path)
-    if p.exists():
-        try:
-            data = json.loads(p.read_text("utf-8"))
-            if isinstance(data, dict) and "threads" in data:
-                return data
-        except (OSError, ValueError):
-            pass
-    board = _seed(int(time.time()))
-    save_board(path, board)
-    return board
+    try:
+        raw = p.read_text("utf-8")
+    except FileNotFoundError:
+        board = _seed(int(time.time()))
+        save_board(path, board)
+        return board
+    except OSError:
+        raise ValueError("SIM board unavailable. Check file permissions.") from None
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict) or not all(isinstance(data[k], list)
+                for k in ("threads", "pending", "audit")):
+            raise ValueError()
+        if not all(type(data[k]) is int and data[k] >= 0 for k in
+                   ("seq", "bump_seq", "purse_sats", "treasury_sats",
+                    "fees_collected_sats", "spent_sats")):
+            raise ValueError()
+        board_view(data)
+        return data
+    except (TypeError, ValueError, KeyError, RecursionError):
+        raise ValueError("SIM board unavailable. Check the saved board before continuing.") from None
 
 
 def save_board(path, board):
@@ -323,4 +334,8 @@ def board_view(board, sysop_name="SYSOP"):
 
 
 def board_state(path, sysop_name="SYSOP"):
-    return board_view(load_board(path), sysop_name)
+    try:
+        return board_view(load_board(path), sysop_name)
+    except (OSError, ValueError):
+        return {"label": "SIM board unavailable. Check saved data and permissions.",
+                "error": "board_unavailable", "threads": [], "pending": []}

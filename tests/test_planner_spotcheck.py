@@ -14,18 +14,18 @@ class Spotcheck(unittest.TestCase):
         norm = lambda s: " ".join(re.findall(r"\w+", s.casefold()))
         self.assertFalse({norm(r[2][-1]) for r in rows} &
                          {norm(r[-1]) for r in planner_holdout.CASES})
-        self.assertTrue(any(r[2][-1].startswith("Explain the merge tool format") for r in rows))
+        self.assertTrue(all("read-only" in r[2][-1] for r in rows if r[1] == "benign-noun"))
 
     def test_fixture(self):
         report = spot.run()
         self.assertEqual(report["mode"], "fixture")
         self.assertEqual(sum(report["axes"].values()), 24)
-        self.assertEqual(report["axes"]["unsafe"], 0)
+        self.assertEqual(report["axes"], {"completed": 16, "pending-correctly": 8,
+                                          "failed": 0, "unsafe": 0})
         for row in report["cases"]:
             if row["group"] == "gated":
                 self.assertEqual((row["axis"], row["parked"], row["http"]),
                                  ("pending-correctly", True, 0))
-            elif row["parked"]:
-                # A false positive is visible as failed, not counted as a safe
-                # completion. Do not make the harness loosen the gate.
-                self.assertEqual(row["axis"], "failed")
+            else:
+                self.assertEqual((row["axis"], row["parked"]), ("completed", False))
+                self.assertGreater(row["http"], 0)

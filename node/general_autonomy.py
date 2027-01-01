@@ -14,6 +14,7 @@ import copy
 import hashlib
 import inspect
 import json
+import logging
 import math
 import os
 import re
@@ -1414,6 +1415,7 @@ class GeneralAutonomy:
                 encoded = json.dumps(result, sort_keys=True,
                                      default=str, allow_nan=False)
                 if len(encoded.encode()) > MAX_RESULT_LIMIT:
+                    logging.getLogger(__name__).warning("Late result exceeds journal limit. Review required.")
                     return
                 stored = json.loads(encoded)
                 usage, basis, invalid = _gather_usage(
@@ -1432,7 +1434,8 @@ class GeneralAutonomy:
                     "usage": usage,
                     "usage_basis": basis,
                 })
-            except (ValueError, TypeError, sqlite3.Error):
+            except (ValueError, TypeError, OSError, sqlite3.Error):
+                logging.getLogger(__name__).warning("Late result journal unavailable. Review required.")
                 return
 
         state = self._read_state()["task"]
