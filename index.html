@@ -1700,6 +1700,7 @@
         .nb-deck .nb-row { gap:6px }
         .nb-deck .nb-cap { flex-basis:100% }
       }
+      @media(min-width:1000px){#home:has(#localChoices[open]) .cc-mya-wrap{position:sticky;top:0}}
       body.reduced-motion :is(.motion-layer,.voice-face) {display:none!important}
       body.reduced-motion :is(#ccPortraitStage,#ccHeadStage) > * {transition:none!important}
       @media(prefers-reduced-motion:reduce){.motion-layer,.voice-face{display:none!important}}
@@ -1898,6 +1899,14 @@
               <label><input id="usePlannerLora" type="checkbox" disabled> Planner LoRA · 4B heretic</label>
               <label>Provider <select id="localProvider"><option value="ollama">Ollama</option><option value="llama.cpp">llama.cpp</option></select></label>
               <label>Model <input id="localModel" placeholder="Installed model ID" maxlength="128" style="max-width:100%"></label>
+              <fieldset style="min-width:0;display:flex;flex-wrap:wrap;gap:8px">
+                <legend>Planner comparison · loopback only</legend>
+                <label><input id="shadowOn" type="checkbox"> Shadow draft only</label>
+                <label>Provider <select id="shadowProvider"><option value="llama.cpp">llama.cpp</option><option value="ollama">Ollama</option></select></label>
+                <label>Port <input type="number" id="shadowPort" min="1024" max="65535" value="8081" style="width:7em"></label>
+                <label>Model <input id="shadowModel" maxlength="128" style="max-width:100%"></label>
+                <span>Only the current planner can queue work. Uncheck and save for current only.</span>
+              </fieldset>
               <button id="applyLocal" class="enter" type="button" disabled>Review &amp; save</button>
             </div>
             <div class="meta">Loopback only · provider default port · one model for both. Thinking off uses one draft with mandatory code checks. Planner LoRA needs llama.cpp serving Qwen3-4B heretic launched with --lora loras/planner-4b-heretic-lora-f16.gguf (hash-verified on save; code gate stays). Saving clears chat context.</div>
@@ -3470,6 +3479,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         try {
           const request = save ? {planner:$("usePlanner").checked, thinking:$("useThinking").checked,
             chat:$("useChat").checked, planner_lora:$("usePlannerLora").checked, provider:$("localProvider").value, model:$("localModel").value.trim()} : null;
+          if (save) request.shadow = $("shadowOn").checked ? {
+            model:$("shadowModel").value.trim(), provider:$("shadowProvider").value,
+            port:Number($("shadowPort").value)} : null;
           const result = await window.pywebview.api.local_settings(request);
           if (result.error) { notice.textContent = result.error; btn.disabled = !save; return; }
           if (result.legacy) {
@@ -3483,6 +3495,10 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             $("localProvider").value = result.provider;
             syncLocalSwitches();
             $("localModel").value = result.model;
+            $("shadowOn").checked = !!result.shadow;
+            $("shadowModel").value = result.shadow?.model || "";
+            $("shadowPort").value = result.shadow?.port || 8081;
+            $("shadowProvider").value = result.shadow?.provider || "llama.cpp";
             notice.textContent = "Signed settings · " + (result.chat || result.planner ? "model connection untested" : "local models off");
           }
           if (save) {
