@@ -43,6 +43,10 @@ def build(root, config):
         raise ValueError("Choose a local provider")
     candidate = None
     if slot is not None:
+        if not config["thinking"]:
+            # Thinking off budgets one call, consumed by the primary draft,
+            # so the shadow comparison could never run.
+            raise ValueError("Shadow comparison needs thinking on")
         if (not config["planner"] or type(slot) is not dict or set(slot) != {"provider","port","model"}
                 or type(slot["port"]) is not int or slot["port"] < 1024
                 or not isinstance(slot["model"], str) or sensitive(slot["model"])):

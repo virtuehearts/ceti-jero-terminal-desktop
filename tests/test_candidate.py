@@ -55,7 +55,7 @@ class Slot(unittest.TestCase):
         chat = local_chat.Conversation(home.root)
         slot = dict(provider="llama.cpp", model="fixture-candidate", port=18181)
         config = dict(provider="ollama", model="fixture", chat=False, planner=True,
-                      thinking=False, shadow=slot)
+                      thinking=True, shadow=slot)
         routes.apply(home, chat, config, lambda *_: True)
         resolve = lambda: routes.resolve(home.root, lambda: home.identity)
         self.assertEqual(resolve().shadow.port, 18181)
@@ -84,6 +84,39 @@ class Slot(unittest.TestCase):
         log = (home.root/"node-state"/"shadow.jsonl").read_text()
         self.assertNotIn(f.URL, log)
         self.assertEqual(json.loads(log)["comparison"], "different")
+
+    def test_shadow_needs_thinking(self):
+        from pathlib import Path
+        import tempfile
+        from node import home_routes as routes
+        slot = dict(provider="llama.cpp", model="fixture-candidate", port=18181)
+        config = dict(provider="ollama", model="fixture", chat=False, planner=True,
+                      thinking=False, shadow=slot)
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(ValueError, "Shadow comparison needs thinking on"):
+                routes.build(Path(root), config)
+            planner, chat = routes.build(Path(root), config | dict(thinking=True))
+        self.assertTrue(planner.self_check)
+        self.assertEqual(planner.shadow.port, 18181)
+        self.assertIsNone(chat)
+
+    def test_shadow_failure_does_not_park_primary(self):
+        from node.model_caller import LocalCaller
+        import test_thinking_loop as f
+        case = f.Loop()
+        self.addCleanup(case.doCleanups)
+        home = case.setup_home()
+        home.model_caller.shadow = LocalCaller(home.root, "ollama", "fixture-candidate", case.f.http.server_port)
+        # shadow.jsonl as a directory: the shadow log write raises OSError
+        # after the candidate draft, which must not park the primary plan.
+        (home.root/"node-state"/"shadow.jsonl").mkdir(parents=True, exist_ok=True)
+        case.replies(f.draft(f.URL), f.PASS, f.draft("https://example.com/alternative"))
+        home.tick()
+        self.assertEqual(case.seen, [f.URL])
+        self.assertEqual(case.status(), "completed")
+        self.assertEqual(len(case.f.calls), 3)
+        self.assertEqual(home.thinking.status["shadow"], "failed (IsADirectoryError)")
+        self.assertIn('"shadow": "failed (IsADirectoryError)"', home.thinking.log.read_text())
 
     def test_protected_shadow(self):
         from node.model_caller import LocalCaller

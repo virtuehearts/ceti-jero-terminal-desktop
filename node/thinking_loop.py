@@ -75,7 +75,7 @@ class ThinkingLoop:
         if note:
             state["reflection"] = note
         self.status = dict(phase=phase, reason=reason, **{k: state.get(k) for k in
-            ("iteration", "limit", "confidence", "reflection", "calls", "mode")})
+            ("iteration", "limit", "confidence", "reflection", "calls", "mode", "shadow")})
         if note or reason or measured:
             row = dict(self.status, goal_id=state["goal_id"], timestamp=int(time.time()),
                        **state.get("metrics", {}))
@@ -272,7 +272,13 @@ class ThinkingLoop:
                 raise Park("Thinking deadline reached")
             slot = getattr(caller, "shadow", None)
             if slot and not retry:
-                self._shadow(slot, state, goal, kinds, memory, record["frozen_caps"], plan)
+                try:
+                    self._shadow(slot, state, goal, kinds, memory, record["frozen_caps"], plan)
+                except Exception as exc:
+                    # Comparison only: a shadow failure (e.g. its log is
+                    # unwritable) must never park the valid primary plan.
+                    # Record the type only; messages can carry local paths.
+                    state["shadow"] = "failed (" + type(exc).__name__ + ")"
                 if time.time() >= state["deadline"] or home.autonomy.shared.read()["stopped"]:
                     raise Park("Stopped or out of time after comparison")
             state.pop("failure", None)

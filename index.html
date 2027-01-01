@@ -1905,7 +1905,7 @@
                 <label>Provider <select id="shadowProvider"><option value="llama.cpp">llama.cpp</option><option value="ollama">Ollama</option></select></label>
                 <label>Port <input type="number" id="shadowPort" min="1024" max="65535" value="8081" style="width:7em"></label>
                 <label>Model <input id="shadowModel" maxlength="128" style="max-width:100%"></label>
-                <span>Only the current planner can queue work. Uncheck and save for current only.</span>
+                <span>Only the current planner can queue work. Shadow needs Thinking on. Uncheck and save for current only.</span>
               </fieldset>
               <button id="applyLocal" class="enter" type="button" disabled>Review &amp; save</button>
             </div>
@@ -3526,7 +3526,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         $("homeThinking").textContent = loop?.phase ? [
           "MYA · " + loop.phase.toUpperCase(), loop.iteration + "/" + loop.limit, loop.mode,
           Number.isFinite(loop.confidence) ? Math.round(loop.confidence * 100) + "% confidence" : "",
-          loop.reason, loop.reflection].filter(Boolean).join(" · ") : "";
+          loop.reason, loop.reflection,
+          loop.shadow ? "shadow " + loop.shadow : ""].filter(Boolean).join(" · ") : "";
         if (!home) { $("homePlanner").textContent = "Planner · status unavailable";
           $("homeStatus").textContent =
           "Mya's home: not started yet."; return; }
