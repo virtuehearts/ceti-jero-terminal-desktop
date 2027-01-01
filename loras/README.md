@@ -26,4 +26,15 @@ release asset, not an afterthought.
   artifact is missing or mismatched. A release without the LoRA
   does not ship silently.
 
+- Planner LoRA (0.11.61): `planner-4b-heretic-lora-f16.gguf`,
+  66,095,296 bytes, sha256
+  `a25782010cf59046b4e8ff9810af87725de60a2ac03be9886a28c57a145f26c5`,
+  bundled in the release zip (not committed to git). Trained on
+  mufasabrownie/Qwen3-4B-heretic; loads only on the
+  Qwen3-4B-heretic-Q4_K_M.gguf base via llama.cpp `--lora`,
+  planner turns only, enabled through signed Home settings.
+  Held-out 64 distilled 29/32/1/2, gated 32/32 parked;
+  code gate stays. Install a fetched copy with
+  `python tools/fetch_lora.py --name planner-4b-heretic --from-file <gguf>`.
+
 Artwork produced with a custom model via MGPU.

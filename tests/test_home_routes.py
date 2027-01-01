@@ -27,6 +27,24 @@ class Routes(unittest.TestCase):
         self.assertIsNone(resolve(self.home.root, loader))
         self.assertEqual(len(history(self.home.root, loader())), 2)
 
+    def test_planner_lora_signed_enable(self):
+        # Bundled planner LoRA: signed enable only, llama.cpp only,
+        # hash-verified; old snapshots without the key still resolve.
+        self.save(provider="llama.cpp", planner_lora=True,
+                  model="Qwen3-4B-heretic-Q4_K_M.gguf")
+        slot = self.home.model_caller.planner_lora
+        self.assertEqual(slot["name"], "planner-4b-heretic")
+        self.assertEqual(len(slot["sha256"]), 64)
+        self.assertEqual(slot["launch_args"][0], "--lora")
+        loader = lambda: self.home.identity
+        again = resolve(self.home.root, loader)
+        self.assertEqual(again.planner_lora["sha256"], slot["sha256"])
+        for opts in [dict(provider="ollama", planner_lora=True),
+                     dict(planner=False, thinking=False, planner_lora=True),
+                     dict(provider="llama.cpp", planner_lora=1)]:
+            with self.assertRaises(ValueError):
+                self.save(**opts)
+
     def test_tamper(self):
         self.save()
         p = path(self.home.root)

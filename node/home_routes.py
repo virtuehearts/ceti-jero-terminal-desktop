@@ -19,12 +19,20 @@ def message(body):
 
 
 def build(root, config):
-    if type(config) is not dict or set(config) != {"planner", "chat", "thinking", "provider", "model"}:
+    keys = {"planner", "chat", "thinking", "provider", "model"}
+    if type(config) is not dict or set(config) not in (keys, keys | {"planner_lora"}):
         raise ValueError("Expected local switches and model")
     if any(type(config[k]) is not bool for k in ("planner", "chat", "thinking")):
         raise ValueError("Invalid switch")
+    planner_lora = config.get("planner_lora", False)
+    if type(planner_lora) is not bool:
+        raise ValueError("Invalid switch")
     if config["thinking"] and not config["planner"]:
         raise ValueError("Enable the planner before self-check")
+    if planner_lora and not config["planner"]:
+        raise ValueError("Enable the planner before the planner LoRA")
+    if planner_lora and config["provider"] != "llama.cpp":
+        raise ValueError("Planner LoRA needs llama.cpp on the Qwen3-4B heretic base")
     if not isinstance(config["model"], str) or sensitive(config["model"]):
         raise ValueError("Use a local model identifier")
     if config["provider"] not in ("ollama", "llama.cpp"):
@@ -33,6 +41,19 @@ def build(root, config):
         def caller():
             return LocalCaller(path(root).parent, config["provider"], config["model"])
         planner, chat = caller(), caller()
+        if planner_lora:
+            from . import loras
+            # Hash-verified at enable; unsigned/mismatched never enables.
+            args = loras.planner_launch_args(root)
+            status = loras.planner_lora_status(root)
+            planner.planner_lora = {"name": loras.PLANNER_LORA,
+                                    "sha256": status["sha256"],
+                                    "launch_args": args,
+                                    "base": "Qwen3-4B-heretic-Q4_K_M.gguf"}
+            planner.status["planner_lora"] = (
+                "planner-4b-heretic ready · sha256 "
+                + status["sha256"][:12] + "… · launch llama-server "
+                "with --lora on the 4B heretic base")
         planner.self_check = config["thinking"]
         planner.status["self_check"] = planner.self_check
         return planner if config["planner"] else None, chat if config["chat"] else None

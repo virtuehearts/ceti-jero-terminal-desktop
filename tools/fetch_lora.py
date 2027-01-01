@@ -23,10 +23,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from-file", required=True)
     ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--name", default="jtpixel-style")
     args = ap.parse_args()
     root = Path(args.root)
     manifest = loras.load_manifest(root)
-    lora = manifest["loras"][0]
+    lora = next((x for x in manifest["loras"] if x["name"] == args.name), None)
+    if lora is None:
+        raise SystemExit(f"unknown LoRA: {args.name}")
     src = Path(args.from_file)
     if not src.exists():
         raise SystemExit(f"not found: {src}")
@@ -42,7 +45,7 @@ def main():
     dest = root / "loras" / lora["files"]["gguf"]
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
-    status = loras.lora_status(root)
+    status = loras.lora_status(root, args.name)
     print(status["label"])
     return 0 if status["status"] == "ready" else 1
 

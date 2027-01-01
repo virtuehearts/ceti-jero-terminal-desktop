@@ -90,6 +90,37 @@ def lora_status(root, name="jtpixel-style"):
             "lora": lora, "path": str(gguf)}
 
 
+PLANNER_LORA = "planner-4b-heretic"
+
+
+def _planner_root(root):
+    # Home root is the release root in production; fixtures use a
+    # temp home, so fall back to the package root shipping loras/.
+    if manifest_path(root).exists():
+        return root
+    return Path(__file__).resolve().parent.parent
+
+
+def planner_lora_status(root):
+    """Planner LoRA slot status (hash-verified, same gate as render)."""
+    return lora_status(_planner_root(root), PLANNER_LORA)
+
+
+def planner_launch_args(root):
+    """llama-server args for the planner LoRA; fail loud if not ready.
+
+    The adapter only loads on its exact base (Qwen3-4B heretic);
+    enabling it for any other base is refused by the caller.
+    """
+    status = planner_lora_status(root)
+    if status["status"] != "ready":
+        raise ValueError(
+            f"Planner LoRA is {status['status']} — refusing to enable "
+            f"({status['label']}). Fetch/install the hash-verified "
+            "GGUF into loras/ first.")
+    return ["--lora", status["path"]]
+
+
 def stack_for_render(root, project=None, use_jtpixel=None, weight=None):
     """LoRA stack for a render job.
 
@@ -99,7 +130,7 @@ def stack_for_render(root, project=None, use_jtpixel=None, weight=None):
     without the style the job asked for.
     """
     manifest = load_manifest(root)
-    lora = manifest["loras"][0]
+    lora = next(x for x in manifest["loras"] if x["name"] == "jtpixel-style")
     if use_jtpixel is None:
         use_jtpixel = project in (lora.get("default_for_projects") or [])
     if not use_jtpixel:

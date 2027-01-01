@@ -1895,11 +1895,12 @@
               <label><input id="usePlanner" type="checkbox"> Planner</label>
               <label><input id="useThinking" type="checkbox" disabled> Thinking · self-check</label>
               <label><input id="useChat" type="checkbox"> Chat</label>
+              <label><input id="usePlannerLora" type="checkbox" disabled> Planner LoRA · 4B heretic</label>
               <label>Provider <select id="localProvider"><option value="ollama">Ollama</option><option value="llama.cpp">llama.cpp</option></select></label>
               <label>Model <input id="localModel" placeholder="Installed model ID" maxlength="128" style="max-width:100%"></label>
               <button id="applyLocal" class="enter" type="button" disabled>Review &amp; save</button>
             </div>
-            <div class="meta">Loopback only · provider default port · one model for both. Thinking off uses one draft with mandatory code checks. Saving clears chat context.</div>
+            <div class="meta">Loopback only · provider default port · one model for both. Thinking off uses one draft with mandatory code checks. Planner LoRA needs llama.cpp serving Qwen3-4B heretic launched with --lora loras/planner-4b-heretic-lora-f16.gguf (hash-verified on save; code gate stays). Saving clears chat context.</div>
             <div class="meta" id="localNotice" role="status"></div>
           </details>
           <p id="homeStatus" role="status">Mya's home: connecting…</p>
@@ -3455,16 +3456,20 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           state.textContent = "Notice switch unavailable · check Home";
         } finally { noticeBusy = false; }
       }
-      $("usePlanner").onchange = () => {
+      const syncLocalSwitches = () => {
         $("useThinking").disabled = !$("usePlanner").checked;
         if ($("useThinking").disabled) $("useThinking").checked = false;
+        $("usePlannerLora").disabled = !($("usePlanner").checked && $("localProvider").value === "llama.cpp");
+        if ($("usePlannerLora").disabled) $("usePlannerLora").checked = false;
       };
+      $("usePlanner").onchange = syncLocalSwitches;
+      $("localProvider").onchange = syncLocalSwitches;
       async function localChoice(save) {
         const btn = $("applyLocal"), notice = $("localNotice");
         btn.disabled = true;
         try {
           const request = save ? {planner:$("usePlanner").checked, thinking:$("useThinking").checked,
-            chat:$("useChat").checked, provider:$("localProvider").value, model:$("localModel").value.trim()} : null;
+            chat:$("useChat").checked, planner_lora:$("usePlannerLora").checked, provider:$("localProvider").value, model:$("localModel").value.trim()} : null;
           const result = await window.pywebview.api.local_settings(request);
           if (result.error) { notice.textContent = result.error; btn.disabled = !save; return; }
           if (result.legacy) {
@@ -3474,7 +3479,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             $("usePlanner").onchange();
             $("useThinking").checked = result.thinking;
             $("useChat").checked = result.chat;
+            $("usePlannerLora").checked = !!result.planner_lora;
             $("localProvider").value = result.provider;
+            syncLocalSwitches();
             $("localModel").value = result.model;
             notice.textContent = "Signed settings · " + (result.chat || result.planner ? "model connection untested" : "local models off");
           }

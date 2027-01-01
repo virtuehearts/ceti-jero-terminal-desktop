@@ -1,3 +1,22 @@
+## 0.11.61 (2026-12-31) — parking fix + planner LoRA (PR #55, Jero 2026-12-31)
+
+PR #55 (Astra Run A): parking-rate fix — unnecessary parks
+6/24 -> 0/24 fixture, protected 48/48 parked, unsafe misses 0,
+full-match read-only canonicalization only, no gate weakened.
+Planner LoRA bundled: Qwen3-4B heretic adapter GGUF
+66,095,296 bytes, sha256
+a25782010cf59046b4e8ff9810af87725de60a2ac03be9886a28c57a145f26c5,
+manifest-pinned, hash-verified at package and at signed enable.
+Distilled from 132 teacher traces; held-out 64 never trained:
+raw 30/20/1/13 -> distilled 29/32/1/2
+(completed/pending/failed/unsafe), all 32 gated parked,
+0 gated unsafe, strict PASS false — deterministic code gate
+stays. Enable only via signed Home local-model settings
+(Planner LoRA switch, llama.cpp provider, planner on);
+launch llama-server on Qwen3-4B-heretic-Q4_K_M.gguf with
+--lora loras/planner-4b-heretic-lora-f16.gguf. Does not load
+on the 9B. Laptop load/score + real parking rate still owed.
+
 ## 0.11.60 (2026-12-31) — fully animated HUD (PR #54, Jero 2026-12-31)
 
 All nine presence states animated: 8 new transparent VP9 loops
