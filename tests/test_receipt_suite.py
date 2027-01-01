@@ -46,3 +46,12 @@ class Integrity(unittest.TestCase):
             self.assertEqual(json.loads((root/"suite.json").read_bytes())["completed"], [])
             with self.assertRaises(FileExistsError):
                 lp.suite(root, "fixture", 2)
+
+    def test_stamp(self):
+        from tools import laptop_proof as lp
+        stamp = lp.environment(Path.cwd())
+        self.assertGreater(stamp["disk_free"], 0)
+        self.assertGreater(stamp["ram_free"], 0)
+        self.assertTrue(stamp["python"])
+        self.assertNotIn(str(Path.home()), json.dumps(stamp))
+        self.assertIsNone(stamp["loopback"])

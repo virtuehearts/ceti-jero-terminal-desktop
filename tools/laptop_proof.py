@@ -18,6 +18,24 @@ STEPS = (("native", "proof_native_dialog"), ("tts", "proof_tts_residency"),
          ("quality", "proof_live_quality"), ("soak", "proof_soak"), ("parking", "audit_parking"))
 
 
+def environment(folder):
+    import platform
+    import shutil
+    import psutil
+    gpu = None
+    if os.name == "nt":
+        try:
+            gpu = subprocess.check_output(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                 "(Get-CimInstance Win32_VideoController).Name -join ', '"],
+                timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return dict(os=platform.platform(), python=platform.python_version(), gpu=gpu,
+                disk_free=shutil.disk_usage(folder).free, ram_free=psutil.virtual_memory().available,
+                webview2=None, model=None, loopback=None)
+
+
 def execute(command, directory, timeout):
     if (directory/"STOP").exists():
         return "stopped"
@@ -52,18 +70,20 @@ def regenerate(folder):
     if row["status"] == "pass" and row["completed"] != [name for name, _ in STEPS]:
         raise ValueError("Incomplete suite")
     lines = [f'# Laptop proof · {row["mode"]} · {row["status"]}', str(row["active"])]
+    lines.append(json.dumps(row["environment"], ensure_ascii=False))
     for name in row["completed"]:
         probe = read(folder, name, row["mode"])
         if probe["sha256"] != row["receipts"][name] or probe["result"] != "pass":
             raise ValueError("Receipt changed")
         lines.append(summary(probe))
-    (folder/"REPORT.md").write_text("\n\n".join(lines)+"\n", encoding="utf8")
+    (folder/"REPORT.md").write_text("\n\n".join(lines).replace(str(Path.home()), "~").replace(json.dumps(str(Path.home()))[1:-1], "~")+"\n", encoding="utf8")
 
 
 def suite(folder, mode, seconds):
     if any(p.name != "STOP" for p in folder.iterdir()):
         raise FileExistsError("Use a fresh proof directory")
     record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
+    record["environment"] = environment(folder)
     for name, script in STEPS:
         record["active"] = name
         checkpoint(folder, record)
@@ -80,6 +100,8 @@ def suite(folder, mode, seconds):
             row = read(folder, name, mode)
             if row["result"] != "pass":
                 raise ValueError()
+            if name == "native":
+                record["environment"]["webview2"] = row["metrics"]["webview2"]
             record["receipts"][name] = row["sha256"]
             record["completed"].append(name)
         except KeyboardInterrupt:
