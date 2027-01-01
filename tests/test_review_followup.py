@@ -43,3 +43,20 @@ class FollowUp(unittest.TestCase):
         child.kill.side_effect = PermissionError("private")
         with patch.object(proof.os, "killpg", create=True), patch.object(proof.signal, "SIGKILL", 9, create=True), self.assertRaises(OSError):
             proof._kill_tree(child, grace=0)
+
+    @patch("node.wa_bridge.time.sleep")
+    def test_bridge_uncertain_until_reaped(self, sleep):
+        from node.wa_bridge import WhatsAppBridge
+        for method in ("stop", "unpair"):
+            with self.subTest(method=method), tempfile.TemporaryDirectory() as tmp:
+                bridge = WhatsAppBridge(tmp, control=Mock())
+                proc = bridge.proc = Mock()
+                proc.poll.return_value = None
+                proc.wait.side_effect = subprocess.TimeoutExpired("bridge", 5)
+                proc.kill.side_effect = PermissionError("private")
+                state = getattr(bridge, method)()
+                self.assertEqual(state["state"], "cleanup_uncertain")
+                self.assertNotIn("private", state["error"])
+                self.assertIs(bridge.proc, proc)
+                proc.poll.return_value = 0
+                self.assertFalse(getattr(bridge, method)()["running"])
