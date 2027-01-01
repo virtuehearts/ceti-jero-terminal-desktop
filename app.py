@@ -1298,6 +1298,10 @@ def render(d):
     callers pass defer_reload=True; reload happens once at batch end
     via _pending_reload."""
     global lastplan, swap_state, _pending_reload
+    if cancel.is_set() and _pending_reload and not loaded_model:
+        # A cancelled next batch member never gets to the render cleanup.
+        _pending_reload = None
+        swap_state = "idle-unloaded"
     check()  # cancelled before start: GPU state untouched
     if not isinstance(d.get("prompt"), str) or not d["prompt"].strip():
         raise ValueError("Enter an image prompt first.")

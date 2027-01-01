@@ -130,3 +130,16 @@ class FollowUp(unittest.TestCase):
         with self.assertRaises(DispatchRefused):
             self.dispatch.run("research", {}, {}, handler, envelope=job)
         handler.assert_called_once()
+
+    def test_issue_5(self):
+        import app
+        from threading import Event
+        stop = Event()
+        stop.set()
+        with patch.multiple(app, cancel=stop, swap_state="rendering", loaded_model=None,
+                            _pending_reload={"model_key": "fixture"}), patch.object(app, "start") as start:
+            with self.assertRaisesRegex(ValueError, "Stopped"):
+                app.render({"prompt": "fixture"})
+            self.assertIsNone(app._pending_reload)
+            self.assertEqual(app.swap_state, "idle-unloaded")
+            start.assert_not_called()
