@@ -205,3 +205,14 @@ class FollowUp(unittest.TestCase):
         self.bus.put_result(envelope.make_result(self.actor, job, "done", "ok"))
         self.assertEqual(beat()["completed"], 1)
         self.assertIsNone(beat()["ledger_ok"])
+
+    def test_issue_12(self):
+        from tools.package_release import iter_release_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("node/identity.py", "node/scratch.py", "tools/local.json"):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text("fixture")
+            self.assertEqual([p.as_posix() for p, _ in iter_release_files(root)],
+                             ["node/identity.py"])
