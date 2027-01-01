@@ -18,3 +18,13 @@ class Depth(unittest.TestCase):
             matrix = p.crashes(Path(d))
             self.assertEqual([v["attempts"] for v in matrix.values()], [0,1,1,1])
             self.assertTrue(all(v["held"] for v in matrix.values()))
+
+    def test_pressure(self):
+        with tempfile.TemporaryDirectory() as d:
+            report = p.pressure(Path(d))
+            self.assertEqual(len(report), 6)
+            for row in report.values():
+                self.assertIn("parked", row["events"])
+                self.assertEqual(row["events"][-1], "recovered")
+                self.assertLessEqual(row["polls"], 5)
+                self.assertGreaterEqual(row["cpu_ms"], 0)

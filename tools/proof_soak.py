@@ -208,6 +208,49 @@ def crashes(root):
     return matrix
 
 
+def pressure(root):
+    """Inject readiness signals before claim. No retry of executed work."""
+    import errno
+    from node.workspace_queue import WorkspaceQueue
+    q = WorkspaceQueue()
+    report = {}
+    for fault, pattern in {"slow":[1,0], "down":[1,1,0], "flap":[1,0,1,0],
+                           "disk":[1,0], "ahead":[1,0], "behind":[1,0]}.items():
+        q.enqueue("local", fault)
+        cpu = time.process_time()
+        times = []
+        events = []
+        healthy = 0
+        for bad in pattern + [0]:
+            times.append(time.monotonic())
+            try:
+                delta = {"ahead":3600, "behind":-3600}.get(fault, 0) if bad else 0
+                if abs(delta) > 60:
+                    raise OSError("clock jump")
+                if bad and fault == "disk":
+                    raise OSError(errno.ENOSPC, "fixture")
+                if bad:
+                    raise TimeoutError() if fault == "slow" else ConnectionError()
+                healthy += 1
+            except OSError:
+                healthy = 0
+                events.append("parked")
+                append(root/"pressure.log", fault+" parked")
+            if healthy == 2:
+                claimed = q.claim("local")
+                if not claimed or claimed["job_id"] != fault:
+                    raise Refused("lost-backlog")
+                q.complete("local", fault)
+                events.append("recovered")
+                append(root/"pressure.log", fault+" recovered")
+                break
+            time.sleep(.025)
+        if healthy != 2 or min(b-a for a,b in zip(times,times[1:])) < .02:
+            raise Refused("backpressure-loop")
+        report[fault] = dict(events=events, polls=len(times), cpu_ms=round(1000*(time.process_time()-cpu),3))
+    return report
+
+
 def day(root):
     """Virtual minutes. Real scheduler and queue, synthetic completions only."""
     import psutil
@@ -255,6 +298,7 @@ def probe(args, m):
         soak(args, m, Path(temp))
         if not args.real:
             m["day"] = day(Path(temp)/"day")
+            m["injected_readiness"] = pressure(Path(temp))
             m["crashes"] = crashes(Path(temp)/"faults")
 
 
