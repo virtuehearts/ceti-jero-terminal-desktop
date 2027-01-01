@@ -115,8 +115,11 @@ class Slot(unittest.TestCase):
         self.assertEqual(case.seen, [f.URL])
         self.assertEqual(case.status(), "completed")
         self.assertEqual(len(case.f.calls), 3)
-        self.assertEqual(home.thinking.status["shadow"], "failed (IsADirectoryError)")
-        self.assertIn('"shadow": "failed (IsADirectoryError)"', home.thinking.log.read_text())
+        # POSIX raises IsADirectoryError, Windows PermissionError.
+        self.assertIn(home.thinking.status["shadow"],
+                      ("failed (IsADirectoryError)",
+                       "failed (PermissionError)"))
+        self.assertIn('"shadow": "failed (', home.thinking.log.read_text())
 
     def test_protected_shadow(self):
         from node.model_caller import LocalCaller
