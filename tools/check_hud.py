@@ -108,6 +108,25 @@ def check(browser, port):
     for tab, target in (("home","#ccPortraitStage"),("world","#ccHeadStage")):
         page.evaluate("tab=>go(tab)", tab)
         results[tab] = {state:measure(page,target,state) for state in STATES}
+    # Damage one real video source, then refuse the codec on a different pose.
+    warnings = []
+    page.on("console", lambda m: warnings.append(m.text)
+            if m.type == "warning" and m.text.startswith("HUD clip unavailable") else None)
+    page.evaluate("go('home')")
+    page.evaluate("window.__setPresenceState('idle')")
+    wait(page, moving)
+    page.evaluate("hudVideo.video.src='data:video/webm;base64,AAAA'")
+    for key in ("standing", "parked"):
+        if key == "parked":
+            page.evaluate("()=>{hudVideo.video.canPlayType=()=>'';window.__setPresenceState('parked')}")
+        wait(page, """hudVideo.state().phase==='static' && hudVideo.video.paused &&
+            !hudVideo.video.hasAttribute('src') && hudHeadVideo.state().on &&
+            getComputedStyle(document.getElementById('ccPortrait')).opacity==='1'""")
+        page.evaluate("()=>{for(let i=0;i<10;i++)window.__syncMya()}")
+        page.wait_for_timeout(550)
+        assert page.evaluate("!hudVideo.video.hasAttribute('src') && !hudVideo.state().on")
+        assert sum('portrait/' + key in m for m in warnings) == 1, warnings
+    print("Decoder and unsupported codec fell back once each", flush=True)
     assert not errors, errors
     (OUT/"frames.json").write_text(json.dumps(results, indent=2))
     page.close()

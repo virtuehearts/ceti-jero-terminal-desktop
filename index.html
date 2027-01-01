@@ -4242,10 +4242,13 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!image || !stage) return null;
         const video = doc.createElement("video");
         video.className = "cc-emotion-video";
-        video.muted = video.playsInline = true; video.preload = "auto";
+        video.autoplay = video.defaultMuted = video.muted = video.playsInline = true;
+        for (const attr of ["autoplay","muted","playsinline"]) video.setAttribute(attr,"");
+        video.preload = "auto";
         video.setAttribute("aria-hidden", "true");
         stage.append(video);
         const failed = new Set();
+        let checked = -1, watchdog;
         let desired = image.dataset.sprite || opts.fallback || "portrait/standing";
         let active = null, phase = "static", generation = 0, phaseTimer = 0;
         const clips = key => pack[key]?.clips || null;
@@ -4262,6 +4265,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         function toStatic() {
           clearTimeout(phaseTimer);
+          clearTimeout(watchdog);
           stage.querySelectorAll?.(".motion-layer.previous").forEach(c=>c.remove());
           stage.previousFrame = null;
           generation++; active = null; phase = "static";
@@ -4290,22 +4294,33 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           video.dataset.kind = kind;
           if (stage.dataset) stage.dataset.phase = kind;
           video.loop = kind === "loop";
+          clearTimeout(watchdog);
+          const webm = set[kind].startsWith("data:video/webm");
+          if (video.canPlayType && !video.canPlayType(webm ? 'video/webm; codecs="vp9"' : 'video/mp4')) {
+            fail(key, kind, gen);
+            return true;
+          }
+          watchdog = setTimeout(() => fail(key, kind, gen), 8000);
           if (video.src !== set[kind]) video.src = set[kind];
           try { video.currentTime = 0; } catch (e) {}
           setOn(false);
           let played;
           try { played = video.play(); } catch (e) { fail(key, kind, gen); return true; }
           if (played && played.catch) played.catch(() => fail(key, kind, gen));
+          if (video.readyState >= 2 && !video.paused) revealClip();
           return true;
         }
         function enterDesired() {
           const set = clips(desired);
           if (!desired || !set || failed.has(desired + ":loop")) {
-            toStatic(); return; }
+            if (phase !== "static") toStatic();
+            return;
+          }
           if (start(desired, "enter")) return;
           if (!start(desired, "loop")) { toStatic(); return; }
           // Loop-only pack: honest synthetic enter (fade-in over the
           // static base), then loop. No enter clip is claimed.
+          if (phase === "static") return;
           const gen = generation;
           phase = "enter"; video.dataset.phase = phase;
           if (stage.dataset) stage.dataset.phase = phase;
@@ -4334,13 +4349,42 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
         function fail(key, kind, gen) {
           if (gen !== undefined && gen !== generation) return;
+          if (failed.has(key + ":" + kind)) return;
+          clearTimeout(watchdog);
           failed.add(key + ":" + kind);
+          console.warn("HUD clip unavailable", key, kind);
           if (kind === "enter" && desired === key) start(key, "loop");
           else if (kind === "exit") enterDesired();
           else toStatic();
         }
-        for (const ev of ["canplay", "playing"])
-          video.addEventListener(ev, () => { if (phase !== "static") setOn(true); });
+        function revealClip() {
+          if (!active || phase === "static" || checked === generation ||
+              (phase === "exit" && video.dataset.kind !== "exit")) return;
+          if (video.readyState < 2) return;
+          checked = generation;
+          clearTimeout(watchdog);
+          // A codec claim alone does not prove that the decoder retained VP9 alpha.
+          if (video.src.startsWith("data:video/webm")) {
+            try {
+              const c = doc.createElement("canvas");
+              c.width = c.height = 32;
+              const ctx = c.getContext("2d");
+              ctx.drawImage(video, 0, 0, 32, 32);
+              const rgba = ctx.getImageData(0, 0, 32, 32).data;
+              let clear = false, solid = false;
+              for (let i=3; i<rgba.length; i+=4) {
+                clear ||= rgba[i] < 16;
+                solid ||= rgba[i] > 200;
+              }
+              if (!clear || !solid) throw Error("alpha");
+            } catch {
+              fail(active, video.dataset.kind, generation);
+              return;
+            }
+          }
+          setOn(true);
+        }
+        for (const ev of ["canplay", "playing"]) video.addEventListener(ev, revealClip);
         video.addEventListener("error", () => {
           if (active && phase !== "static") fail(active, video.dataset.kind || phase);
         });
@@ -4414,7 +4458,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         const audio = wave.active?.audio;
         if (!wave.speaking || !wave.analyser || !audio || audio.paused || audio.ended ||
             audio.muted || wave.muted || !audio.volume || audio.readyState < 2) return 0;
-        if (typeof document !== "undefined" && document.body?.dataset.tab === "chat" && !chatLevel(wave)) return 0;
+        if (typeof document !== "undefined" && !chatLevel(wave)) return 0;
         return wave.level > .26 ? 3 : wave.level > .09 ? 2 : wave.level > .018 ? 1 : 0;
       }
 
@@ -4552,6 +4596,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           setTimeout(()=>{
             if(!calm() && !document.hidden){
               const once=()=>{
+                if (motionLimited() || derivePresenceState() === "unknown") return;
                 hudSprites?.blink();
                 document.querySelectorAll(".cc-mya-wrap,.presence-rail")
                   .forEach(n=>n.classList.add("hud-blink"));
@@ -4713,10 +4758,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             cp.dataset.state=st; }
         }
         if (requested === "unknown") {
+          rail.classList.remove("hud-blink");
+          document.querySelector(".cc-mya-wrap").classList.remove("hud-blink");
           hudVideo?.setKey(null);
           hudHeadVideo?.setKey(null);
-          hudVideo?.stop();
-          hudHeadVideo?.stop();
+          if (hudVideo?.state().active) hudVideo.stop();
+          if (hudHeadVideo?.state().active) hudHeadVideo.stop();
         } else {
           hudVideo?.setState(st);
           hudHeadVideo?.setState(st);

@@ -1,0 +1,28 @@
+{
+  "home": {
+    "idle": 2507,
+    "thinking": 2689,
+    "checking": 5717,
+    "speaking": 2757,
+    "listening": 2690,
+    "parked": 4102,
+    "error": 5053,
+    "alert": 5073,
+    "empty_queue": 5177,
+    "offline": 2758,
+    "unknown": 0
+  },
+  "world": {
+    "idle": 2897,
+    "thinking": 3187,
+    "checking": 1376,
+    "speaking": 2496,
+    "listening": 3620,
+    "parked": 2222,
+    "error": 454,
+    "alert": 24,
+    "empty_queue": 967,
+    "offline": 2871,
+    "unknown": 0
+  }
+}

@@ -291,6 +291,9 @@ assert.equal(installEmotionVideo({},()=>calm,()=>stale,null,doc), null);
 const hud=installEmotionVideo(pack,()=>calm,()=>stale,null,doc);
 const v=hud.video;
 assert.equal(v.muted,true); assert.equal(v.playsInline,true);
+assert.equal(v.autoplay,true);
+const warnings=[];
+console.warn=(...msg)=>warnings.push(msg.join(' '));
 // enter -> loop, static underneath until canplay fades video in
 hud.setState('idle');
 assert.deepEqual([hud.state().phase, v.src, hud.state().on],
@@ -337,6 +340,10 @@ doc.hidden=false;
 hud.paint(); v.fire('ended'); assert.equal(hud.state().phase,'loop');
 v.fire('error'); assert.equal(hud.state().phase,'static');
 hud.paint(); assert.equal(hud.state().phase,'static');
+v.fire('error'); hud.setState('idle');
+assert.equal(warnings.length,1);
+assert.ok(warnings[0].includes("portrait/standing"));
+assert.equal(hud.state().phase, 'static');
 // head instance: same machine, heads target + state map
 const headImage={dataset:{sprite:'heads/neutral'}};
 const headStage={children:[], dataset:{}, append(v){ this.children.push(v); }};
