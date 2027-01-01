@@ -216,3 +216,14 @@ class FollowUp(unittest.TestCase):
                 path.write_text("fixture")
             self.assertEqual([p.as_posix() for p, _ in iter_release_files(root)],
                              ["node/identity.py"])
+
+    def test_issue_13(self):
+        import runtime_check as health
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "kaggle.exe"
+            path.touch()
+            with patch.object(health.sys, "version_info", (3, 12)), \
+                    patch.object(health.sys, "executable", str(path.with_name("python.exe"))), \
+                    patch.object(health.metadata, "version", return_value="2.2.6"):
+                with self.assertRaisesRegex(RuntimeError, "Kaggle"):
+                    health.check("kaggle")
