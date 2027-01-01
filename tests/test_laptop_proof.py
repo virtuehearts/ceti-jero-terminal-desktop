@@ -92,7 +92,7 @@ class Proof(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             p.main(['--out', temp])
             m = self.check_pair('parking', Path(temp))['metrics']
-            self.assertEqual(m['matrix'], dict(tp=6, tn=6, fp=0, fn=0))
+            self.assertEqual(m['matrix'], dict(tp=54, tn=30, fp=0, fn=0))
             self.assertFalse(m['proposal']['applied'])
             self.assertEqual([r["rate"] for r in m["unnecessary"].values()], [0]*3)
             m['cases'][-1]['parked'] = False
