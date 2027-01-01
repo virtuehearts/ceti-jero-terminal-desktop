@@ -146,11 +146,13 @@ def stream(caller, messages, turn):
                 choices = event.get("choices")
                 piece = (choices[0]["delta"].get("content") or "") if choices else ""
                 tokens = (event.get("usage") or {}).get("completion_tokens", tokens)
+            if piece and hasattr(turn, "observe_piece"):
+                turn.observe_piece()
             reply += piece
             if len(reply) > 12000 or sensitive(reply):
                 raise ValueError("Reply withheld")
             # Hold the unfinished word so fragmented credentials never flash.
-            visible = re.sub(r"\S+$", "", reply)
+            visible = re.sub(r"\S+\Z", "", reply)
             if visible and not violation(visible):
                 turn.update(state="streaming", text=visible)
             if ollama and event.get("done") is True:
@@ -250,8 +252,8 @@ class Conversation:
             with self.lock:
                 if turn.snapshot()["done"]:
                     return
-                answer = ("I can answer from local context and propose work for Home. "
-                          "Jero controls protected actions.")
+                answer = ("The local reply failed. Nothing executed or sent to another provider. "
+                          "Check Home, then Retry by sending your message again.")
                 turn.update(citations=[])
                 if "darknet.ca" in question.lower():
                     answer = SEED_LINES[0]

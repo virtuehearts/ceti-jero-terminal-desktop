@@ -139,6 +139,23 @@ class LocalChat(unittest.TestCase):
             self.assertFalse(self.bridge._conversation.history)
         self.assertEqual(len(self.calls), 2)
 
+    def test_reconnect_after_cancel(self):
+        for provider in ("ollama", "llama.cpp"):
+            self.configure(provider)
+            self.resume.clear()
+            self.disconnect.clear()
+            self.bridge.conversation("start", dict(question="Hello"))
+            first = self.wait("streaming")
+            self.bridge.conversation("stop", {"id": first["id"]})
+            self.assertTrue(self.disconnect.wait(2))
+            self.resume.set()
+            final = self.ask("When did Jero start darknet.ca?")
+            self.assertNotEqual(first["id"], final["id"])
+            self.assertEqual(final["text"], "".join(self.pieces))
+            self.assertTrue(final["citations"])
+            self.assertEqual(len(self.bridge._conversation.history), 1)
+            self.bridge._conversation.clear()
+
     def test_timeout(self):
         self.resume.clear()
         for provider in ("ollama", "llama.cpp"):
