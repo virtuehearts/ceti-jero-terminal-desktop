@@ -106,13 +106,16 @@ class VideoLoaderTests(unittest.TestCase):
         with self.assertLogs(vid.LOG, "WARNING"):
             self.assertEqual(vid.load(self.root), {})
 
-    def test_shipped_pack_eight_loops(self):
+    def test_shipped_pack_sixteen_loops(self):
         pack = vid.load(ROOT)
         self.assertEqual(set(pack), {
             "portrait/standing", "portrait/listening",
             "portrait/portrait-concerned", "portrait/explaining",
             "heads/neutral", "heads/listening",
-            "heads/worried", "heads/speaking"})
+            "heads/worried", "heads/speaking",
+            "portrait/checking", "portrait/parked", "portrait/error",
+            "portrait/alert", "portrait/empty", "portrait/offline",
+            "heads/curious", "heads/pleased"})
         for key, item in pack.items():
             self.assertEqual(set(item["clips"]), {"loop"}, key)
             self.assertTrue(item["clips"]["loop"].startswith(
@@ -202,10 +205,11 @@ class VideoLoaderTests(unittest.TestCase):
         self.assertIn('id="railPortraitLabel"', source)
         self.assertIn('checking:"checking · curious"', source)
         self.assertIn('empty_queue:"queue empty · pleased"', source)
-        # Checking must not be covered by the listening loop on
-        # either stage; its static expression is the proof.
-        self.assertIn('checking:null, speaking:"explaining"', source)
-        self.assertIn('checking:null, speaking:"speaking"', source)
+        # Every presence state has its own animated loop both stages.
+        self.assertIn('checking:"checking", speaking:"explaining"', source)
+        self.assertIn('checking:"curious", speaking:"speaking"', source)
+        self.assertIn('empty_queue:"empty"', source)
+        self.assertIn('empty_queue:"pleased"', source)
         # New literal assets are inlined for the desktop window.
         app_source = (ROOT / "app.py").read_text("utf8")
         self.assertIn('"assets/heads/mya-pleased.webp"', app_source)
@@ -246,7 +250,13 @@ const doc={hidden:false, body:{dataset:{}},
 const pack={
  'portrait/standing':{clips:{enter:'data:,s-enter',loop:'data:,s-loop',exit:'data:,s-exit'}},
  'portrait/explaining':{clips:{loop:'data:,e-loop'}},
- 'portrait/listening':{clips:{enter:'data:,l-enter',loop:'data:,l-loop'}}};
+ 'portrait/listening':{clips:{enter:'data:,l-enter',loop:'data:,l-loop'}},
+ 'portrait/checking':{clips:{loop:'data:,c-loop'}},
+ 'portrait/parked':{clips:{loop:'data:,p-loop'}},
+ 'portrait/offline':{clips:{loop:'data:,o-loop'}},
+ 'portrait/error':{clips:{loop:'data:,err-loop'}},
+ 'portrait/empty':{clips:{loop:'data:,empty-loop'}},
+ 'portrait/alert':{clips:{loop:'data:,a-loop'}}};
 let calm=false, stale=false;
 assert.equal(installEmotionVideo(null,()=>calm,()=>stale,null,doc), null);
 assert.equal(installEmotionVideo({},()=>calm,()=>stale,null,doc), null);
@@ -273,22 +283,17 @@ assert.equal(hud.state().phase,'exit');
 await wait(320);
 assert.deepEqual([hud.state().phase, v.src], ['enter','data:,l-enter']);
 v.fire('ended'); assert.equal(hud.state().phase,'loop');
-// checking shares the listening loop and its matching static;
-// parked exits to static still
-hud.setState('checking');
-assert.deepEqual([hud.state().active, hud.state().phase],
-                 ['portrait/listening','loop']);
-hud.setState('parked');
-assert.equal(hud.state().phase,'exit'); await wait(320);
-assert.deepEqual([hud.state().phase, hud.state().on,
-                  doc.body.dataset.emotionVideo], ['static',false,'0']);
-// offline/error/empty_queue stay static; unknown state too
-for (const st of ['offline','error','empty_queue','bogus']) {
-  hud.setState(st); assert.equal(hud.state().phase,'static', st);
+// checking/parked/offline/error/empty/alert each animate own loop
+for (const [st,key] of [['checking','portrait/checking'],
+    ['parked','portrait/parked'],['offline','portrait/offline'],
+    ['error','portrait/error'],['empty_queue','portrait/empty'],
+    ['alert','portrait/alert']]) {
+  hud.setState(st); await wait(620);
+  assert.deepEqual([hud.state().active, hud.state().phase],
+                   [key,'loop'], st);
 }
-// missing emotion set: static fallback, video off
-hud.setState('alert');
-await wait(320);
+// unknown state: static fallback, video off
+hud.setState('bogus'); await wait(320);
 assert.deepEqual([hud.state().phase, hud.state().on,
                   doc.body.dataset.emotionVideo], ['static',false,'0']);
 // reduced motion / stale / hidden each force static

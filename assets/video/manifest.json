@@ -88,6 +88,94 @@
           "sha256": "44bd944e42ffbe50ebffbb40a666516cfb5652e336696bf3e33ba412fd7bce5e"
         }
       }
+    },
+    {
+      "target": "portrait",
+      "expression": "checking",
+      "clips": {
+        "loop": {
+          "path": "portrait-checking-loop.webm",
+          "size": 53502,
+          "sha256": "c7625b8fa2104a1e60840580552991e17ef3880b7c37ea95de52ef9113ed7289"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "parked",
+      "clips": {
+        "loop": {
+          "path": "portrait-parked-loop.webm",
+          "size": 36880,
+          "sha256": "ae43a6f967352195049b903ec45384d4a6ace9a115b0328572ad619a8d0dacc8"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "error",
+      "clips": {
+        "loop": {
+          "path": "portrait-error-loop.webm",
+          "size": 42885,
+          "sha256": "0ccaf30ef184bb6a890db95cbc69b5fc7c1ffd5b2d5fb2c3a488a7d9d8962de5"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "alert",
+      "clips": {
+        "loop": {
+          "path": "portrait-alert-loop.webm",
+          "size": 41995,
+          "sha256": "3464010bc2ca2bf84068f03fbf9bd323afe67ea6b74720f285964bbaa899aaee"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "empty",
+      "clips": {
+        "loop": {
+          "path": "portrait-empty-loop.webm",
+          "size": 41914,
+          "sha256": "4f2e14f0fa2218e99866c0069a6be839251f3175715f9e34017bb5bd7f50e91c"
+        }
+      }
+    },
+    {
+      "target": "portrait",
+      "expression": "offline",
+      "clips": {
+        "loop": {
+          "path": "portrait-offline-loop.webm",
+          "size": 27723,
+          "sha256": "cc99f777e37f166ffc6952d01e5191d05e1ec9c35f4f7e0cb8c9692e60c5ad40"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "curious",
+      "clips": {
+        "loop": {
+          "path": "heads-curious-loop.webm",
+          "size": 32191,
+          "sha256": "16cb5df7a93225e9098b9cbac44927a9e194b28da0de366818f18a8ae085bb0b"
+        }
+      }
+    },
+    {
+      "target": "heads",
+      "expression": "pleased",
+      "clips": {
+        "loop": {
+          "path": "heads-pleased-loop.webm",
+          "size": 18734,
+          "sha256": "0cc97db0b3825f38a734a80b655351a08b6fdb0bd301fcb753f9b0063d1d9d24"
+        }
+      }
     }
   ]
 }

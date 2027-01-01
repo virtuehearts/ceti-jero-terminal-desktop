@@ -8,7 +8,8 @@ import re
 LOG = logging.getLogger(__name__)
 BASES = {"heads": {"neutral", "listening", "speaking", "curious", "worried", "pleased"},
          "portrait": {"standing", "explaining", "listening", "technician",
-                      "terminal-avatar", "portrait-concerned"}}
+                      "terminal-avatar", "portrait-concerned", "checking",
+                      "parked", "error", "alert", "empty", "offline"}}
 REQUIRED = {"eyes-open", "eyes-half", "eyes-closed", "mouth-closed",
             "mouth-small", "mouth-open", "mouth-wide"}
 

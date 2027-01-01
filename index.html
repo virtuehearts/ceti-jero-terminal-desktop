@@ -4362,9 +4362,9 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           setKey(key) { desired = key; paint(); },
           setState(state) {
             const map = opts.states || {idle:"standing",
-              thinking:"listening", checking:"listening",
-              speaking:"explaining", alert:"portrait-concerned",
-              parked:null, offline:null, error:null, empty_queue:null};
+              thinking:"listening", checking:"checking",
+              speaking:"explaining", alert:"alert",
+              parked:"parked", offline:"offline", error:"error", empty_queue:"empty"};
             const expr = Object.prototype.hasOwnProperty.call(map, state)
               ? map[state] : null;
             desired = expr ? (opts.target || "portrait") + "/" + expr : null;
@@ -4489,17 +4489,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         hudVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
           {states:{idle:"standing", thinking:"listening",
-                   checking:null, speaking:"explaining",
-                   alert:"portrait-concerned", parked:null,
-                   offline:null, error:null, empty_queue:null}});
+                   checking:"checking", speaking:"explaining",
+                   alert:"alert", parked:"parked",
+                   offline:"offline", error:"error", empty_queue:"empty"}});
         hudHeadVideo = installEmotionVideo(videoPack, calm, hudStale,
           ()=>hudSprites?.paint(), document,
           {image:"ccMyaHead", stage:"ccHeadStage", target:"heads",
            fallback:"heads/neutral",
            states:{idle:"neutral", thinking:"listening",
-                   checking:null, speaking:"speaking",
-                   alert:"worried", parked:null, offline:null,
-                   error:null, empty_queue:null}});
+                   checking:"curious", speaking:"speaking",
+                   alert:"worried", parked:"worried", offline:"neutral",
+                   error:"worried", empty_queue:"pleased"}});
         window.__installEmotionVideo = installEmotionVideo;
         hudSprites = installSprites(/*HUD_PACK*/null, calm, hudStale, VoiceWave);
         let raf=0, lastPointer=0, px=0, py=0, helperFocus=false;

@@ -77,7 +77,7 @@ def load(root):
         if (not isinstance(doc, dict) or set(doc) != {"version", "sets"}
                 or type(doc["version"]) is not int or doc["version"] != 1
                 or not isinstance(doc["sets"], list)
-                or not 1 <= len(doc["sets"]) <= 12):
+                or not 1 <= len(doc["sets"]) <= 20):
             raise ValueError("invalid video manifest")
         total = 0
         for item in doc["sets"]:
