@@ -157,3 +157,12 @@ class FollowUp(unittest.TestCase):
         for cmd in ("music play", "music pause"):
             reply = self.phone.handle(dict(id=cmd, remoteJid="10001@s.whatsapp.net", fromMe=True, text=cmd))
             self.assertIn("not paired", reply["text"])
+
+    def test_issue_8(self):
+        from node import wa_bridge
+        with tempfile.TemporaryDirectory() as tmp, patch.object(wa_bridge, "BRIDGE_DIR", Path(tmp)):
+            (Path(tmp)/"node_modules").mkdir()
+            launch = Mock(return_value=Mock(stdout=None))
+            bridge = wa_bridge.WhatsAppBridge(tmp, node="fixture", popen=launch)
+            self.assertIn("Install WhatsApp.cmd", bridge.start()["error"])
+            launch.assert_not_called()

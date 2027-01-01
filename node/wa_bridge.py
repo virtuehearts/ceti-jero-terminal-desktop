@@ -114,7 +114,8 @@ class WhatsAppBridge:
                                    "— it installs a "
                                    "private Node under runtime/.")
                 return self.status()
-            if not (BRIDGE_DIR / "node_modules").exists():
+            if not (BRIDGE_DIR / "node_modules" / "@whiskeysockets" /
+                    "baileys" / "package.json").is_file():
                 self.last_error = ("Bridge dependencies not installed. "
                                    "Run Install WhatsApp.cmd — it installs them "
                                    "locally under bridge/whatsapp/.")
