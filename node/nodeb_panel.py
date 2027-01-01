@@ -115,18 +115,22 @@ def panel_state(identity_status="missing", node_id="", fingerprint="",
     try:
         wallet = fetch(base + "/wallet")
         jobs = fetch(base + "/jobs")
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
+    except Exception as exc:
+        cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+        code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+        if code in (401, 403):
             return {"status": "token_wrong", "node_id": node_id,
-                    "fingerprint": fingerprint or "",
-                    "detail": "daemon token rejected — check NODEB_TOKEN or daemon.token"}
+                    "fingerprint": fingerprint or "", "error_category": "auth",
+                    "detail": "daemon access rejected — check local authorization"}
+        if isinstance(cause, ConnectionRefusedError):
+            category = "refused"
+        elif isinstance(cause, TimeoutError) or code in (408, 504):
+            category = "timeout"
+        else:
+            category = "other"
         return {"status": "not_connected", "node_id": node_id,
-                "fingerprint": fingerprint or "",
-                "detail": "daemon down or refused"}
-    except Exception:  # noqa: BLE001 - any failure = not connected
-        return {"status": "not_connected", "node_id": node_id,
-                "fingerprint": fingerprint or "",
-                "detail": "daemon down"}
+                "fingerprint": fingerprint or "", "error_category": category,
+                "detail": "daemon down or unavailable (" + category + ")"}
     if not isinstance(wallet, dict):
         return {"status": "not_connected", "node_id": node_id,
                 "fingerprint": fingerprint or ""}

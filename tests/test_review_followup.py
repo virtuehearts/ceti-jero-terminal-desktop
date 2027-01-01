@@ -60,3 +60,15 @@ class FollowUp(unittest.TestCase):
                 self.assertIs(bridge.proc, proc)
                 proc.poll.return_value = 0
                 self.assertFalse(getattr(bridge, method)()["running"])
+
+    def test_panel_categories_are_safe(self):
+        from urllib.error import URLError, HTTPError
+        from node.nodeb_panel import panel_state
+        for error, category in [(URLError(ConnectionRefusedError("private")), "refused"),
+                                (TimeoutError("private"), "timeout"),
+                                (HTTPError("private", 403, "private", {}, None), "auth"),
+                                (ValueError("private"), "other")]:
+            with self.subTest(category=category):
+                state = panel_state("present", "fixture", environ={}, fetcher=Mock(side_effect=error))
+                self.assertEqual(state["error_category"], category)
+                self.assertNotIn("private", str(state))
