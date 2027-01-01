@@ -117,3 +117,16 @@ class FollowUp(unittest.TestCase):
                                        fromMe=True, text="kill " + job["envelope_hash"][:16]))
         self.assertIn("does not stop", reply["text"])
         self.assertEqual(self.bus.decisions()[0]["verdict"], "reject")
+
+    def test_issue_4(self):
+        from node import envelope
+        from node.dispatch import DispatchRefused
+        self.fixture()
+        job = envelope.make_envelope(self.actor, "research", {"topic": "fixture"}, cost={"minutes": 1})
+        self.bus.put_proposal(job)
+        self.bus.put_result(envelope.make_result(self.actor, job, "done", "preview", {"dry_run": True}))
+        handler = Mock(return_value={})
+        self.dispatch.run("research", {}, {}, handler, envelope=job)
+        with self.assertRaises(DispatchRefused):
+            self.dispatch.run("research", {}, {}, handler, envelope=job)
+        handler.assert_called_once()

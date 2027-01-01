@@ -63,7 +63,10 @@ class SignedDispatch:
                     "envelope invalid: " + "; ".join(problems))
         if envelope["job_type"] != job_type:
             raise DispatchRefused("Handler kind does not match signed proposal")
-        existing = self.transport.result_for(envelope["envelope_hash"])
+        existing = next((r for r in self.transport.results()
+                         if r.get("envelope_hash") == envelope["envelope_hash"]
+                         and r.get("status") in ("done", "failed", "rejected")
+                         and not (r.get("detail") or {}).get("dry_run")), None)
         if existing and existing.get("status") in ("done", "failed",
                                                    "rejected"):
             raise DispatchRefused(
@@ -123,7 +126,10 @@ class SignedDispatch:
         # Inside the claim fence, re-check what could have landed
         # between the approval scan and the claim (Neon trust-core):
         # a trusted veto or terminal result now wins, recorded.
-        existing = self.transport.result_for(envelope["envelope_hash"])
+        existing = next((r for r in self.transport.results()
+                         if r.get("envelope_hash") == envelope["envelope_hash"]
+                         and r.get("status") in ("done", "failed", "rejected")
+                         and not (r.get("detail") or {}).get("dry_run")), None)
         if existing and existing.get("status") in ("done", "failed",
                                                    "rejected"):
             raise DispatchRefused(
