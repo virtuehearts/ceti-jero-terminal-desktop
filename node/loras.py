@@ -79,13 +79,18 @@ def lora_status(root, name="jtpixel-style"):
                          f"({dl.get('route', 'see manifest')}), "
                          f"sha256 {str(lora.get('sha256'))[:12]}…",
                 "lora": lora}
-    actual = sha256_file(gguf)
+    try:
+        actual = sha256_file(gguf)
+        size = gguf.stat().st_size
+    except OSError as exc:
+        return {"name": name, "status": "unreadable",
+                "label": f"{name}: check GGUF file and permissions ({type(exc).__name__})"}
     if actual != lora["sha256"]:
         return {"name": name, "status": "hash-mismatch",
                 "label": f"{lora['label']}: HASH MISMATCH — do not ship",
                 "lora": lora, "actual_sha256": actual}
     return {"name": name, "status": "ready", "trigger": lora["trigger"],
-            "sha256": actual, "size_bytes": gguf.stat().st_size,
+            "sha256": actual, "size_bytes": size,
             "label": f"{lora['label']}: ready · sha256 {actual[:12]}…",
             "lora": lora, "path": str(gguf)}
 
