@@ -2,6 +2,8 @@ name: Desktop offline tests
 on:
   pull_request:
     branches: [main, "astra/thinking-loop"]
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
