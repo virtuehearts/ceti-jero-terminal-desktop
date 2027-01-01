@@ -223,8 +223,11 @@ class WhatsAppControl:
                                f"{intent['when']} {intent['goal']}")
         if cmd in ("approve", "reject", "kill"):
             verdict = "approve" if cmd == "approve" else "reject"
-            return self._decide(sender, intent["hash"], verdict,
-                                intent.get("reason", ""), confirm=False)
+            reply = self._decide(sender, intent["hash"], verdict,
+                                 intent.get("reason", ""), confirm=False)
+            if cmd == "kill":
+                reply += " This requests rejection only. It does not stop running work."
+            return reply
         if cmd == "confirm":
             return self._confirm(sender, intent["hash"])
         if cmd == "gallery":
@@ -584,6 +587,7 @@ class WhatsAppControl:
                     f"({self.identity.node_id}) is trusted as {role}, "
                     f"which does not cover {tier} tier. Fail closed.")
         self.transport.put_decision(decision)
-        return (f"{verdict}d {envelope['job_type']} "
+        action = "approved" if verdict == "approve" else "rejected"
+        return (f"{action} {envelope['job_type']} "
                 f"{envelope['envelope_hash'][:16]}… as {role}, signed "
                 f"decision {decision['decision_hash'][:16]}…")

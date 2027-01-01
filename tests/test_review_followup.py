@@ -107,3 +107,13 @@ class FollowUp(unittest.TestCase):
         self.assertIn("local owner review", reply)
         self.assertNotIn("approve ", reply)
         self.assertFalse(self.bus.decisions())
+
+    def test_issue_3(self):
+        from node import envelope
+        self.fixture()
+        job = envelope.make_envelope(self.actor, "research", {"topic": "fixture"})
+        self.bus.put_proposal(job)
+        reply = self.phone.handle(dict(id="event", remoteJid="10001@s.whatsapp.net",
+                                       fromMe=True, text="kill " + job["envelope_hash"][:16]))
+        self.assertIn("does not stop", reply["text"])
+        self.assertEqual(self.bus.decisions()[0]["verdict"], "reject")
