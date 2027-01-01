@@ -64,20 +64,25 @@ def preflight(stamp):
     return issues
 
 
+def _gpu_name():
+    if os.name != "nt":
+        return None
+    return subprocess.check_output(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+         "(Get-CimInstance Win32_VideoController).Name -join ', '"],
+        timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
+
+
 def environment(folder):
     import platform
     import shutil
     import psutil
-    gpu = None
-    if os.name == "nt":
-        try:
-            gpu = subprocess.check_output(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                 "(Get-CimInstance Win32_VideoController).Name -join ', '"],
-                timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return dict(os=platform.platform(), python=platform.python_version(), gpu=gpu,
+    try:
+        gpu = _gpu_name()
+        gpu_error = None if gpu else ("empty" if os.name == "nt" else "unsupported")
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        gpu, gpu_error = None, type(exc).__name__
+    return dict(gpu_error=gpu_error, os=platform.platform(), python=platform.python_version(), gpu=gpu,
                 disk_free=shutil.disk_usage(folder).free, ram_free=psutil.virtual_memory().available,
                 webview2=None, model=None, loopback=None)
 
