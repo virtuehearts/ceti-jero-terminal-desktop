@@ -166,3 +166,13 @@ class FollowUp(unittest.TestCase):
             bridge = wa_bridge.WhatsAppBridge(tmp, node="fixture", popen=launch)
             self.assertIn("Install WhatsApp.cmd", bridge.start()["error"])
             launch.assert_not_called()
+
+    def test_issue_9(self):
+        from node.voice import VoiceQueue
+        q = VoiceQueue(synthesize=lambda text: None)
+        q.enqueue("briefing", kind="system")
+        reply = q.enqueue("fixture", kind="reply", message_id="first")
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            q.speak_next(kind="reply", seq=reply["seq"], message_id="first")
+        self.assertEqual(q.history[-1]["state"], "failed")
+        self.assertEqual(q.take()["text"], "briefing")
