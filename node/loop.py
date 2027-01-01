@@ -18,6 +18,7 @@ notify. Single-instance guard prevents two loops in one process;
 the desktop/worker single-instance lock covers cross-process.
 """
 
+import logging
 import json
 import threading
 import time
@@ -203,7 +204,7 @@ class MemoryWriter:
                 self.embed(line)
                 return "embedded"
             except Exception:
-                pass  # fall through to queue, honest either way
+                logging.getLogger(__name__).warning("Embedding failed. Queuing for later.")
         queue = self.root / "node-state" / "embed-queue.jsonl"
         queue.parent.mkdir(parents=True, exist_ok=True)
         with queue.open("a", encoding="utf-8") as fh:

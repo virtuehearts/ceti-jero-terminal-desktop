@@ -59,7 +59,12 @@ class WhatsAppBridge:
     def _load_state(self):
         try:
             data = json.loads(self.state_path.read_text("utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("paired_number", ""), str):
+                raise ValueError()
+        except FileNotFoundError:
+            return
         except (OSError, ValueError):
+            self.last_error = "Saved pairing state unavailable. Check storage."
             return
         self.paired_number = data.get("paired_number", "")
         self.last_message_at = data.get("last_message_at")
@@ -173,7 +178,7 @@ class WhatsAppBridge:
                 self.proc.stdin.flush()
                 return True
             except (OSError, ValueError):
-                pass
+                self.last_error = "Bridge write failed. Check the connection."
         return False
 
     def _reader(self):

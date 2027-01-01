@@ -10,6 +10,7 @@ labelled as such — vectors are never fabricated. A deterministic
 hashing embedder exists ONLY for tests/fixtures and is labelled
 fixture wherever it is used.
 """
+import logging
 import hashlib, json, math, os, re, sqlite3, time, urllib.request
 from contextlib import closing
 from pathlib import Path
@@ -219,7 +220,9 @@ def hybrid_recall(root, query, limit=8, embedder=None):
         try:
             hits = ms.search(query, limit=limit)
         except Exception:
-            hits = []
+            logging.getLogger(__name__).warning("Keyword memory unavailable")
+            return {"mode": "fts-fallback", "label": "Vector and keyword recall unavailable",
+                    "matches": [], "vector_status": vm.status()}
         return {"mode": "fts-fallback",
-                "label": f"vector unavailable ({str(exc)[:120]}) — keyword recall",
+                "label": f"vector unavailable ({type(exc).__name__}) — keyword recall",
                 "matches": hits, "vector_status": vm.status()}

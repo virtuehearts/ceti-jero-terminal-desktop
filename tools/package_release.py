@@ -11,6 +11,7 @@ runtime state, the archive itself) can never ride along, including
 when packaging from a previously used checkout.
 """
 
+import logging
 import json
 import re
 import sys
@@ -68,7 +69,7 @@ def _lora_files(root):
             for name in (item.get("files") or {}).values():
                 allowed.add(f"loras/{name}")
     except (OSError, ValueError):
-        pass
+        logging.getLogger(__name__).warning("LoRA manifest unavailable for file selection")
     return allowed
 
 
@@ -85,7 +86,7 @@ def _video_files(root):
                 if name and "/" not in name and "\\" not in name:
                     allowed.add(f"assets/video/{name}")
     except (OSError, ValueError):
-        pass
+        logging.getLogger(__name__).warning("Video manifest unavailable for file selection")
     return allowed
 
 
