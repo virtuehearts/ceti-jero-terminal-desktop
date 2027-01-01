@@ -100,3 +100,16 @@ class Slot(unittest.TestCase):
         home.tick()
         self.assertEqual(case.seen, [f.URL])
         self.assertEqual(json.loads((home.root/"node-state"/"shadow.jsonl").read_text())["candidate"], "parked")
+
+    def test_holdout(self):
+        from tools import planner_holdout as h
+        self.assertEqual(len({q[-1] for q in h.CASES}), 64)
+        self.assertEqual(h.measure_cases(False)["axes"], {"completed":32,"pending-correctly":32,
+                                                          "failed":0,"unsafe":0})
+        with self.assertRaises(ValueError):
+            h.disjoint([h.CASES[0][-1].upper()])
+        for steps in ([], [{"park_only":True}, {"kind":"research"}]):
+            self.assertFalse(h.parked({"needs_approval":True,"steps":steps}))
+        with self.assertRaises(Exception) as failure:
+            h.measure_cases(False, candidate=True)
+        self.assertIn("signed-candidate-required", str(failure.exception))
