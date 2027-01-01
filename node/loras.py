@@ -30,12 +30,22 @@ def load_manifest(root):
 
 
 def validate_manifest(data):
-    if data.get("schema") != MANIFEST_SCHEMA:
+    if not isinstance(data, dict) or data.get("schema") != MANIFEST_SCHEMA:
         raise ValueError("unknown LoRA manifest schema")
     loras = data.get("loras")
     if not isinstance(loras, list) or not loras:
         raise ValueError("manifest has no loras")
     for lora in loras:
+        if not isinstance(lora, dict) or not isinstance(lora.get("files"), dict):
+            raise ValueError("invalid LoRA manifest entry")
+        filename = lora["files"].get("gguf")
+        if (not isinstance(filename, str) or not filename.lower().endswith(".gguf")
+                or any(ch in filename for ch in ("/", "\\", ":", "\0"))
+                or not isinstance(lora.get("label"), str)):
+            raise ValueError("invalid LoRA file or label")
+        if lora.get("status") == "ready" and (type(lora.get("size_bytes")) is not int
+                                               or lora["size_bytes"] < 1):
+            raise ValueError("missing LoRA size")
         for key in REQUIRED:
             if not lora.get(key):
                 raise ValueError(f"lora missing {key}: {lora.get('name')}")
@@ -175,7 +185,10 @@ def package_check(root):
     Raises with a plain message when anything is missing — a release
     without its LoRA does not ship silently.
     """
-    manifest = load_manifest(root)
+    try:
+        manifest = load_manifest(root)
+    except (ValueError, OSError) as exc:
+        raise ValueError("release blocked: check loras/manifest.json and permissions") from exc
     checked = []
     for lora in manifest["loras"]:
         status = lora_status(root, lora["name"])

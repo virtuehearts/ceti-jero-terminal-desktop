@@ -164,6 +164,9 @@ def main(argv=None):
         ROOT.parent / "CETI-Jero-Terminal-release.zip")
     try:
         checked, path = package(ROOT, out)
+    except OSError as exc:
+        print(f"Release blocked ({type(exc).__name__}). Check source and output permissions.", file=sys.stderr)
+        return 1
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1

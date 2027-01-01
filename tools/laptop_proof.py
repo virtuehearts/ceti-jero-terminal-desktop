@@ -53,6 +53,8 @@ def preflight(stamp):
             connection.close()
     except Exception:
         issues.append("Enable matching signed local routes in Home and start the selected model on loopback.")
+    if issues:
+        return issues
     try:
         from app import _voice_command
         subprocess.run(_voice_command(), input=b"", capture_output=True, check=True, timeout=120,
@@ -310,6 +312,15 @@ def main():
             print(f"Invalid proof suite: {error}", file=sys.stderr)
             return 1
     mode = "real" if args.real else "fixture"
+    try:
+        return start_suite(args, mode)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"Cannot complete proof ({type(exc).__name__}). Check the proof folder, free space and permissions.",
+              file=sys.stderr)
+        return 1
+
+
+def start_suite(args, mode):
     directory = args.out.resolve()/(mode+"-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     directory.mkdir(parents=True)
     print(directory, flush=True)
