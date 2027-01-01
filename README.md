@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.59
++ Android lite branch · darknet.ca Labs · packaged v0.11.60
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,7 +131,7 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.59** (2026-12-31) — PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
+**Latest packaged release: v0.11.60** (2026-12-31) — fully animated HUD: loops for all nine presence states (16-set manifest), PR #54 loader isolation/state map/frame-diff tests/reduce-motion; on PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
 local planner (opt-in, loopback-only, deterministic gates),
 PR #41 local chat brain (opt-in, streaming, recall, Home
 review), PR #42 bounded thinking loop (draft + strict
@@ -168,12 +168,12 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.59.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.60.zip -Algorithm SHA256).Hash`
 must equal
 `d7537b6140a7c13f952cb2ffd171f97d61a50c714ee2d3660405580b80d691a3`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1NfMC7XiH-2qasZUK-Uu2syxSDYSBBhLD/view?usp=drivesdk)
 (126,791,512 bytes). Google Drive
-may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 8-loop emotion pack inside
+may show a large-file notice — click *Download anyway*. JT pixel LoRA and the 16-set animated HUD loop pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
@@ -195,7 +195,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.59 packaged** — command center first (jobs
+Main is **0.11.60 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //

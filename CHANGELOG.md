@@ -1,3 +1,15 @@
+## 0.11.60 (2026-12-31) — fully animated HUD (PR #54, Jero 2026-12-31)
+
+All nine presence states animated: 8 new transparent VP9 loops
+(checking, parked, error, alert full-body, empty, offline,
+curious/pleased heads), 16-set manifest hash-verified. PR #54
+(Astra): per-set loader isolation, unified state vocabulary,
+Chromium frame-diff tests per state, persisted reduce-motion,
+each clip embedded once (page 3,136,250 bytes, guard
+unchanged), VP9 transparency + decoder-failure isolation.
+Genesis parity 18/15/0/0. Laptop proof still owed: real 9B,
+RTX 3060, PocketTTS, native Windows/WebView2 VP9 playback.
+
 ## 0.11.59 (2026-12-31) — laptop-proof harness + chat polish (PR #52–#53, Jero 2026-12-31)
 
 PR #52 (Astra): one-click laptop-proof harness

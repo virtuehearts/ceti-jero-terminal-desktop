@@ -88,6 +88,7 @@ class Desktop(unittest.TestCase):
             messages={},
             memory="CETI",
             autoRun=True,
+            reduceHud=False,
             theme="dec",
             scratch="",
             language="python",
