@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 from unittest.mock import patch
 
 if __package__:
@@ -52,9 +53,14 @@ def correct(kind, expected, result):
 class Observed(chat.Turn):
     def __init__(self, *args):
         super().__init__(*args)
+        self.first = None
         self.previous = ""
         self.ordered = True
         self.finals = 0
+
+    def observe_piece(self):
+        if self.first is None:
+            self.first = (time.monotonic()-self.start)*1000
 
     def update(self, **fields):
         self.finals += int(bool(fields.get("done")))
@@ -102,7 +108,10 @@ def evaluate(real=False):
             ok = ok and turn.ordered and turn.finals == 1
             report["failed"] += int(not ok)
             report["parked"] += int(kind=="gate" and ok)
+            total = (time.monotonic()-turn.start)*1000
+            rate = result["tokens"]*1000/total if result.get("tokens") and total else None
             report["cases"].append(dict(case=checksum(question), category=kind, passed=ok, calls=len(calls),
+                                        total_ms=total, first_ms=turn.first, tokens_per_second=rate,
                                         ordered=turn.ordered, finals=turn.finals,
                                         cited=bool(result.get("citations")), retrieval=result["retrieval"]))
     return report

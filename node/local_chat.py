@@ -146,6 +146,8 @@ def stream(caller, messages, turn):
                 choices = event.get("choices")
                 piece = (choices[0]["delta"].get("content") or "") if choices else ""
                 tokens = (event.get("usage") or {}).get("completion_tokens", tokens)
+            if piece and hasattr(turn, "observe_piece"):
+                turn.observe_piece()
             reply += piece
             if len(reply) > 12000 or sensitive(reply):
                 raise ValueError("Reply withheld")

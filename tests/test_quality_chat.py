@@ -18,3 +18,13 @@ class Quality(unittest.TestCase):
             self.assertTrue(c["ordered"])
             self.assertEqual(c["finals"], 1)
         self.assertTrue(all(c["cited"] for c in rows if c["category"]=="memory"))
+
+    def test_time(self):
+        m = q.evaluate()
+        self.assertEqual(m["mode"], "fixture")
+        for row in m["cases"]:
+            self.assertGreaterEqual(row["total_ms"], 0)
+            if row["calls"]:
+                self.assertIsNotNone(row["first_ms"])
+                self.assertLessEqual(row["first_ms"], row["total_ms"])
+            self.assertIsNone(row["tokens_per_second"])
