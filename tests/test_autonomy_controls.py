@@ -456,7 +456,21 @@ class ControlsTest(unittest.TestCase):
         w.review(wid, t, "accept")
         self.assertEqual(w.status()["task"]["state"], "done")
 
+    def test_lost_late_result_visible_after_restart(self):
+        from node.mya_home import _plain_reason
+        with patch.object(self.a, "_save_journal", side_effect=OSError("private")):
+            self._late_worker()
+        task = self.restart().status()["task"]
+        self.assertEqual(task["state"], "review")
+        self.assertIn("Late result unavailable", _plain_reason(task))
+        self.assertNotIn("private", _plain_reason(task))
+
     def test_cancellation_timeout_parks(self):
+        tid = self._late_worker()
+        self.assertIsNotNone(self.a._load_journal(f"{tid}:0:1"))
+        self.assertNotEqual(self.task()["state"], "done")
+
+    def _late_worker(self):
         tid = self.a.queue("research", [step(), step("render")])
         release = threading.Event()
         cancelled = threading.Event()
@@ -486,8 +500,7 @@ class ControlsTest(unittest.TestCase):
             if worker:
                 worker[0].join(30)
                 self.assertFalse(worker[0].is_alive(), "late result did not finish")
-        self.assertIsNotNone(self.a._load_journal(f"{tid}:0:1"))
-        self.assertNotEqual(self.task()["state"], "done")
+        return tid
 
     def test_missing_costs_are_labelled_and_do_not_bypass_zero_caps(self):
         for cap in ("max_minutes", "max_sim_sats", "max_tool_calls", "max_tokens"):
