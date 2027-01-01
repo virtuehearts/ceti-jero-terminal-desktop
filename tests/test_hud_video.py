@@ -106,6 +106,22 @@ class VideoLoaderTests(unittest.TestCase):
         with self.assertLogs(vid.LOG, "WARNING"):
             self.assertEqual(vid.load(self.root), {})
 
+    def test_missing_set_isolated(self):
+        self.write()
+        missing = dict(target="heads", expression="neutral",
+                       clips={"loop": {"path": "heads-neutral-loop.webm"}})
+        (self.folder / "manifest.json").write_text(json.dumps(
+            dict(version=1, sets=[missing, self.item])))
+        with self.assertLogs(vid.LOG, "WARNING"):
+            self.assertEqual(set(vid.load(self.root)), {"portrait/standing"})
+
+    def test_no_orphans(self):
+        folder = ROOT / "assets/video"
+        sets = json.loads((folder / "manifest.json").read_text("utf8"))["sets"]
+        self.assertEqual({spec["path"] for item in sets for spec in item["clips"].values()},
+                         {p.name for p in folder.iterdir() if p.suffix.lower().lstrip(".") in vid.MIME})
+        self.assertEqual(len(vid.load(ROOT)), len(sets))
+
     def test_shipped_pack_sixteen_loops(self):
         pack = vid.load(ROOT)
         self.assertEqual(set(pack), {
