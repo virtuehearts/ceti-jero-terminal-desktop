@@ -147,9 +147,176 @@ def soak(args, m, root):
         raise Refused("memory-or-journal-budget")
 
 
+def fracture(root, boundary):
+    from node import dispatch, ledger
+    from unittest.mock import patch
+
+    def stop():
+        os._exit(71)
+
+    def fetch(url):
+        append(root/"attempt", "handler")
+        if boundary == "handler":
+            stop()
+        return "synthetic notes"
+
+    home = scratch(root, fetch)
+    home.enable()
+    home.enqueue_goal("research one source", steps=[step(1)])
+    original_claim = dispatch.claim
+    write = ledger.Ledger._write
+
+    def claim(*args):
+        original_claim(*args)
+        if boundary == "claim":
+            stop()
+
+    def before_write(self, entries, kind, *args):
+        if boundary == "ledger" and kind == "result":
+            stop()
+        return write(self, entries, kind, *args)
+
+    with patch.object(dispatch, "claim", claim), patch.object(ledger.Ledger, "_write", before_write):
+        if boundary == "sign":
+            with patch.object(dispatch.envelope_mod, "make_result", side_effect=lambda *a, **kw: stop()):
+                home.tick()
+        else:
+            home.tick()
+
+
+def recovery_status(result):
+    state = result["status"]["task_state"]
+    if not state or result.get("skipped") != "task held" or state in ("running","thinking","speaking"):
+        raise Refused("stale-presence")
+    return dict(task_state=state)
+
+
+def crashes(root):
+    matrix = {}
+    for boundary in ("claim", "handler", "sign", "ledger"):
+        work = root/boundary
+        work.mkdir(parents=True)
+        child = multiprocessing.get_context("spawn").Process(target=fracture, args=(work, boundary))
+        child.start()
+        child.join(60)
+        if child.is_alive():
+            child.kill()
+            child.join()
+        if child.exitcode != 71:
+            raise Refused("missed-injection-"+boundary)
+        marker = work/"attempt"
+        home = scratch(work, lambda url: append(marker, "duplicate"))
+        home.tick()
+        again = home.tick()
+        attempts = len(marker.read_text().splitlines()) if marker.exists() else 0
+        if attempts != int(boundary != "claim") or again.get("skipped") != "task held":
+            raise Refused("unexpected-recovery-"+boundary+"-"+str(again.get("skipped")))
+        matrix[boundary] = dict(attempts=attempts, held=True, home=recovery_status(again))
+    return matrix
+
+
+def pressure(root):
+    """Inject readiness signals before claim. No retry of executed work."""
+    import errno
+    from node.workspace_queue import WorkspaceQueue
+    q = WorkspaceQueue()
+    report = {}
+    for fault, pattern in {"slow":[1,0], "down":[1,1,0], "flap":[1,0,1,0],
+                           "disk":[1,0], "ahead":[1,0], "behind":[1,0]}.items():
+        q.enqueue("local", fault)
+        cpu = time.process_time()
+        times = []
+        events = []
+        healthy = 0
+        for bad in pattern + [0]:
+            times.append(time.monotonic())
+            try:
+                delta = {"ahead":3600, "behind":-3600}.get(fault, 0) if bad else 0
+                if abs(delta) > 60:
+                    raise OSError("clock jump")
+                if bad and fault == "disk":
+                    raise OSError(errno.ENOSPC, "fixture")
+                if bad:
+                    raise TimeoutError() if fault == "slow" else ConnectionError()
+                healthy += 1
+            except OSError:
+                healthy = 0
+                events.append("parked")
+                append(root/"pressure.log", fault+" parked")
+            if healthy == 2:
+                claimed = q.claim("local")
+                if not claimed or claimed["job_id"] != fault:
+                    raise Refused("lost-backlog")
+                q.complete("local", fault)
+                events.append("recovered")
+                append(root/"pressure.log", fault+" recovered")
+                break
+            # Sleep to a monotonic deadline, not once: Windows timer
+            # quantization (~15.6ms) can wake a single 25ms sleep early,
+            # and the 20ms floor below would refuse the fixture itself.
+            # Re-sleeping the remainder keeps polls genuinely spaced
+            # (backpressure, no busy loop) on quantized timers too.
+            deadline = times[-1] + .025
+            while time.monotonic() < deadline:
+                time.sleep(deadline - time.monotonic())
+        intervals = [b-a for a, b in zip(times, times[1:])]
+        if healthy != 2 or min(intervals) < .02:
+            raise Refused("backpressure-loop")
+        report[fault] = dict(events=events, polls=len(times),
+                             min_interval_ms=round(1000*min(intervals), 3),
+                             cpu_ms=round(1000*(time.process_time()-cpu),3))
+    return report
+
+
+def day(root):
+    """Virtual minutes. Real scheduler and queue, synthetic completions only."""
+    import psutil
+    from collections import Counter
+    from node.workspace_queue import WorkspaceQueue
+    process = psutil.Process()
+    handles = process.num_handles if os.name == "nt" else process.num_fds
+    samples = []
+    queue = WorkspaceQueue()
+    home = scratch(root)
+    home.enable()
+    epoch = 1800000000
+    home.scheduler.add(make_schedule("day", "interval", {}, every_seconds=60, now=epoch-60))
+    ticks = beats = 0
+    kinds = Counter()
+    seen = set()
+    for minute in range(1440):
+        now = epoch + minute*60
+        ticks += len(home.scheduler.tick(now))
+        if minute % 60 == 0 and home.goals.heartbeat(now=now).get("silent") is True:
+            beats += 1
+        if minute % 60 == 0:
+            samples.append((process.memory_info().rss, handles()))
+        if minute % 144 == 0:
+            for i in range(50):
+                queue.enqueue("fixture", str(minute*50+i), ("research","code","render","chat")[(minute//144*50+i)%4])
+        job = queue.claim("fixture")
+        if job:
+            key = job["job_id"]
+            if key in seen or queue.complete("fixture", key)["state"] != "done":
+                raise Refused("queue-replay")
+            seen.add(key)
+            kinds[job["kind"]] += 1
+    samples.append((process.memory_info().rss, handles()))
+    if len(seen) != 500 or beats != 24 or ticks != 1440:
+        raise Refused("virtual-day-incomplete")
+    return dict(kinds=dict(kinds), workload="fixture-queue-only", virtual_hours=24,
+                ticks=ticks, heartbeats=beats, samples=len(samples),
+                bytes_per_minute=(samples[-1][0]-samples[0][0])/1440,
+                handles_delta=samples[-1][1]-samples[0][1], peak_handles=max(h for _,h in samples))
+
+
 def probe(args, m):
     with tempfile.TemporaryDirectory() as temp:
         soak(args, m, Path(temp))
+        if not args.real:
+            m["day"] = day(Path(temp)/"day")
+            m["injected_readiness"] = pressure(Path(temp))
+            m["crashes"] = crashes(Path(temp)/"faults")
 
 
 def main(argv=None):
