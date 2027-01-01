@@ -94,3 +94,19 @@ error codes or exception classes go into failures.
 
 For a local fixture smoke run use Python 3.12 with the desktop requirements,
 Pillow and psutil, then run `python tools/laptop_proof.py` from the source root.
+
+### Checked suite runs
+
+Run tools\Laptop-Proof.cmd after desktop setup. Install missing dependencies with
+`runtime\env\Scripts\python.exe -m pip install Pillow psutil`. The real preflight
+checks the signed route and advertised model name on loopback and starts the voice
+child offline with empty input. It can warm the OS file cache. The speech latency
+probe uses a new child. Model discovery and voice startup have 5 s and 120 s bounds.
+Create an empty STOP file in the printed run folder to stop between or during probes.
+A new invocation always starts fresh. A hard interruption leaves a non-passing checkpoint.
+
+Use `python tools/laptop_proof.py --verify RUN_DIRECTORY` to check the suite, rebuild
+REPORT.md from JSON and verify image bytes. Share the regenerated report. Keep the
+whole directory to reproduce verification. Checksums detect edits, not authorship.
+Schema 2 requires scored measurements. Optional hardware counters, native runtime
+in fixture mode and unreported token counts remain unknown when unavailable.

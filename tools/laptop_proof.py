@@ -18,6 +18,48 @@ STEPS = (("native", "proof_native_dialog"), ("tts", "proof_tts_residency"),
          ("quality", "proof_live_quality"), ("soak", "proof_soak"), ("parking", "audit_parking"))
 
 
+def dependencies():
+    import importlib.util
+    return [f"Install {package} in the desktop runtime with python -m pip install {package}."
+            for module, package in (("PIL","Pillow"), ("psutil","psutil"))
+            if importlib.util.find_spec(module) is None]
+
+
+def preflight(stamp):
+    import http.client
+    issues = dependencies()
+    if issues:
+        return issues
+    try:
+        if __package__:
+            from .proof_live_quality import routes
+        else:
+            from proof_live_quality import routes
+        caller = routes(True, {})
+        connection = http.client.HTTPConnection("127.0.0.1", caller.port, timeout=5)
+        try:
+            connection.request("GET", "/api/tags" if caller.provider == "ollama" else "/v1/models")
+            response = connection.getresponse()
+            if response.status != 200:
+                raise ValueError()
+            models = json.loads(response.read(1024*1024))
+            if caller.model not in [m.get("name", m.get("id")) for m in
+                                    models.get("models", models.get("data", []))]:
+                raise ValueError()
+            stamp.update(model=caller.model, loopback=True, port=caller.port)
+        finally:
+            connection.close()
+    except Exception:
+        issues.append("Enable matching signed local routes in Home and start the selected model on loopback.")
+    try:
+        from app import _voice_command
+        subprocess.run(_voice_command(), input=b"", capture_output=True, check=True, timeout=120,
+                       env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1"))
+    except Exception:
+        issues.append("Run Install Voice.cmd and cache PocketTTS and Mya-03 before offline proof.")
+    return issues
+
+
 def environment(folder):
     import platform
     import shutil
@@ -70,6 +112,7 @@ def regenerate(folder):
     if row["status"] == "pass" and row["completed"] != [name for name, _ in STEPS]:
         raise ValueError("Incomplete suite")
     lines = [f'# Laptop proof · {row["mode"]} · {row["status"]}', str(row["active"])]
+    lines.extend(row.get("fixes", []))
     lines.append(json.dumps(row["environment"], ensure_ascii=False))
     for name in row["completed"]:
         probe = read(folder, name, row["mode"])
@@ -83,7 +126,13 @@ def suite(folder, mode, seconds):
     if any(p.name != "STOP" for p in folder.iterdir()):
         raise FileExistsError("Use a fresh proof directory")
     record = dict(schema=2, mode=mode, status="running", active=None, completed=[], receipts={})
-    record["environment"] = environment(folder)
+    record["environment"] = {} if dependencies() else environment(folder)
+    issues = preflight(record["environment"]) if mode == "real" else dependencies()
+    if issues:
+        print(*issues, sep="\n")
+        record.update(status="preflight-failed", fixes=issues)
+        checkpoint(folder, record)
+        return record
     for name, script in STEPS:
         record["active"] = name
         checkpoint(folder, record)

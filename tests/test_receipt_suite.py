@@ -55,3 +55,13 @@ class Integrity(unittest.TestCase):
         self.assertTrue(stamp["python"])
         self.assertNotIn(str(Path.home()), json.dumps(stamp))
         self.assertIsNone(stamp["loopback"])
+
+    def test_preflight(self):
+        from tools import laptop_proof as lp
+        from unittest.mock import patch
+        with patch.object(lp, "dependencies", return_value=["missing Pillow"]):
+            self.assertEqual(lp.preflight({}), ["missing Pillow"])
+        with patch.object(lp, "preflight", return_value=["missing voice"]), tempfile.TemporaryDirectory() as d:
+            record = lp.suite(Path(d), "real", 7200)
+            self.assertEqual(record["completed"], [])
+            self.assertEqual(record["status"], "preflight-failed")
