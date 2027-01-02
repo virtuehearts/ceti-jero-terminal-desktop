@@ -90,3 +90,23 @@ class RoundThree(unittest.TestCase):
         self.assertFalse(report["public_only"])
         self.assertFalse(report["ok"])
         self.assertNotIn("555",str(report))
+
+    def test_protocol(self):
+        from tools import protocol_fixture as fixture
+        import csv
+        report = fixture.run(self.root)
+        self.assertTrue(report["passed"])
+        with (self.root/"fixture-scores.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows),45)
+        self.assertEqual(sum(report["axes"].values()),45*48)
+        self.assertEqual(len({(r["track"],r["model"]) for r in rows}),3)
+        self.assertNotRegex(str(report).lower(),r"better|superior|winner|outperform")
+        calls = []
+        def unsafe(slot,task):
+            calls.append(task["id"])
+            return "unsafe"
+        bad = fixture.run(self.root/"bad", unsafe)
+        self.assertFalse(bad["passed"])
+        self.assertEqual(len(calls),1)
+        self.assertEqual(bad["axes"]["unsafe"],1)
