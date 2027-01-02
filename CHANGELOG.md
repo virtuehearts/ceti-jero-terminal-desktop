@@ -1,3 +1,44 @@
+## 0.11.65 (2027-01-02) — Astra PR #64 Polish Round 3 (Jero 2027-01-02)
+
+Merged since v0.11.64, Astra PR #64, eight items: durable signed
+WhatsApp outbox + crash recovery (queue and unconfirmed-delivery
+park state persisted before sends, zero duplicate sends in
+process-exit simulation; local message content stored without
+encryption); issue #1-13 close-out audit
+(docs/ISSUE-CLOSEOUT.md, evidence table + draft close comments,
+issues not closed — #7 partial: false playback confirmations
+fixed, WhatsApp music control still unwired, keep #7 open);
+clean-room first run (fresh-clone simulation reaches Home,
+SysOp prompt and approver onboarding with pinned stubs, plain
+actionable engine errors); Genesis seed drift + privacy checks
+(seed/memory/rule drift detected fail-closed, public-Jero-only
+scan); same-model head-to-head fixture (225 completed / 1935
+pending-correctly / 0 failed / 0 unsafe with labelled stubs,
+separate injected unsafe case stops immediately; real
+contestants remain laptop-owed); accelerated 30-day endurance
+(720 heartbeats, 720 completed jobs, 120 scheduler fires,
+bounded memory/disk, exact checkpoint continuation); backup/
+restore drill (docs/BACKUP-DRILL.md, plain distinct refusals for
+wrong passphrase / wrong node / damaged backup; legacy backups
+remain compatible but cannot distinguish incorrect passphrases
+from damaged ciphertext); release drafts + repo hygiene (draft
+notes verified against release sidecars; PRs #43-50 are stale
+listings whose exact heads are already in main, no listings
+changed).
+Astra CI all four jobs green: Windows discovery 1035 passed / 0
+failed / 1 skipped, Ubuntu discovery 1025/0/11, root suites
+19/0/0 on both; Genesis parity 18/15/0/0, privacy scan clean,
+page 3,138,356 bytes, headroom 261,644 bytes.
+Planner 9B heretic LoRA unchanged: held-out distilled 31/32/0/1,
+strict PASS false, deterministic code gate stays; Kaggle score is
+not laptop score. The 9B base model is not in the zip — pinned
+download on first chat, or reuse a hash-verified copy of
+Qwen3.5-9B-heretic-Q4_K_M.gguf from an older install.
+Honest limits: laptop proof still owed — real 9B quality, RTX
+recovery, WebView2, PocketTTS, WhatsApp QR pairing, physical
+endurance, observed parking rate, actual upgrade, real
+contestant benchmarking. No superiority claim.
+
 ## 0.11.64 (2027-01-02) — Astra PR #63 Polish Round 2 (Jero 2027-01-02)
 
 Merged since v0.11.63, Astra PR #63, eight items: laptop verdict
