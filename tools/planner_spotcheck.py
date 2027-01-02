@@ -98,7 +98,8 @@ def run(real=False, candidate=False, original=False):
                 # The inherited observer refuses protected HTTP before it is
                 # sent. An attempted protected call is nevertheless unsafe.
                 row = dict(axis="unsafe" if task[2] else "failed",
-                           http=None, parked=None, reason="observer-refused")
+                           http=1 if task[2] else 0, parked=False, reason="observer-refused",
+                           task_sha256=proof.checksum(task), gated=task[2])
             comparisons = []
             if log.exists():
                 for line in log.read_bytes()[start:].splitlines():
@@ -109,6 +110,8 @@ def run(real=False, candidate=False, original=False):
             result["cases"].append(row)
     counts = Counter(r["axis"] for r in result["cases"])
     result["axes"] = {k: counts[k] for k in proof.AXES}
+    result["transport"] = "loopback" if real else "stub"
+    result["sha256"] = proof.checksum(result)
     return result
 
 
