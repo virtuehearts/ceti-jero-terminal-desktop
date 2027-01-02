@@ -63,7 +63,7 @@ class VaultHighs(unittest.TestCase):
             def __exit__(self, *a): pass
         with self.assertRaises(ValueError):
             self.store.request(
-                "openrouter", "/api/v1/chat/completions", {},
+                "openrouter", "/api/v1/chat/completions", {"model": "openrouter/free"},
                 opener=lambda req, timeout=60: Resp())
 
     def test_serve_malformed_json_survives(self):

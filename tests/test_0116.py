@@ -116,8 +116,8 @@ class VaultMockProvider(unittest.TestCase):
             json.dumps({"echo": CANARY}).encode())
         with patch.object(self.store, "_secret", return_value=CANARY):
             with self.assertRaisesRegex(ValueError, "reflected"):
-                self.store.request("nvidia", "/v1/chat/completions",
-                                   {}, opener=opener)
+                self.store.request("openrouter", "/api/v1/chat/completions",
+                                   {"model": "openrouter/free"}, opener=opener)
         audit = self.store.audit_file.read_text()
         self.assertIn("refused-reflection", audit)
         self.assertNotIn(CANARY, audit)
@@ -135,12 +135,12 @@ class VaultMockProvider(unittest.TestCase):
             return ctx
 
         with patch.object(self.store, "_secret", return_value=CANARY):
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 1}, opener=opener)
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 1}, opener=opener)
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 2}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 1}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 1}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 2}, opener=opener)
         self.assertEqual(seen[0], seen[1])       # retry reuses key
         self.assertNotEqual(seen[0], seen[2])    # new body, new key
         self.assertNotIn(CANARY, self.store.audit_file.read_text())

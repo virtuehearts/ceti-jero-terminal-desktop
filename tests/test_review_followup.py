@@ -271,3 +271,57 @@ class FollowUp(unittest.TestCase):
         for key, expected in (("completed", 1), ("queued", 1), ("pending", 0)):
             self.assertEqual(beat[key], expected)
             self.assertEqual(beat[key], state[key])
+
+    def test_paid_budget(self):
+        from node.dispatch import DispatchRefused
+        self.fixture()
+        folder = self.bus.root / "runtime" / "vault"
+        folder.mkdir(parents=True)
+        config = folder / "cloud.json"
+        route = dict(provider="nvidia", model="fixture", request_hash="a"*64, max_tokens=4)
+        handler = Mock(return_value=dict(provider="nvidia", model="fixture",
+                                         usage=dict(prompt_tokens=6, completion_tokens=4)))
+        def run():
+            return self.dispatch.run("cloud_inference", route, {"estimated_tokens": 10},
+                                     handler, local_owner=True)
+        # Synthetic fixture prices only, in USD per million tokens.
+        price = dict(verified=True, input=1, output=2)
+        for ceiling, entry in [(None, price), (1, {}), (1, dict(price, verified=False)),
+                               (1, dict(price, input=-1)), (0.000013, price)]:
+            config.write_text(json.dumps(dict(ceiling_usd=ceiling, prices={"nvidia": {"fixture": entry}})))
+            with self.assertRaisesRegex(DispatchRefused, "parked"):
+                run()
+        handler.assert_not_called()
+        config.write_text(json.dumps(dict(ceiling_usd=0.000014, prices={"nvidia": {"fixture": price}})))
+        receipt = run()[2]["detail"]
+        self.assertEqual(receipt["actual_nano_usd"], 14000)
+        with self.assertRaisesRegex(DispatchRefused, "remaining"):
+            run()
+        handler.assert_called_once()
+
+    def test_vault_reservation(self):
+        from node import cloud_budget, envelope
+        from node.vault import VaultStore
+        self.fixture()
+        store = VaultStore(self.bus.root)
+        body = dict(model="fixture", max_tokens=10)
+        route = dict(provider="nvidia", model="fixture", request_hash=envelope.sha256_hex(body),
+                     max_tokens=10)
+        job = envelope.make_envelope(self.actor, "cloud_inference", route,
+                                     cost=dict(estimated_tokens=len(json.dumps(body).encode())+10))
+        fixture = dict(input=1, output=2, verified=True)
+        (store.root / "cloud.json").write_text(json.dumps(
+            dict(ceiling_usd=1, prices={"nvidia": {"fixture": fixture}})))
+        with self.assertRaisesRegex(ValueError, "Missing reservation"):
+            store.request("nvidia", "/v1/chat/completions", body)
+        reservation = cloud_budget.reserve(store.root, job)
+        ref = reservation[0]
+        with self.assertRaisesRegex(ValueError, "Invalid"):
+            store._consume_paid("nvidia", dict(body, max_tokens=11), ref)
+        store._consume_paid("nvidia", body, ref)
+        with self.assertRaisesRegex(ValueError, "consumed"):
+            store._consume_paid("nvidia", body, ref)
+        with self.assertRaises(ValueError):
+            cloud_budget.settle(store.root, reservation, {"usage": {}})
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            cloud_budget.reserve(store.root, job)

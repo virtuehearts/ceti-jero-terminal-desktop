@@ -191,7 +191,7 @@ def signed_dispatch():
     from node.transport import RepoTransport
     identity = load_identity()
     return SignedDispatch(
-        identity, RepoTransport(NODE_ROOT),
+        identity, RepoTransport(NODE_ROOT), cloud_folder=RUN / "vault",
         policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
         ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"))
 
@@ -950,12 +950,13 @@ def cloud_reply(route, model, messages, brief=False):
         client = VaultClient(RUN / "vault")
         try:
             progress("Thinking · " + route)
-            reply = client.request(provider, path, body)
+            reply = client.request(provider, path, body, reservation=envelope["envelope_hash"])
             content = reply["body"]["choices"][0]["message"]["content"]
             if not isinstance(content, str):
                 raise ValueError("Missing provider reply")
             # SignedDispatch persists scalar fields only. Keep chat out of receipts.
-            return dict(provider=provider, model=model, response={"text": content})
+            return dict(provider=provider, model=model, usage=reply["body"].get("usage"),
+                        response={"text": content})
         except Exception:
             raise ValueError("Cloud request failed. Check vault status and provider settings.") from None
         finally:

@@ -92,6 +92,7 @@ node/autonomy_subagents.py
 node/benchmark.py
 node/capabilities.py
 node/cli.py
+node/cloud_budget.py
 node/command_center.py
 node/comparison.py
 node/console.py

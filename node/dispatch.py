@@ -22,7 +22,8 @@ this module owns the trust record, never the work itself.
 """
 
 from . import envelope as envelope_mod
-from . import policy as policy_mod
+from . import policy as policy_mod, cloud_budget
+import sqlite3
 from .recovery import claim, ReviewRequired
 
 
@@ -31,11 +32,12 @@ class DispatchRefused(Exception):
 
 
 class SignedDispatch:
-    def __init__(self, identity, transport, policy=None, ledger=None):
+    def __init__(self, identity, transport, policy=None, ledger=None, cloud_folder=None):
         self.identity = identity
         self.transport = transport
         self.policy = policy or policy_mod.DEFAULT_POLICY
         self.ledger = ledger
+        self.cloud_folder = cloud_folder
 
     def _ledger(self, kind, ref, detail):
         if self.ledger is not None:
@@ -177,7 +179,21 @@ class SignedDispatch:
                 "envelope invalid inside claim fence: "
                 + "; ".join(problems))
         try:
+            reservation = None
+            if job_type == "cloud_inference" and not free:
+                try:
+                    folder = self.cloud_folder or self.transport.root / "runtime" / "vault"
+                    reservation = cloud_budget.reserve(folder, envelope)
+                except ValueError as exc:
+                    raise DispatchRefused(str(exc)) from exc
+                except sqlite3.Error as exc:
+                    raise DispatchRefused("Cloud parked. Check local charge history.") from exc
             detail = handler(envelope) or {}
+            if reservation:
+                try:
+                    cloud_budget.settle(folder, reservation, detail)
+                except (ValueError, sqlite3.Error) as exc:
+                    raise DispatchRefused("Cloud parked. Reconcile provider usage and charge history.") from exc
         except Exception as exc:
             result = envelope_mod.make_result(
                 self.identity, envelope, "failed",

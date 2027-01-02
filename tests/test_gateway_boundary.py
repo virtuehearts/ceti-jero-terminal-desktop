@@ -55,7 +55,8 @@ class Boundaries(unittest.TestCase):
         opener.return_value.__exit__ = Mock(return_value=False)
         with patch.object(store, "_secret", return_value="fixture-canary"):
             with self.assertRaisesRegex(ValueError, "reflected"):
-                store.request("nvidia", "/v1/chat/completions", {}, opener=opener)
+                store.request("openrouter", "/api/v1/chat/completions",
+                              {"model": "openrouter/free"}, opener=opener)
         self.assertNotIn("fixture-canary", store.audit_file.read_text())
 
     def test_network_requires_explicit_opt_in(self):
@@ -82,6 +83,11 @@ class Boundaries(unittest.TestCase):
     def test_native_consent_precedes_signed_paid_request(self):
         bus = RepoTransport(self.root)
         dispatch = SignedDispatch(Identity(196), bus, ledger=Ledger(self.root / "audit.jsonl"))
+        folder = self.root / "runtime" / "vault"
+        folder.mkdir(parents=True, exist_ok=True)
+        fixture = dict(input=1, output=2, verified=True)
+        prices = {provider: {"fixture/model": fixture} for provider in ("nvidia", "amd")}
+        (folder / "cloud.json").write_text(json.dumps(dict(ceiling_usd=1, prices=prices)))
         with patch.object(app, "signed_dispatch", return_value=dispatch), \
                 patch.object(app, "window", create=True) as dialog, \
                 patch("node.vault.VaultClient") as client, patch.object(app, "progress"):
@@ -92,7 +98,8 @@ class Boundaries(unittest.TestCase):
             client.assert_not_called()
             dialog.create_confirmation_dialog.return_value = True
             client.return_value.request.return_value = {
-                "body": {"choices": [{"message": {"content": "ok"}}]}}
+                "body": {"usage": dict(prompt_tokens=3, completion_tokens=1),
+                         "choices": [{"message": {"content": "ok"}}]}}
             self.assertEqual(app.complete(data, []), "ok")
             self.assertEqual([d["role"] for d in bus.decisions()], ["jero"])
             self.assertEqual(len(bus.results()), 1)

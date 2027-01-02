@@ -277,6 +277,9 @@ class Executor:
         tier, reasons = self.check(envelope, decision, now=now)
         handler = handler_override or self.handlers[envelope["job_type"]]
         live = not self.dry_run and handler not in DEFAULT_HANDLERS.values()
+        if (live and envelope["job_type"] == "cloud_inference"
+                and envelope["cost"].get("free_tier") is not True):
+            raise Refused("Paid cloud parked. Use desktop signed dispatch with a dollar ceiling.")
         if handler_override is not None and live \
                 and handler_override not in self.handlers.values():
             raise Refused("handler_override is not a registered handler; "
