@@ -110,3 +110,25 @@ class Polish(unittest.TestCase):
         (src/"node-state/schedules.json").write_text('[{"password":"fixture"}]')
         with self.assertRaises(ValueError):
             export(src, src, self.root/"unsafe", phrase)
+
+    def test_toronto_clock(self):
+        from datetime import datetime
+        from node.scheduler import make_schedule, Scheduler, next_run_after
+        def epoch(s):
+            return int(datetime.fromisoformat("2027-"+s).timestamp())
+        for kind in ("daily","weekly"):
+            for day, wall, utc in (("03-14","02:30","07:30"),("11-07","01:30","05:30")):
+                path = self.root/(kind+day)
+                scheduler = Scheduler(path)
+                fire = epoch(day+"T"+utc+"+00:00")
+                spec = make_schedule("fixture", kind, {}, time_hhmm=wall, dow=6, now=fire-7200)
+                self.assertEqual(spec["next_run"], fire)
+                scheduler.add(spec)
+                self.assertEqual(len(scheduler.tick(fire)), 1)
+                for tick in (fire-1800, fire, fire+3600):
+                    self.assertEqual(Scheduler(path).tick(tick), [])
+                late = fire+22*86400
+                self.assertEqual(len(Scheduler(path).tick(late)), 1)
+                self.assertFalse(Scheduler(path).tick(late))
+                if day=="11-07":
+                    self.assertGreater(next_run_after(spec, fire+2000), fire+3600)
