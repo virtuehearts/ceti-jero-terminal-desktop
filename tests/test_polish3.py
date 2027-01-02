@@ -69,3 +69,24 @@ class RoundThree(unittest.TestCase):
                                 text=True, encoding="utf8", env=env, timeout=60)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn("offline fixture passed",result.stdout)
+
+    def test_seed_drift(self):
+        import shutil
+        from tools import seed_drift as drift
+        for name in drift.PINS:
+            path = self.root/name
+            path.parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT/name, path)
+        self.assertTrue(drift.compare(ROOT, self.root)["ok"])
+        (self.root/"MEMORY.md").unlink()
+        (self.root/"AGENT.md").write_text("changed")
+        (self.root/"MEMORY-extra.md").write_text("fixture")
+        with (self.root/"node/genesis_seed.py").open("a") as f:
+            f.write("# private family phone +1 555 010 0000")
+        report = drift.compare(ROOT,self.root)
+        self.assertEqual(report["removed"],["MEMORY.md"])
+        self.assertIn("AGENT.md", report["changed"])
+        self.assertIn("MEMORY-extra.md", report["added"])
+        self.assertFalse(report["public_only"])
+        self.assertFalse(report["ok"])
+        self.assertNotIn("555",str(report))
