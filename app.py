@@ -2674,9 +2674,14 @@ EMOTION_FILES = frozenset("assets/emotions/" + name + ".webp" for name in
 def desktop_url(directory):
     """Use a disposable file because WebView2 limits NavigateToString to 2 MiB."""
     target = Path(directory).resolve() / "desktop.html"
-    # Resolve only the portrait prefix against the installed assets directory.
-    sprites = (ROOT / "assets/emotions").as_uri() + "/"
-    target.write_bytes(html().replace('"assets/emotions/"', json.dumps(sprites)).encode("utf8"))
+    # Preserve the exact measured document and its relative sprite URLs.
+    (target.parent / "assets/emotions").mkdir(parents=True, exist_ok=True)
+    for rel in EMOTION_FILES:
+        try:
+            shutil.copyfile(ROOT / rel, target.parent / rel)
+        except OSError:
+            continue  # Missing artwork falls back to the existing inline head.
+    target.write_bytes(html().encode("utf8"))
     return target.as_uri()
 
 

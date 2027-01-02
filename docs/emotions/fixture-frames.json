@@ -1,0 +1,98 @@
+{
+  "neutral": [
+    "neutral",
+    40987,
+    0,
+    5684
+  ],
+  "joy": [
+    "joy",
+    41774,
+    0,
+    10748
+  ],
+  "sadness": [
+    "sadness",
+    48008,
+    0,
+    5760
+  ],
+  "anger": [
+    "anger",
+    47627,
+    0,
+    5576
+  ],
+  "surprise": [
+    "surprise",
+    41963,
+    0,
+    5695
+  ],
+  "fear": [
+    "fear",
+    41208,
+    0,
+    21345
+  ],
+  "disgust": [
+    "disgust",
+    48764,
+    0,
+    5765
+  ],
+  "smug": [
+    "smug",
+    47884,
+    0,
+    5600
+  ],
+  "confused": [
+    "confused",
+    41566,
+    0,
+    11410
+  ],
+  "excited": [
+    "excited",
+    41741,
+    0,
+    16389
+  ],
+  "worried": [
+    "worried",
+    41359,
+    0,
+    5699
+  ],
+  "shy": [
+    "shy",
+    47605,
+    0,
+    119
+  ],
+  "tired": [
+    "tired",
+    48599,
+    0,
+    159
+  ],
+  "determined": [
+    "determined",
+    47484,
+    0,
+    128
+  ],
+  "mischievous": [
+    "mischievous",
+    48246,
+    0,
+    131
+  ],
+  "love": [
+    "love",
+    41186,
+    0,
+    7501
+  ]
+}
