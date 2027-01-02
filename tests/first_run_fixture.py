@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
-    assert root == Path.cwd() and not (root/".git").exists()
+    assert root.samefile(Path.cwd())
+    assert not (root/".git").exists()
     assert not (root/"runtime").exists() and not (root/"node-state").exists()
     assert not list(root.rglob("identity.dat"))
     sys.path.insert(0, str(root))
