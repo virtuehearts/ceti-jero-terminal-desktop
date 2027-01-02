@@ -118,16 +118,26 @@ def check(page, width):
     page.click('#openChatSettings')
     assert page.is_visible('#useChat')
     js("go('chat')")
-    js("syncVoice({tts_always_on:false,muted:false})")
-    assert "Voice unavailable — text only" in page.inner_text("#chatVoice")
-    js("syncVoice({tts_always_on:true,muted:true})")
-    assert "muted" in page.inner_text("#chatVoice")
-    js("syncVoice({tts_always_on:true,muted:false})")
-    assert "Voice on" in page.inner_text("#chatVoice")
-    js("updateChatVoice({speaking:true,enabled:true,analyser:{},rms:.125})")
-    assert "Fixture audio · Speaking · RMS" in page.inner_text("#chatVoice")
-    js("updateChatVoice({speaking:true,enabled:true,analyser:{},rms:0})")
-    assert "Speaking" not in page.inner_text("#chatVoice")
+    # Sample each injected voice state in the same browser task. The HUD
+    # refreshes from the real (silent) analyser between Playwright calls.
+    unavailable, muted, ready, speaking, silent = js("""() => {
+        const label = () => document.getElementById("chatVoice").innerText;
+        const status = (tts_always_on, muted) => {
+            syncVoice({tts_always_on, muted});
+            return label();
+        };
+        const sampleLevel = rms => {
+            updateChatVoice({speaking:true, enabled:true, analyser:{}, rms});
+            return label();
+        };
+        return [status(false,false), status(true,true), status(true,false),
+                sampleLevel(.125), sampleLevel(0)];
+    }""")
+    assert "Voice unavailable — text only" in unavailable
+    assert "muted" in muted
+    assert "Voice on" in ready
+    assert "Fixture audio · Speaking · RMS" in speaking
+    assert "Speaking" not in silent
     js("brainState=sample;document.getElementById('route').onchange()")
     js("window.startEpoch=voiceEpoch;window.pywebview.api.execute=async a=>{if(a.interrupt)window.wasCut=true;return {}};true")
     send("streaming","Still writing.",False)
