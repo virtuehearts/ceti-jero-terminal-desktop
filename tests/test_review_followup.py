@@ -258,3 +258,16 @@ class FollowUp(unittest.TestCase):
         self.assertEqual(state["queued"], 1)
         self.assertIn("1 job queued", str(state["briefing"]))
         self.assertNotIn("Queue is clear", str(state["briefing"]))
+
+    def test_expired_completion(self):
+        from node import envelope, harness
+        self.fixture()
+        job = envelope.make_envelope(self.actor, "research", {"topic": "fixture"},
+                                     cost={"minutes": 1}, now=1000)
+        self.bus.put_proposal(job)
+        self.bus.put_result(envelope.make_result(self.actor, job, "done", "ok", now=1001))
+        beat = harness.run_once(self.bus.root, self.actor, self.bus, desktop_queued=1)["heartbeat"]
+        state = self.dashboard()
+        for key, expected in (("completed", 1), ("queued", 1), ("pending", 0)):
+            self.assertEqual(beat[key], expected)
+            self.assertEqual(beat[key], state[key])

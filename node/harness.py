@@ -69,7 +69,8 @@ def job_counts(proposals, decisions, results, node_id, now=None, desktop_queued=
                 terminal[row["envelope_hash"]] = row["status"]
         except (KeyError, ValueError, TypeError, AttributeError):
             continue
-    counts = dict(pending=0, queued=desktop_queued, completed=0)
+    counts = dict(pending=0, queued=desktop_queued,
+                  completed=sum(status == "done" for status in terminal.values()))
     seen = set()
     for job in proposals:
         if not envelope_mod.verify_envelope(job, now=now)[0]:
@@ -79,7 +80,6 @@ def job_counts(proposals, decisions, results, node_id, now=None, desktop_queued=
             continue
         seen.add(ref)
         if ref in terminal:
-            counts["completed"] += int(terminal[ref] == "done")
             continue
         tier, _ = policy_mod.classify(job, policy)
         valid = [d for d in decisions if isinstance(d, dict) and d.get("envelope_hash") == ref
