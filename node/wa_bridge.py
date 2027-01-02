@@ -12,6 +12,8 @@ returns to not_paired and needs a fresh scan.
 """
 
 import json
+from collections import deque
+import uuid
 import subprocess
 import threading
 import time
@@ -52,7 +54,10 @@ class WhatsAppBridge:
         self.last_message_at = None
         self.last_error = ""
         self.limiter = RateLimiter(clock=clock)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._outbound = deque()
+        self._waiting = None
+        self._timer = None
         self.delete_pending = False
         self._load_state()
 
@@ -98,6 +103,8 @@ class WhatsAppBridge:
             "paired_masked": mask_number(self.paired_number)
             if self.paired_number else "",
             "last_message_at": self.last_message_at,
+            "outbound_pending": len(self._outbound),
+            "awaiting_ack": bool(self._waiting),
             "running": bool(self.proc and self.proc.poll() is None),
             "qr": self.qr_payload if self.state == "awaiting_scan" else "",
             "error": self.last_error,
@@ -199,7 +206,7 @@ class WhatsAppBridge:
                 self._save_state()
                 return self.status()
             self.delete_pending = False
-            self.last_error = ""
+            self.last_error = self._discard_pending()
             self.state = "not_paired"
             self.qr_payload = ""
             self.paired_number = ""
@@ -247,14 +254,26 @@ class WhatsAppBridge:
                 self.state = "paired"
                 self.qr_payload = ""
                 me = normalize_number(event.get("me", ""))
+                if not me:
+                    self.state = "disconnected"
+                    self.last_error = "Cannot confirm WhatsApp account. Replies held."
+                    return
+                if self.paired_number and me != self.paired_number:
+                    self.last_error = self._discard_pending()
+                elif not self._waiting:
+                    self.last_error = ""
                 if me:
                     self.paired_number = me
                     self.control.paired_number = me
                 self._save_state()
+                self._flush()
             elif event.get("state") == "close" and self.state == "paired":
                 self.state = "disconnected"
+                if self._waiting:
+                    self.last_error = "Delivery unconfirmed. Holding replies to avoid duplicate sends."
                 self._save_state()
         elif kind == "logged_out":
+            self.last_error = "WhatsApp session expired. Pair again. " + self._discard_pending()
             self.state = "not_paired"
             self.qr_payload = ""
             self.paired_number = ""
@@ -262,9 +281,14 @@ class WhatsAppBridge:
             self._save_state()
         elif kind == "sent":
             self.control.note_sent(event.get("id", ""))
+            if self._waiting and event.get("ref") == self._waiting:
+                self._outbound.popleft()
+                self._waiting = None
+                self.last_error = ""
+                self._flush()
         elif kind == "error":
-            self.last_error = event.get("message", "")
-        elif kind == "message":
+            self.last_error = "WhatsApp bridge error. Check connection and pending replies."
+        elif kind == "message" and self.state == "paired":
             self.last_message_at = int(self.clock())
             self._save_state()
             reply = self.control.handle(event)
@@ -273,20 +297,60 @@ class WhatsAppBridge:
 
     def deliver(self, reply, *, stopped=None):
         """Public: send a reply through limiter + bridge (Neon)."""
-        delay = self.limiter.delay_before_next()
-        if not self.limiter.allow():
-            return  # dropped, counted — never burst
-        if delay > 0:
-            time.sleep(delay)
-        if stopped and stopped():
-            return False
-        if reply.get("image"):
-            return self._send({"cmd": "sendImage", "to": reply["to"],
-                        "path": str(reply["image"]),
-                        "caption": reply.get("text", "")})
-        else:
-            return self._send({"cmd": "send", "to": reply["to"],
-                        "text": reply.get("text", "")})
+        if stopped:
+            delay = self.limiter.delay_before_next()
+            if delay > 0:
+                time.sleep(delay)
+            if stopped():
+                return False
+        with self._lock:
+            if self.state not in ("paired", "disconnected") or not self.paired_number:
+                self.last_error = "WhatsApp unpaired. Reply not queued."
+                return False
+            if len(self._outbound) >= 100:
+                self.last_error = "WhatsApp queue full. Reply not queued."
+                return False
+            cmd = dict(cmd="send", to=reply["to"], text=reply.get("text", ""),
+                       ref=uuid.uuid4().hex)
+            if reply.get("image"):
+                cmd.update(cmd="sendImage", path=str(reply["image"]), caption=cmd.pop("text"))
+            self._outbound.append((cmd, stopped))
+            self._flush()
+            return True
+
+    def _discard_pending(self):
+        count = len(self._outbound)
+        self._outbound.clear()
+        self._waiting = None
+        return f"{count} pending replies cancelled." if count else ""
+
+    def _resume(self):
+        with self._lock:
+            self._timer = None
+            self._flush()
+
+    def _flush(self):
+        # One in flight. Never replay an ambiguous write across a reconnect.
+        if self.state != "paired" or self._waiting or self._timer:
+            return
+        while self._outbound:
+            cmd, stopped = self._outbound[0]
+            if stopped and stopped():
+                self._outbound.popleft()
+                self.last_error = "Notification stopped before delivery."
+                continue
+            delay = self.limiter.delay_before_next()
+            if delay > 0 or not self.limiter.allow():
+                self._timer = threading.Timer(delay or 1.0, self._resume)
+                self._timer.daemon = True
+                self._timer.start()
+                return
+            if self._send(cmd):
+                self._waiting = cmd["ref"]
+            else:
+                self.state = "disconnected"
+                self.last_error = "WhatsApp write failed. Replies held."
+            return
 
     def qr_data_uri(self):
         if not self.qr_payload:

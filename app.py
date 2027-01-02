@@ -262,7 +262,7 @@ def start_mya_home(identity, dispatch, scheduler):
 
 def _loop_whatsapp(text):
     bridge = whatsapp_bridge()
-    if bridge.state != "paired" or not bridge.paired_number:
+    if bridge.state not in ("paired", "disconnected") or not bridge.paired_number:
         return None  # honest not-paired
     if bridge.deliver({"to": bridge.paired_number, "text": text},
                       stopped=lambda: LOOP is None or LOOP.notifier.stopped()):

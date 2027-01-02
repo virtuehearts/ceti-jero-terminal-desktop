@@ -168,3 +168,38 @@ class Polish(unittest.TestCase):
             invoke(good, bad)
         handler.assert_called_once()
         bad.assert_not_called()
+
+    def test_baileys_disconnect(self):
+        from test_051 import FakeProc, JERO, event
+        from node import envelope, policy
+        from node.identity import Identity
+        from node.transport import RepoTransport
+        from node.wa_bridge import WhatsAppBridge
+        from node.wa_control import WhatsAppControl
+        actor = Identity(213)
+        bus = RepoTransport(self.root)
+        rules = policy.load_policy()
+        rules["trusted_approvers"]["jero"] = [actor.node_id]
+        bridge = WhatsAppBridge(self.root, WhatsAppControl(actor, bus, rules))
+        bridge.proc = FakeProc()
+        bridge.limiter.min_gap = 0
+        opened = dict(type="connection", state="open", me=JERO+"@s.whatsapp.net")
+        bridge.handle_event(opened)
+        bridge.handle_event(dict(type="connection", state="close"))
+        for text in ("first","second"):
+            bridge.deliver(dict(to=JERO,text=text))
+        self.assertFalse(bridge.proc.stdin_lines)
+        bridge.handle_event(opened)
+        for i,text in enumerate(("first","second")):
+            self.assertEqual(len(bridge.proc.stdin_lines),i+1)
+            cmd = json.loads(bridge.proc.stdin_lines[i])
+            self.assertEqual(cmd["text"],text)
+            bridge.handle_event(dict(type="sent", id=str(i), ref=cmd["ref"]))
+        self.assertEqual(bridge.status()["outbound_pending"],0)
+        job = envelope.make_envelope(actor,"publish",{"target":"fixture"})
+        bus.put_proposal(job)
+        bridge.handle_event(event("approve "+job["envelope_hash"][:16]))
+        self.assertFalse(bus.decisions())
+        bridge.handle_event({"type":"logged_out"})
+        self.assertEqual(bridge.status()["state"], "not_paired")
+        self.assertIn("expired", bridge.status()["error"])
