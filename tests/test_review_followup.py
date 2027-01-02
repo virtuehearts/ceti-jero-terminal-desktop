@@ -227,3 +227,17 @@ class FollowUp(unittest.TestCase):
                     patch.object(health.metadata, "version", return_value="2.2.6"):
                 with self.assertRaisesRegex(RuntimeError, "Kaggle"):
                     health.check("kaggle")
+
+    def test_delete_then_stop(self):
+        from node.wa_bridge import WhatsAppBridge
+        self.fixture()
+        bridge = WhatsAppBridge(self.bus.root, control=Mock())
+        bridge.session_dir.mkdir(parents=True)
+        with patch("shutil.rmtree", side_effect=PermissionError):
+            warning = bridge.unpair()
+        self.assertIn("Retry unpairing", warning["error"])
+        self.assertEqual(bridge.stop(), warning)
+        bridge = WhatsAppBridge(self.bus.root, control=Mock())
+        self.assertEqual(bridge.start(), warning)
+        self.assertEqual(bridge.unpair()["error"], "")
+        self.assertFalse(bridge.session_dir.exists())
