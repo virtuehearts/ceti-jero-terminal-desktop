@@ -76,3 +76,37 @@ class Polish(unittest.TestCase):
         (new/"README.md").write_text("Latest packaged release: v0.11.63")
         with self.assertRaisesRegex(ValueError, "downgrade"):
             upgrade(old, new, Mock())
+
+    def test_backup(self):
+        from tools.node_backup import export, restore
+        from node.identity import Identity
+        src, dst, archive = (self.root/n for n in ("src","fresh","backup"))
+        actor = self.install(src)
+        from node.recovery import claim, ReviewRequired
+        job = dict(proposer=actor.node_id, nonce="c"*32, envelope_hash="a"*64)
+        claim(src, job)
+        (src/"node-state/whatsapp.json").write_text("fixture-session")
+        (src/"runtime/vault.json").write_text("fixture-credential")
+        phrase = "offline fixture passphrase"
+        export(src, src, archive, phrase)
+        raw = archive.read_bytes()
+        for value in [b"fixture-session", b"fixture-credential", b"identity.dat",
+                      (src/"identity.dat").read_bytes(), phrase.encode()]:
+            self.assertNotIn(value, raw)
+        dst.mkdir()
+        for node, data in [("other", raw), (actor.node_id, raw[:-1]+bytes([raw[-1]^1]))]:
+            archive.write_bytes(data)
+            with self.assertRaises(ValueError):
+                restore(dst, dst, archive, phrase, node)
+            self.assertEqual(list(dst.iterdir()), [])
+        archive.write_bytes(raw)
+        restore(dst, dst, archive, phrase, actor.node_id)
+        self.assertEqual(Identity.load(dst/"identity.dat").node_id, actor.node_id)
+        for name in ("node-state/ledger.jsonl","node-state/schedules.json","node/policy.json"):
+            self.assertEqual((dst/name).read_bytes(), (src/name).read_bytes())
+        self.assertFalse((dst/"node-state/whatsapp.json").exists())
+        with self.assertRaises(ReviewRequired):
+            claim(dst, job)
+        (src/"node-state/schedules.json").write_text('[{"password":"fixture"}]')
+        with self.assertRaises(ValueError):
+            export(src, src, self.root/"unsafe", phrase)
