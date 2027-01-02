@@ -347,3 +347,4 @@ tools/receipt_triage.py
 tools/release-files.txt
 tools/sprite_pack.py
 tools/writing_trial.py
+tools/upgrade_install.py
