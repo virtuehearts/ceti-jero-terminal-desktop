@@ -350,3 +350,5 @@ tools/writing_trial.py
 tools/upgrade_install.py
 tools/node_backup.py
 tools/startup_budget.py
+node/wa_outbox.py
+tests/test_polish3.py

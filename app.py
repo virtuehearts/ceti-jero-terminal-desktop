@@ -165,7 +165,8 @@ def whatsapp_bridge():
         policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
         briefing=briefing, gallery=gallery_latest, set_voice=set_voice,
         pause=set_pause(True), resume=set_pause(False))
-    _WA = WhatsAppBridge(root=ROOT, control=control)
+    _WA = WhatsAppBridge(root=ROOT, control=control,
+                         notice_stopped=lambda: LOOP.notifier.stopped() if LOOP else None)
     return _WA
 def load_identity():
     """Identity with a plain notice instead of a raw traceback (Neon)."""

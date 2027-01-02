@@ -1,0 +1,54 @@
+"""Synthetic offline checks. No live pairing, models or downloads."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class RoundThree(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def test_queue_restart(self):
+        from node.identity import Identity
+        from node.wa_bridge import WhatsAppBridge
+        from node.wa_control import WhatsAppControl
+        from test_051 import FakeProc, JERO
+        def boot():
+            b = WhatsAppBridge(self.root, WhatsAppControl(identity=Identity(314)))
+            b.proc = FakeProc()
+            b.limiter.min_gap = 0
+            b.session_dir.mkdir(parents=True, exist_ok=True)
+            return b
+        opened = dict(type="connection", state="open", me=JERO+"@s.whatsapp.net")
+        b = boot()
+        b.handle_event(opened)
+        b.handle_event(dict(type="connection", state="close"))
+        for msg in ("first", "second"):
+            self.assertTrue(b.deliver(dict(to=JERO, text=msg)))
+        b = boot()
+        self.assertEqual(b.status()["outbound_pending"], 2)
+        b.handle_event(opened)
+        self.assertEqual(len(b.proc.stdin_lines), 1)
+        first = json.loads(b.proc.stdin_lines[0])
+        self.assertEqual(first["text"], "first")
+        b.handle_event(dict(type="sent", ref=first["ref"], id="ack"))
+        self.assertEqual(json.loads(b.proc.stdin_lines[1])["text"], "second")
+        b = boot()
+        b.handle_event(opened)
+        self.assertTrue(b.status()["awaiting_ack"])
+        self.assertIn("unconfirmed", b.status()["error"])
+        self.assertFalse(b.proc.stdin_lines)
+        path = b.outbox.path
+        path.write_bytes(b"broken")
+        b = boot()
+        b.handle_event(opened)
+        self.assertFalse(b.deliver(dict(to=JERO,text="third")))
+        self.assertIn("parked", b.status()["error"])
+        self.assertEqual(path.read_bytes(), b"broken")
+        self.assertFalse(b.proc.stdin_lines)
