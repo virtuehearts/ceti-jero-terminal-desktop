@@ -140,6 +140,8 @@ if __name__ == "__main__":
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
             check(browser, port)
+            from check_emotions import check as check_emotions
+            check_emotions(browser, OUT / "emotions")
             browser.close()
     finally:
         server.shutdown()

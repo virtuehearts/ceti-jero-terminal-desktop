@@ -200,6 +200,13 @@ def serve(html):
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            import app
+            if self.path[1:] in app.EMOTION_FILES:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/webp")
+                self.end_headers()
+                self.wfile.write((app.ROOT / self.path[1:]).read_bytes())
+                return
             if self.path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()
