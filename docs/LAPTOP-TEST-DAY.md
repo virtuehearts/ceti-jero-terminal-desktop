@@ -1,4 +1,4 @@
-# Laptop test day · Astra / Jero · v0.11.65
+# Laptop test day · Astra / Jero · v0.11.66
 
 **First record which build is running.** The v62 download (a9fe0fb) contains the
 9B adapter and schema-1 proof. The newer source (1d3e545 plus this PR) has
@@ -15,7 +15,7 @@ unknown. A still under deliberate reduced motion is expected, not motion proof.
 
 | Time | Do | Expect / failure | Evidence and exact line |
 |---|---|---|---|
-| 0–1 | Launch Start CETI - Jero-terminal.cmd, open Home. Record release and Task Manager GPU/RAM. | Home and head present; no blank page. | Crop Home without identity details; `BUILD=v0.11.65 GPU=RTX3060 VRAM_MB=___ RAM_MB=___ HOME=___` |
+| 0–1 | Launch Start CETI - Jero-terminal.cmd, open Home. Record release and Task Manager GPU/RAM. | Home and head present; no blank page. | Crop Home without identity details; `BUILD=v0.11.66 GPU=RTX3060 VRAM_MB=___ RAM_MB=___ HOME=___` |
 | 1–2 | Check Settings > Reduce HUD motion and Windows animation setting. On Home watch two frames about 1 s apart. Toggle reduce on and back to original. | Frame moves with motion enabled; still with reduce; no doubled head/tiara. | Two cropped frames; `HUD_IDLE=___ REDUCE_STILL=___` |
 | 2–4 | On Home > Local models select llama.cpp and the exact alias served at 127.0.0.1:8080. Planner, Thinking, Chat on. Review & save locally. Enable Planner LoRA only when the installed 9B adapter is verified and the server actually launched with it (see below). | Signed settings saved. Refusal, wrong alias, hash mismatch or no server = fail/unknown. | Local model line and server startup evidence; `ROUTE=llama.cpp ALIAS=___ LORA_HASH=___ SERVER_LORA=___ SIGNED=___` |
 | 4–6 | Chat: "Say hello in one sentence." Then send a longer read-only question, Stop during text, and send again. | Streaming text, reply only once, offline badge if down; Stop retains partial text and next send works. | Cropped badge/details; `CHAT=___ FIRST_MS=___ STOP_RESEND=___ NO_CLOUD=___` |

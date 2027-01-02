@@ -1,3 +1,35 @@
+## 0.11.66 (2027-01-02) — Astra PR #65 HUD emotions (Jero 2027-01-02)
+
+Merged since v0.11.65, Astra PR #65: 16 animated emotions
+(neutral, joy, sadness, anger, surprise, fear, disgust, smug,
+confused, excited, worried, shy, tired, determined,
+mischievous, love) with seamless 6-second sprite loops sliced
+from Jero's supplied sheet (tools/slice_emotions.py,
+assets/emotions/*.webp, assets/emotions.js), action-driven
+binding from job/chat/review/audio signals — real state only,
+never random theatre — blinking, breathing, hair movement and
+per-emotion gestures, neutral transitions, reduced-motion
+stills, hidden-tab pause, real voice-level mouth animation and
+TTS indicator. Existing three-column HUD, full-body stage and
+dialogue retained; parked/error/empty full-body standing rule
+unchanged. Jero approved the HTML5 mockup of the same rig
+("This is good", 2027-01-02).
+Astra CI all four jobs green: Windows discovery 1054 passed / 0
+failed / 1 skipped, Ubuntu discovery 1044/0/11; emotion
+bindings 16/16, motion frame differences 16/16, exact
+6-second closure 16/16; Genesis parity 18/15/0/0, privacy scan
+clean, cold HTML 3,135,804 bytes, headroom 264,196 bytes.
+Artwork produced with a custom model via MGPU
+Planner 9B heretic LoRA unchanged: held-out distilled 31/32/0/1,
+strict PASS false, deterministic code gate stays; Kaggle score is
+not laptop score. The 9B base model is not in the zip — pinned
+download on first chat, or reuse a hash-verified copy of
+Qwen3.5-9B-heretic-Q4_K_M.gguf from an older install.
+Honest limits: laptop proof still owed — real 9B quality,
+WebView2 animation pacing, PocketTTS synchronization, RTX
+recovery, WhatsApp QR pairing, physical endurance, observed
+parking rate, actual upgrade. No superiority claim.
+
 ## 0.11.65 (2027-01-02) — Astra PR #64 Polish Round 3 (Jero 2027-01-02)
 
 Merged since v0.11.64, Astra PR #64, eight items: durable signed
