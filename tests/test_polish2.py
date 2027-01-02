@@ -224,3 +224,18 @@ class Polish(unittest.TestCase):
                     pkg.package_check(out)
                 target.write_bytes(saved)
         self.assertEqual(*zips)
+
+    def test_page_budget(self):
+        from tools import startup_budget as budget
+        import subprocess, sys
+        with self.assertRaisesRegex(ValueError, "headroom"):
+            budget.check("x"*(budget.BASELINE+1))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            budget.check("data:image/webp;base64,YWJj "*2)
+        process = subprocess.run([sys.executable, "-m", "tools.startup_budget"],
+                                 cwd=Path(__file__).resolve().parents[1],
+                                 capture_output=True, text=True, check=True, timeout=60)
+        result = json.loads(process.stdout)
+        print("Cold desktop HTML fixture", result)
+        self.assertGreater(result["cold_ms"], 0)
+        self.assertGreaterEqual(result["headroom"], 261644)

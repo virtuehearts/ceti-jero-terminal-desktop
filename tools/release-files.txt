@@ -349,3 +349,4 @@ tools/sprite_pack.py
 tools/writing_trial.py
 tools/upgrade_install.py
 tools/node_backup.py
+tools/startup_budget.py
