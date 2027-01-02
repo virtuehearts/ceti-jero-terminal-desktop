@@ -203,3 +203,24 @@ class Polish(unittest.TestCase):
         bridge.handle_event({"type":"logged_out"})
         self.assertEqual(bridge.status()["state"], "not_paired")
         self.assertIn("expired", bridge.status()["error"])
+
+    def test_package(self):
+        from test_grok_round3 import PackagingTests
+        from tools import package_release as pkg
+        root = PackagingTests()._synthetic_root(self.root)
+        zips = []
+        for n in ("one", "two"):
+            out = self.root/n/"fixture.zip"
+            pkg.package(root, out)
+            zips.append(out.read_bytes())
+            files = pkg.package_check(out)
+            self.assertIn("app.py",files)
+            for name in files:
+                self.assertFalse(any(part in name for part in ("identity.dat","session","credential")))
+            for target in (out.parent/"SHA256SUMS", out.with_suffix(".manifest.json"), out):
+                saved = target.read_bytes()
+                target.write_bytes(saved+b"corrupt")
+                with self.assertRaises(ValueError):
+                    pkg.package_check(out)
+                target.write_bytes(saved)
+        self.assertEqual(*zips)
