@@ -52,3 +52,20 @@ class RoundThree(unittest.TestCase):
         self.assertIn("parked", b.status()["error"])
         self.assertEqual(path.read_bytes(), b"broken")
         self.assertFalse(b.proc.stdin_lines)
+
+    def test_clean_first_run(self):
+        import os, shutil, subprocess, sys
+        from tools.package_release import iter_release_files
+        for rel, source in iter_release_files(ROOT):
+            if rel.parts[0] in ("tests","Previews","loras","android"):
+                continue
+            target = self.root/rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source,target)
+        env = dict(os.environ, LOCALAPPDATA=str(self.root/"profile"), CETI_NODE_ROOT=str(self.root),
+                   CETI_PRIVATE_PACK="", PYTHONPATH="", PYTHONUTF8="1")
+        result = subprocess.run([sys.executable, str(Path(__file__).with_name("first_run_fixture.py")),
+                                 str(self.root)], cwd=self.root, capture_output=True,
+                                text=True, encoding="utf8", env=env, timeout=60)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn("offline fixture passed",result.stdout)

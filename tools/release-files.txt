@@ -352,3 +352,4 @@ tools/node_backup.py
 tools/startup_budget.py
 node/wa_outbox.py
 tests/test_polish3.py
+tests/first_run_fixture.py
