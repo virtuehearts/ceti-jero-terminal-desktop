@@ -64,9 +64,12 @@ class VaultMockProvider(unittest.TestCase):
 
     def test_redirect_never_followed_real_opener(self):
         hits = []
+        bodies = []
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
+                # Closing with unread POST bytes can reset Winsock before the 302 arrives.
+                bodies.append(self.rfile.read(int(self.headers["Content-Length"])))
                 hits.append((self.path,
                              self.headers.get("Authorization")))
                 self.send_response(302)
@@ -96,6 +99,7 @@ class VaultMockProvider(unittest.TestCase):
         with self.assertRaises(urlerror.HTTPError) as ctx:
             VaultStore._opener().open(req, timeout=5)
         self.assertEqual(ctx.exception.code, 302)
+        self.assertEqual(bodies, [b"{}"])
         # Only the first hop was hit; /target never saw the header.
         self.assertEqual([h[0] for h in hits], ["/start"])
 
