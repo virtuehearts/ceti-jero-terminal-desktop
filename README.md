@@ -168,11 +168,11 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.65.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.66.zip -Algorithm SHA256).Hash`
 must equal
-`e9d88fcce1ca85c8802ffbb4032dd9a71008ad25e9651089cf65889e20125c23`.
-Release zip on Google Drive: [release zip](https://drive.google.com/file/d/11OQHa2EZ9c118x-VLnb4zRxybAx7quXz/view?usp=drivesdk)
-(180,352,748 bytes). Google Drive
+`7720fb027170f9a307181f96e637c8ff2b115b0509e82463961eeb75deb89337`.
+Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1gxwNBRL8BWZ6YvSHAFjzd_9dzxraQw-f/view?usp=drivesdk)
+(180,573,935 bytes). Google Drive
 may show a large-file notice — click *Download anyway*. JT pixel LoRA, planner 9B heretic LoRA and the 16-set animated HUD loop pack inside
 the packaged zip, hash-verified; no identity/session/
 credential files in the package. Screenshots + feature-intro
