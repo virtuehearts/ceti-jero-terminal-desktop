@@ -209,8 +209,30 @@ class VaultStore:
                 return None
         return urlrequest.build_opener(_NoRedirect)
 
+    def _consume_paid(self, provider, body, reservation):
+        # The isolated vault cannot import the desktop package. Match
+        # envelope.canonical and atomically consume one exact reservation.
+        import hashlib
+        import sqlite3
+        from contextlib import closing
+        model = body.get("model")
+        if provider == "openrouter" and model == "openrouter/free":
+            return
+        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                           allow_nan=False).encode()).hexdigest()
+        limit = body.get("max_tokens")
+        if not reservation or type(limit) is not int or limit <= 0:
+            raise ValueError("Paid cloud parked. Missing reservation.")
+        with closing(sqlite3.connect(self.root / "cloud.sqlite")) as db, db:
+            changed = db.execute("""UPDATE charges SET sent=1 WHERE ref=? AND provider=?
+                AND model=? AND digest=? AND sent=0 AND actual IS NULL
+                AND estimate >= input_rate * ? + output_rate * ?""",
+                (reservation, provider, model, digest, len(json.dumps(body).encode()), limit))
+            if changed.rowcount != 1:
+                raise ValueError("Paid cloud parked. Invalid or consumed reservation.")
+
     def request(self, provider, path, body, method="POST",
-                opener=None, timeout=60):
+                opener=None, timeout=60, reservation=None):
         """Gateway boundary: allowlist check, key injection, HTTPS."""
         if not isinstance(provider, str) or not isinstance(path, str) \
                 or not isinstance(method, str):
@@ -230,6 +252,7 @@ class VaultStore:
         if parsed.scheme != "https" \
                 or (parsed.hostname or "").lower() != cfg["host"].lower():
             raise ValueError("host mismatch")
+        self._consume_paid(provider, body, reservation)
         # Vault-side rate cap: a hijacked agent cannot burn quota.
         now = time.time()
         hits = [t for t in getattr(self, "_req_hits", [])
@@ -299,7 +322,7 @@ def _serve(root):
             elif action == "request":
                 result = store.request(msg["provider"], msg["path"],
                                        msg.get("body") or {},
-                                       msg.get("method", "POST"))
+                                       msg.get("method", "POST"), reservation=msg.get("reservation"))
             elif action == "shutdown": result = {"bye": True}
             else: raise ValueError("unknown vault action; "
                                    "setting secrets is terminal-only")
@@ -373,9 +396,9 @@ class VaultClient:
         return out["result"]
 
     def status(self): return self.call("status")
-    def request(self, provider, path, body, method="POST"):
+    def request(self, provider, path, body, method="POST", reservation=None):
         return self.call("request", provider=provider, path=path,
-                         body=body, method=method)
+                         body=body, method=method, reservation=reservation)
     def close(self):
         if self._proc and self._proc.poll() is None:
             try: self.call("shutdown")

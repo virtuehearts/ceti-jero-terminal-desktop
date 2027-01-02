@@ -53,6 +53,7 @@ class WhatsAppBridge:
         self.last_error = ""
         self.limiter = RateLimiter(clock=clock)
         self._lock = threading.Lock()
+        self.delete_pending = False
         self._load_state()
 
     # -- persisted display state ---------------------------------------
@@ -73,11 +74,20 @@ class WhatsAppBridge:
             self.control.paired_number = normalize_number(
                 self.paired_number)
 
+        if data.get("delete_pending"):
+            self._deletion_failed()
+
+    def _deletion_failed(self):
+        self.delete_pending = True
+        self.state = "cleanup_uncertain"
+        self.last_error = "Cannot remove WhatsApp session. Retry unpairing."
+
     def _save_state(self):
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         self.state_path.write_text(json.dumps({
             "state": self.state,
             "paired_number": self.paired_number,
+            "delete_pending": self.delete_pending,
             "last_message_at": self.last_message_at,
         }, indent=2) + "\n", "utf-8")
 
@@ -94,7 +104,10 @@ class WhatsAppBridge:
         }
 
     def label(self):
+        if self.delete_pending:
+            return self.last_error
         return {
+            "cleanup_uncertain": "Cleanup uncertain. Retry stopping WhatsApp.",
             "not_paired": "not paired",
             "awaiting_scan": "awaiting scan",
             "paired": f"paired {mask_number(self.paired_number)}"
@@ -107,13 +120,16 @@ class WhatsAppBridge:
         with self._lock:
             if self.proc and self.proc.poll() is None:
                 return self.status()
+            if self.delete_pending:
+                return self.status()
             node = self.node or find_node(self.root)
             if not node:
                 self.last_error = ("Node runtime not found. Run Install WhatsApp.cmd "
                                    "— it installs a "
                                    "private Node under runtime/.")
                 return self.status()
-            if not (BRIDGE_DIR / "node_modules").exists():
+            if not (BRIDGE_DIR / "node_modules" / "@whiskeysockets" /
+                    "baileys" / "package.json").is_file():
                 self.last_error = ("Bridge dependencies not installed. "
                                    "Run Install WhatsApp.cmd — it installs them "
                                    "locally under bridge/whatsapp/.")
@@ -132,15 +148,30 @@ class WhatsAppBridge:
             self._save_state()
             return self.status()
 
+    def _reap(self):
+        try:
+            if self.proc and self.proc.poll() is None:
+                try:
+                    self.proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            self.state = "cleanup_uncertain"
+            self.last_error = "Cannot confirm WhatsApp stopped. Retry before reconnecting."
+            return False
+        self.proc = None
+        if self.state == "cleanup_uncertain" and not self.delete_pending:
+            self.state = "disconnected" if self.paired_number else "not_paired"
+            self.last_error = ""
+        return True
+
     def stop(self):
         with self._lock:
             if self.proc and self.proc.poll() is None:
                 self._send({"cmd": "shutdown"})
-                try:
-                    self.proc.wait(timeout=5)
-                except Exception:
-                    self.proc.kill()
-            self.proc = None
+            if not self._reap():
+                return self.status()
             if self.state == "awaiting_scan" and not self.paired_number:
                 self.state = "not_paired"
                 self.qr_payload = ""
@@ -156,13 +187,19 @@ class WhatsAppBridge:
                 self._send({"cmd": "logout"})
                 time.sleep(0.5)
                 self._send({"cmd": "shutdown"})
-                try:
-                    self.proc.wait(timeout=5)
-                except Exception:
-                    self.proc.kill()
-            self.proc = None
+            if not self._reap():
+                return self.status()
             import shutil
-            shutil.rmtree(self.session_dir, ignore_errors=True)
+            try:
+                shutil.rmtree(self.session_dir)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                self._deletion_failed()
+                self._save_state()
+                return self.status()
+            self.delete_pending = False
+            self.last_error = ""
             self.state = "not_paired"
             self.qr_payload = ""
             self.paired_number = ""
@@ -193,7 +230,10 @@ class WhatsAppBridge:
                 event = json.loads(line)
             except ValueError:
                 continue
-            self.handle_event(event)
+            with self._lock:
+                if self.proc is not proc or self.state == "cleanup_uncertain":
+                    return
+                self.handle_event(event)
 
     def handle_event(self, event):
         """One bridge event. Public for fixture tests."""

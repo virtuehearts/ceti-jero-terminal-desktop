@@ -434,6 +434,7 @@ class PersistentLoop:
                 wake = harness_mod.run_once(
                     self.root, self.identity, self.transport,
                     ledger=self.ledger, goal=goal, scheduler=None,
+                    desktop_queued=self.state_provider().get("queued", 0) if self.state_provider else 0,
                     dry_run=dry_run, now=now)
                 # harness counted due=0 (scheduler handled above);
                 # fold real due count into the record honestly.

@@ -223,8 +223,11 @@ class WhatsAppControl:
                                f"{intent['when']} {intent['goal']}")
         if cmd in ("approve", "reject", "kill"):
             verdict = "approve" if cmd == "approve" else "reject"
-            return self._decide(sender, intent["hash"], verdict,
-                                intent.get("reason", ""), confirm=False)
+            reply = self._decide(sender, intent["hash"], verdict,
+                                 intent.get("reason", ""), confirm=False)
+            if cmd == "kill":
+                reply += " This requests rejection only. It does not stop running work."
+            return reply
         if cmd == "confirm":
             return self._confirm(sender, intent["hash"])
         if cmd == "gallery":
@@ -245,12 +248,17 @@ class WhatsAppControl:
         if cmd in ("music", "tracks", "ambience"):
             fn = self.context.get("music")
             if fn:
-                return fn(text)
+                try:
+                    ack = fn(text)
+                except (OSError, RuntimeError, ValueError):
+                    ack = None
+                if isinstance(ack, str) and ack.strip():
+                    return ack
             # No desktop audio callback registered: say so plainly
             # instead of reporting playback from a detached in-memory
             # player (Astra #7).
             return ("Music control is not paired to desktop audio yet "
-                    "— nothing is playing from this message. Use the "
+                    "— playback unconfirmed. Use the "
                     "app player.")
         if cmd in ("pause", "resume"):
             fn = self.context.get(cmd)
@@ -295,6 +303,9 @@ class WhatsAppControl:
             payload = {"task": task, "vcpus": 2, "ram_mb": 2048,
                        "time_budget_minutes": 60, "model": "heretic",
                        "queued_via": "whatsapp"}
+            from .worker import validate_budget
+            if validate_budget(payload):
+                return "Worker model or limits unavailable. Nothing was signed."
             cost = {"minutes": 60, "vcpus": 2, "ram_mb": 2048}
         elif job_type == "schedule":
             when, _, goal = task.partition(" ")
@@ -310,7 +321,9 @@ class WhatsAppControl:
         return (f"Queued {kind} as signed proposal "
                 f"{envelope['envelope_hash'][:16]}… tier={tier} "
                 f"({'; '.join(reasons)}). "
-                + ("Auto tier — laptop may run it."
+                + ("Needs local owner review on the laptop."
+                   if policy_mod.is_protected(envelope, tier) else
+                   "Auto tier — laptop may run it."
                    if tier == "auto" else
                    f"Waiting for {tier} approval: pending, then "
                    f"approve {envelope['envelope_hash'][:16]}"))
@@ -582,6 +595,7 @@ class WhatsAppControl:
                     f"({self.identity.node_id}) is trusted as {role}, "
                     f"which does not cover {tier} tier. Fail closed.")
         self.transport.put_decision(decision)
-        return (f"{verdict}d {envelope['job_type']} "
+        action = "approved" if verdict == "approve" else "rejected"
+        return (f"{action} {envelope['job_type']} "
                 f"{envelope['envelope_hash'][:16]}… as {role}, signed "
                 f"decision {decision['decision_hash'][:16]}…")

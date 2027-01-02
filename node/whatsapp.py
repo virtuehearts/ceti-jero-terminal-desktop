@@ -44,7 +44,7 @@ gallery — latest renders with JSON prompts
 model heretic-9b|heretic|gemma-vision|moss|embeddinggemma
 voice on|off
 music play|pause|next|prev · music play <n|title> · tracks
-pause / resume / kill <hash>
+pause / resume / kill <hash> (rejection only, does not stop running work)
 make an image of X · plan X · or just talk to me.
 Nothing executes from a message alone: jobs are signed proposals,
 approvals are signed decisions, tiers apply."""

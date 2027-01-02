@@ -214,6 +214,8 @@ class VoiceQueue:
                 "PocketTTS synthesizer not wired on this machine yet")
         try:
             audio = self._synthesize(line["text"])
+            if not audio:
+                raise RuntimeError("Voice unavailable. No audio was returned.")
         except Exception as exc:
             self._fail_current(str(exc))
             line["state"] = "failed"

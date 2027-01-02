@@ -193,10 +193,20 @@ class Station:
             for s, t in sorted(scored, reverse=True)[:3]
         ]
 
+    @staticmethod
+    def _queued(db):
+        return db.execute("SELECT COUNT(*) FROM jobs WHERE state='queued'").fetchone()[0]
+
+    def queue_counts(self):
+        with self.db() as db:
+            return {"queued": self._queued(db)}
+
     def listing(self):
         with self.db() as db:
+            db.execute("BEGIN")
             return dict(
                 identity=self.identity,
+                station_queued=self._queued(db),
                 paused=bool(db.execute("select paused from prefs").fetchone()[0]),
                 jobs=[
                     dict(x)

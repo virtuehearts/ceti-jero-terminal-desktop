@@ -34,8 +34,13 @@ def check(mode):
         torch.empty(1, device="cpu").numpy()
     elif mode == "kaggle":
         # Importing the client may initiate authentication.
-        if metadata.version("kaggle") != "2.2.6" or not Path(
-                sys.executable).with_name("kaggle.exe").is_file():
+        launcher = Path(sys.executable).with_name("kaggle.exe")
+        try:
+            with launcher.open("rb") as stream:
+                header = stream.read(2)
+        except OSError as exc:
+            raise RuntimeError("Kaggle command unavailable") from exc
+        if metadata.version("kaggle") != "2.2.6" or header != b"MZ":
             raise RuntimeError("Kaggle command unavailable")
     else:
         raise ValueError("Unknown component")

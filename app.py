@@ -191,7 +191,7 @@ def signed_dispatch():
     from node.transport import RepoTransport
     identity = load_identity()
     return SignedDispatch(
-        identity, RepoTransport(NODE_ROOT),
+        identity, RepoTransport(NODE_ROOT), cloud_folder=RUN / "vault",
         policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
         ledger=Ledger(NODE_ROOT / "node-state" / "ledger.jsonl"))
 
@@ -310,6 +310,7 @@ def start_persistent_loop(interval_s=60):
         scheduler=scheduler,
         dispatch=dispatch,
         autonomy_home=home,
+        state_provider=station.queue_counts if station else None,
         notifier=Notifier(
             history_path=NODE_ROOT / "node-state" / "notices.sqlite",
             quiet_hours=quiet,
@@ -929,7 +930,8 @@ def cloud_reply(route, model, messages, brief=False):
     path = "/api/v1/chat/completions" if provider == "openrouter" else "/v1/chat/completions"
     body = dict(model=model, messages=messages, temperature=0.4,
                 max_tokens=320 if brief else 1152)
-    payload = dict(provider=provider, model=model, request_hash=sha256_hex(body))
+    payload = dict(provider=provider, model=model, request_hash=sha256_hex(body),
+                   max_tokens=body["max_tokens"])
     estimate = len(json.dumps(body).encode()) + body["max_tokens"]
     free = is_free_route(provider, model)
     consent = False
@@ -948,12 +950,13 @@ def cloud_reply(route, model, messages, brief=False):
         client = VaultClient(RUN / "vault")
         try:
             progress("Thinking · " + route)
-            reply = client.request(provider, path, body)
+            reply = client.request(provider, path, body, reservation=envelope["envelope_hash"])
             content = reply["body"]["choices"][0]["message"]["content"]
             if not isinstance(content, str):
                 raise ValueError("Missing provider reply")
             # SignedDispatch persists scalar fields only. Keep chat out of receipts.
-            return dict(provider=provider, model=model, response={"text": content})
+            return dict(provider=provider, model=model, usage=reply["body"].get("usage"),
+                        response={"text": content})
         except Exception:
             raise ValueError("Cloud request failed. Check vault status and provider settings.") from None
         finally:
@@ -1298,6 +1301,10 @@ def render(d):
     callers pass defer_reload=True; reload happens once at batch end
     via _pending_reload."""
     global lastplan, swap_state, _pending_reload
+    if cancel.is_set() and _pending_reload and not loaded_model:
+        # A cancelled next batch member never gets to the render cleanup.
+        _pending_reload = None
+        swap_state = "idle-unloaded"
     check()  # cancelled before start: GPU state untouched
     if not isinstance(d.get("prompt"), str) or not d["prompt"].strip():
         raise ValueError("Enter an image prompt first.")
@@ -2020,6 +2027,10 @@ STATE = RUN / "desktop.json"
 
 
 def command_center_state():
+    return _command_center(station.listing() if station else {"jobs": []})
+
+
+def _command_center(listing):
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
     from node import (command_center, hardware, helper, heartbeat as hb, loras, sysop,
@@ -2030,7 +2041,6 @@ def command_center_state():
     from node.ledger import Ledger
     from node.projects import list_projects
 
-    listing = station.listing() if station else {"jobs": []}
     jobs = listing.get("jobs", [])
     ident = identity_status(station.home / "identity.dat") if station else {
         "status": "missing", "node_id": "", "fingerprint": ""}
@@ -2057,8 +2067,12 @@ def command_center_state():
                 continue
         decisions = [_by_name[f.name] for f in _files
                      if f.name in _by_name] or decisions
-    decided = {d.get("envelope_hash") for d in decisions}
-    done = {r.get("envelope_hash") for r in results}
+    from node.harness import job_counts
+    desktop = listing.get("station_queued")
+    if desktop is None:
+        desktop = sum(j.get("state") == "queued" for j in jobs)
+    counts = job_counts(proposals, decisions, results, ident.get("node_id"),
+                        desktop_queued=desktop)
     ledger_path = NODE_ROOT / "node-state" / "ledger.jsonl"
     if ledger_path.exists():
         ledger = Ledger(ledger_path)
@@ -2073,10 +2087,8 @@ def command_center_state():
         if WORK.exists() else []
     voice = voice_status()
     state = {
-        "pending": sum(1 for p in proposals
-                       if p.get("envelope_hash") not in decided
-                       and p.get("envelope_hash") not in done),
-        "queued": sum(1 for j in jobs if j.get("state") == "queued"),
+        **counts,
+        "station_queued": desktop,
         "running": sum(1 for j in jobs if j.get("state") == "running"),
         "heartbeat_label": hb.age_label(record),
         "heartbeat_stale": hb.is_stale(record),
@@ -2510,9 +2522,10 @@ class Bridge:
         from node.identity import identity_status
 
         ident = identity_status(station.home / "identity.dat")
-        return dict(station.listing(), plan=lastplan,
+        listing = station.listing()
+        return dict(listing, plan=lastplan,
                     identity=ident, voice=voice_status(),
-                    command_center=command_center_state())
+                    command_center=_command_center(listing))
 
     def briefing(self):
         """Speak Mya's command-center briefing on open (mute respected

@@ -116,7 +116,7 @@ class WhatsAppTrustTests(Base):
         self.transport.put_proposal(e)
         reply = self.control().handle(
             self.event(f"reject {e['envelope_hash'][:16]} no"))
-        self.assertIn("rejectd", reply["text"])
+        self.assertIn("rejected", reply["text"])
         decisions = self.transport.decisions()
         self.assertEqual(len(decisions), 1)
         self.assertEqual(decisions[0]["verdict"], "reject")

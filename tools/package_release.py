@@ -39,6 +39,9 @@ RELEASE_FILES = {
     "jobs/README.md", "jobs/decisions/.gitkeep",
     "jobs/proposals/.gitkeep", "jobs/results/.gitkeep",
 }
+# Review new shipped files explicitly. Never infer inclusion from a used checkout.
+SHIPPED = frozenset(Path(__file__).with_name("release-files.txt").read_text(
+    encoding="utf8").splitlines())
 RELEASE_DIRS = {"node", "World", "assets", "Previews", "skills", "android",
                 "music", "tools", "bridge", "loras", "tests"}
 EXCLUDE_DIRS = {".git", "runtime", "__pycache__", "node-state", "docs",
@@ -111,7 +114,7 @@ def _allowed(rel, lora_files=(), video_files=()):
         return False
     if rel.as_posix() in RELEASE_FILES:
         return True
-    return len(parts) > 1 and parts[0] in RELEASE_DIRS
+    return parts[0] in RELEASE_DIRS and rel.as_posix() in SHIPPED
 
 
 def iter_release_files(root):

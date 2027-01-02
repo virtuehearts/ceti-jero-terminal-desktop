@@ -22,7 +22,8 @@ this module owns the trust record, never the work itself.
 """
 
 from . import envelope as envelope_mod
-from . import policy as policy_mod
+from . import policy as policy_mod, cloud_budget
+import sqlite3
 from .recovery import claim, ReviewRequired
 
 
@@ -31,11 +32,12 @@ class DispatchRefused(Exception):
 
 
 class SignedDispatch:
-    def __init__(self, identity, transport, policy=None, ledger=None):
+    def __init__(self, identity, transport, policy=None, ledger=None, cloud_folder=None):
         self.identity = identity
         self.transport = transport
         self.policy = policy or policy_mod.DEFAULT_POLICY
         self.ledger = ledger
+        self.cloud_folder = cloud_folder
 
     def _ledger(self, kind, ref, detail):
         if self.ledger is not None:
@@ -61,13 +63,31 @@ class SignedDispatch:
             if not ok:
                 raise DispatchRefused(
                     "envelope invalid: " + "; ".join(problems))
-        existing = self.transport.result_for(envelope["envelope_hash"])
+        if envelope["job_type"] != job_type:
+            raise DispatchRefused("Handler kind does not match signed proposal")
+        existing = next((r for r in self.transport.results()
+                         if r.get("envelope_hash") == envelope["envelope_hash"]
+                         and r.get("status") in ("done", "failed", "rejected")
+                         and not (r.get("detail") or {}).get("dry_run")), None)
         if existing and existing.get("status") in ("done", "failed",
                                                    "rejected"):
             raise DispatchRefused(
                 f"already {existing['status']}; refusing duplicate "
                 "execution")
         tier, reasons = policy_mod.classify(envelope, self.policy)
+        if job_type == "cloud_inference":
+            route = envelope["payload"]
+            budget = envelope["cost"]
+            tokens = budget.get("estimated_tokens")
+            free = budget.get("free_tier") is True
+            if (not route.get("provider") or not route.get("model")
+                    or type(tokens) is not int or tokens < 1
+                    or (free and not policy_mod.is_free_route(route["provider"], route["model"]))):
+                raise DispatchRefused("Unverified cloud route or missing token budget")
+            if not free and not (local_owner and route.get("request_hash")
+                                 and type(route.get("max_tokens")) is int
+                                 and 0 < route["max_tokens"] <= tokens):
+                raise DispatchRefused("Paid request requires local consent and a bound output limit")
         decisions = [d for d in self.transport.decisions()
                      if d.get("envelope_hash") == envelope["envelope_hash"]]
         for decision in decisions:
@@ -121,7 +141,10 @@ class SignedDispatch:
         # Inside the claim fence, re-check what could have landed
         # between the approval scan and the claim (Neon trust-core):
         # a trusted veto or terminal result now wins, recorded.
-        existing = self.transport.result_for(envelope["envelope_hash"])
+        existing = next((r for r in self.transport.results()
+                         if r.get("envelope_hash") == envelope["envelope_hash"]
+                         and r.get("status") in ("done", "failed", "rejected")
+                         and not (r.get("detail") or {}).get("dry_run")), None)
         if existing and existing.get("status") in ("done", "failed",
                                                    "rejected"):
             raise DispatchRefused(
@@ -156,7 +179,21 @@ class SignedDispatch:
                 "envelope invalid inside claim fence: "
                 + "; ".join(problems))
         try:
+            reservation = None
+            if job_type == "cloud_inference" and not free:
+                try:
+                    folder = self.cloud_folder or self.transport.root / "runtime" / "vault"
+                    reservation = cloud_budget.reserve(folder, envelope)
+                except ValueError as exc:
+                    raise DispatchRefused(str(exc)) from exc
+                except sqlite3.Error as exc:
+                    raise DispatchRefused("Cloud parked. Check local charge history.") from exc
             detail = handler(envelope) or {}
+            if reservation:
+                try:
+                    cloud_budget.settle(folder, reservation, detail)
+                except (ValueError, sqlite3.Error) as exc:
+                    raise DispatchRefused("Cloud parked. Reconcile provider usage and charge history.") from exc
         except Exception as exc:
             result = envelope_mod.make_result(
                 self.identity, envelope, "failed",

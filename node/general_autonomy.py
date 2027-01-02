@@ -470,6 +470,7 @@ class GeneralAutonomy:
                  policy_path=None, cancel_grace=1.0, memory=None):
         if not _valid_number(cancel_grace):
             raise ValueError("invalid cancellation grace")
+        self._lost_late = None
         self.root = Path(root)
         self.directory = self.root / "node-state"
         self.identity = identity
@@ -604,8 +605,28 @@ class GeneralAutonomy:
         return bool(s["killed"] or not s["enabled"]
                     or self.shared.blocked(s, shared))
 
+    def _mark_lost(self, task, ref):
+        if (task and self._journal_id(task) == ref and task["state"] in ("running", "review")
+                and task["completed"] < len(task["steps"])):
+            task["steps"][task["completed"]]["failure"] = (
+                "Late result unavailable. Review the work before retrying.")
+            task["review_reason"] = "late_result_unavailable"
+            return True
+        return False
+
+    def _late_unavailable(self, ref):
+        self._lost_late = ref
+        try:
+            with self._tx() as (state, events):
+                if self._mark_lost(state["task"], ref):
+                    events.append("late_result_unavailable")
+        except (OSError, sqlite3.Error, ValueError):
+            logging.getLogger(__name__).warning("Cannot persist late result warning. Review required.")
+
     def status(self):
         s = self._read_state()
+        if self._lost_late and self._mark_lost(s["task"], self._lost_late):
+            s["task"]["state"] = "review"
         shared = self.shared.read()
         if self.shared.blocked(s, shared):
             s["enabled"] = False
@@ -1319,6 +1340,8 @@ class GeneralAutonomy:
                     step["failure"] = (
                         f"{provider}: {outcome.get('failure') or issue}")[:200]
                     t["review_reason"] = issue
+                    if self._lost_late:
+                        self._mark_lost(t, self._lost_late)
                     events.append(issue)
                     raise _Done
 
@@ -1415,6 +1438,7 @@ class GeneralAutonomy:
                 encoded = json.dumps(result, sort_keys=True,
                                      default=str, allow_nan=False)
                 if len(encoded.encode()) > MAX_RESULT_LIMIT:
+                    self._late_unavailable(box["journal_id"])
                     logging.getLogger(__name__).warning("Late result exceeds journal limit. Review required.")
                     return
                 stored = json.loads(encoded)
@@ -1434,7 +1458,8 @@ class GeneralAutonomy:
                     "usage": usage,
                     "usage_basis": basis,
                 })
-            except (ValueError, TypeError, OSError, sqlite3.Error):
+            except (ValueError, TypeError, OSError, sqlite3.Error, RecursionError, OverflowError):
+                self._late_unavailable(box["journal_id"])
                 logging.getLogger(__name__).warning("Late result journal unavailable. Review required.")
                 return
 

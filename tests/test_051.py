@@ -220,8 +220,9 @@ class TestSupervisor(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        (self.root / "bridge" / "whatsapp" / "node_modules").mkdir(
-            parents=True)
+        package = self.root / "bridge/whatsapp/node_modules/@whiskeysockets/baileys"
+        package.mkdir(parents=True)
+        (package / "package.json").write_text("{}")
         self.control = WhatsAppControl(
             briefing=lambda: ["Briefing line."])
         self.bridge = WhatsAppBridge(

@@ -64,30 +64,39 @@ def preflight(stamp):
     return issues
 
 
+def _gpu_name():
+    if os.name != "nt":
+        return None
+    return subprocess.check_output(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+         "(Get-CimInstance Win32_VideoController).Name -join ', '"],
+        timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
+
+
 def environment(folder):
     import platform
     import shutil
     import psutil
-    gpu = None
-    if os.name == "nt":
-        try:
-            gpu = subprocess.check_output(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                 "(Get-CimInstance Win32_VideoController).Name -join ', '"],
-                timeout=8, text=True, stderr=subprocess.DEVNULL).strip() or None
-        except (OSError, subprocess.SubprocessError):
-            pass
-    return dict(os=platform.platform(), python=platform.python_version(), gpu=gpu,
+    try:
+        gpu = _gpu_name()
+        gpu_error = None if gpu else ("empty" if os.name == "nt" else "unsupported")
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        gpu, gpu_error = None, type(exc).__name__
+    return dict(gpu_error=gpu_error, os=platform.platform(), python=platform.python_version(), gpu=gpu,
                 disk_free=shutil.disk_usage(folder).free, ram_free=psutil.virtual_memory().available,
                 webview2=None, model=None, loopback=None)
+
+
+class CleanupFailed(OSError):
+    """The supervisor could not confirm that the probe exited."""
 
 
 @contextmanager
 def _probe_process(command):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH="")
     if os.name != "nt":
-        with subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True) as child:
-            yield child
+        child = subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True)
+        yield child
         return
 
     # The isolated launcher cannot spawn the probe until it is inside our
@@ -141,13 +150,16 @@ def _probe_process(command):
         finally:
             # Close before waiting, including when the root has already exited.
             if not close(job):
-                raise ct.WinError(ct.get_last_error())
+                raise CleanupFailed("Windows job close failed")
             job = None
             child.stdin.close()
-            child.wait(timeout=10)
+            try:
+                child.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise CleanupFailed("Windows launcher still running") from exc
     finally:
         if job and not close(job):
-            raise ct.WinError(ct.get_last_error())
+            raise CleanupFailed("Windows job cleanup failed")
 
 
 def _kill_tree(child, grace=5.0):
@@ -190,8 +202,19 @@ def _kill_tree(child, grace=5.0):
     if child.poll() is None:
         try:
             child.kill()
-        except OSError:
+        except ProcessLookupError:
             pass
+        child.wait(timeout=3)
+    if group_alive():
+        import psutil
+        for process in psutil.process_iter():
+            try:
+                if os.getpgid(process.pid) == pgid and process.status() != psutil.STATUS_ZOMBIE:
+                    raise CleanupFailed("Proof descendant still running")
+            except (ProcessLookupError, psutil.NoSuchProcess):
+                continue
+            except psutil.Error as exc:
+                raise CleanupFailed("Cannot verify proof group") from exc
 
 
 def execute(command, directory, timeout, grace=5.0):
@@ -217,7 +240,10 @@ def execute(command, directory, timeout, grace=5.0):
             raise
         finally:
             if os.name != "nt":
-                _kill_tree(child, grace)
+                try:
+                    _kill_tree(child, grace)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    raise CleanupFailed("Proof process cleanup uncertain") from exc
 
 
 def checkpoint(folder, record):
@@ -287,6 +313,10 @@ def suite(folder, mode, seconds):
             record["completed"].append(name)
         except KeyboardInterrupt:
             record["status"] = "stopped"
+            break
+        except CleanupFailed:
+            record.update(status="cleanup-failed", fixes=[
+                "Proof process may still be running. Check the active probe before retrying."])
             break
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
             record["status"] = "invalid-or-missing-proof"

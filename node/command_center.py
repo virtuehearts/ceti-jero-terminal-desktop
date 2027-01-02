@@ -96,7 +96,7 @@ def briefing_lines(state, now=None):
     if running:
         lines.append(f"{jobs(running)} running now.")
     if queued:
-        lines.append(f"{jobs(queued)} queued behind them.")
+        lines.append(f"{jobs(queued)} queued.")
     if not pending and not queued and not running:
         if pending is None and queued is None and running is None:
             lines.append("Job state not loaded yet — give me a second.")

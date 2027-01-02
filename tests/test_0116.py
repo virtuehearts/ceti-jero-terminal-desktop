@@ -64,9 +64,12 @@ class VaultMockProvider(unittest.TestCase):
 
     def test_redirect_never_followed_real_opener(self):
         hits = []
+        bodies = []
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
+                # Closing with unread POST bytes can reset Winsock before the 302 arrives.
+                bodies.append(self.rfile.read(int(self.headers["Content-Length"])))
                 hits.append((self.path,
                              self.headers.get("Authorization")))
                 self.send_response(302)
@@ -96,6 +99,7 @@ class VaultMockProvider(unittest.TestCase):
         with self.assertRaises(urlerror.HTTPError) as ctx:
             VaultStore._opener().open(req, timeout=5)
         self.assertEqual(ctx.exception.code, 302)
+        self.assertEqual(bodies, [b"{}"])
         # Only the first hop was hit; /target never saw the header.
         self.assertEqual([h[0] for h in hits], ["/start"])
 
@@ -112,8 +116,8 @@ class VaultMockProvider(unittest.TestCase):
             json.dumps({"echo": CANARY}).encode())
         with patch.object(self.store, "_secret", return_value=CANARY):
             with self.assertRaisesRegex(ValueError, "reflected"):
-                self.store.request("nvidia", "/v1/chat/completions",
-                                   {}, opener=opener)
+                self.store.request("openrouter", "/api/v1/chat/completions",
+                                   {"model": "openrouter/free"}, opener=opener)
         audit = self.store.audit_file.read_text()
         self.assertIn("refused-reflection", audit)
         self.assertNotIn(CANARY, audit)
@@ -131,12 +135,12 @@ class VaultMockProvider(unittest.TestCase):
             return ctx
 
         with patch.object(self.store, "_secret", return_value=CANARY):
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 1}, opener=opener)
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 1}, opener=opener)
-            self.store.request("nvidia", "/v1/chat/completions",
-                               {"a": 2}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 1}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 1}, opener=opener)
+            self.store.request("openrouter", "/api/v1/chat/completions",
+                               {"model": "openrouter/free", "a": 2}, opener=opener)
         self.assertEqual(seen[0], seen[1])       # retry reuses key
         self.assertNotEqual(seen[0], seen[2])    # new body, new key
         self.assertNotIn(CANARY, self.store.audit_file.read_text())

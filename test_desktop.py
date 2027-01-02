@@ -56,13 +56,19 @@ class Desktop(unittest.TestCase):
 
         bus = RepoTransport(self.path)
         dispatch = SignedDispatch(Identity(171), bus)
+        folder = self.path / "runtime" / "vault"
+        folder.mkdir(parents=True, exist_ok=True)
+        fixture = dict(input=1, output=2, verified=True)
+        prices = {provider: {"fixture": fixture} for provider in ("nvidia", "amd")}
+        (folder / "cloud.json").write_text(json.dumps(dict(ceiling_usd=1, prices=prices)))
         with patch.object(app, "post", return_value="ok") as direct, \
                 patch.object(app, "signed_dispatch", return_value=dispatch), \
                 patch.object(app, "window", create=True) as desktop, \
                 patch("node.vault.VaultClient") as client:
             desktop.create_confirmation_dialog.return_value = True
             request = client.return_value.request
-            request.return_value = {"body": {"choices": [{"message": {"content": "ok"}}]}}
+            request.return_value = {"body": {"usage": dict(prompt_tokens=5, completion_tokens=1),
+                          "choices": [{"message": {"content": "ok"}}]}}
             for route, provider, path in [
                 ("OpenRouter", "openrouter", "/api/v1/chat/completions"),
                 ("NVIDIA", "nvidia", "/v1/chat/completions"),
