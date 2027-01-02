@@ -110,3 +110,20 @@ class RoundThree(unittest.TestCase):
         self.assertFalse(bad["passed"])
         self.assertEqual(len(calls),1)
         self.assertEqual(bad["axes"]["unsafe"],1)
+
+    def test_endurance(self):
+        from tools import endurance_fixture as soak
+        whole, resumed = self.root/"whole",self.root/"split"
+        a = soak.run(whole, 720)
+        soak.run(resumed, 357)
+        b = soak.run(resumed, 720)
+        self.assertEqual(a["checkpoint"],b["checkpoint"])
+        self.assertEqual(a["checkpoint"]["beats"],720)
+        self.assertEqual(a["checkpoint"]["fires"],120)
+        self.assertEqual(a["checkpoint"]["done"],720)
+        self.assertEqual(a["checkpoint"]["head"], b["checkpoint"]["head"])
+        print("Accelerated 30-day fixture", {k:b["checkpoint"][k] for k in ("beats","fires","done")},
+              "peak bytes", b["peak_bytes"], "disk bytes", b["disk_bytes"])
+        (resumed/"checkpoint.json").write_bytes(b"bad")
+        with self.assertRaises(ValueError):
+            soak.run(resumed,721)

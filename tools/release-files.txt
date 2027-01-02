@@ -355,3 +355,4 @@ tests/test_polish3.py
 tests/first_run_fixture.py
 tools/seed_drift.py
 tools/protocol_fixture.py
+tools/endurance_fixture.py
