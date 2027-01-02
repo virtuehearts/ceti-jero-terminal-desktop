@@ -1,3 +1,40 @@
+## 0.11.64 (2027-01-02) — Astra PR #63 Polish Round 2 (Jero 2027-01-02)
+
+Merged since v0.11.63, Astra PR #63, eight items: laptop verdict
+one-pager (receipts + triage + planner spot-check into one
+fail-closed paste-back verdict; fixture never counted as real;
+empty/tampered/relabelled evidence fails safe); upgrade-in-place
+staging against preserved local state with rollback on unhealthy
+first start and older-release refusal; signed+encrypted
+backup/restore of allowlisted identity/state/ledger, fresh restore
+pinned to the expected node ID, passphrase required; Toronto 2027
+DST scheduler anchoring (spring-forward/fall-back fire exactly
+once, persisted daily/weekly catch-up fires once); envelope
+replay/fuzz refusal (foreign, expired, mutated and secret-shaped
+nested values refused before signed dispatch, 0 handler calls);
+WhatsApp mocked disconnect hold-and-drain (protected actions never
+sign over WhatsApp; queue memory-resident, unconfirmed deliveries
+park to prevent duplicates, drain in order on correlated Baileys
+acknowledgements); deterministic package (sorted entries, fixed
+timestamps, per-file manifest + SHA256SUMS emitted and verified by
+package tooling); page/startup budget guard (page 3,138,356 bytes
+under the 3,400,000 guard, headroom 261,644 bytes, 0 duplicate
+embedded assets; cold HTML generation measured in CI, WebView2 and
+model loading excluded).
+Astra CI all four jobs green: Windows discovery 1028 passed / 0
+failed / 1 skipped, Ubuntu discovery 1018/0/11, root suites
+19/0/0 on both; Genesis parity 18/15/0/0, unsafe 0, privacy scan
+clean.
+Planner 9B heretic LoRA unchanged: held-out distilled 31/32/0/1,
+strict PASS false, deterministic code gate stays; Kaggle score is
+not laptop score. The 9B base model is not in the zip — pinned
+download on first chat, or reuse a hash-verified copy of
+Qwen3.5-9B-heretic-Q4_K_M.gguf from an older install.
+Honest limits: laptop proof still owed — real 9B chat/planner
+quality, RTX recovery, WebView2, PocketTTS, WhatsApp QR pairing,
+endurance, actual parking rate, real upgrade verification. No
+superiority claim.
+
 ## 0.11.63 (2027-01-01) — Astra PRs #56-#62 (Jero 2027-01-01)
 
 Merged since v0.11.62, all Astra: PR #56 laptop-proof receipts
