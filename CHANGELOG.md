@@ -1,3 +1,33 @@
+## 0.11.63 (2027-01-01) — Astra PRs #56-#62 (Jero 2027-01-01)
+
+Merged since v0.11.62, all Astra: PR #56 laptop-proof receipts
+with process-tree kill on STOP/timeout; PR #57 planner gate +
+shadow comparison (shadow cannot dispatch; thinking-off + shadow
+refused plainly); PR #58 endurance/recovery fixtures; PR #59 chat
+quality harness; PR #60 laptop test-day companion (runbook,
+24-goal planner spot-check, fixture-aware receipt triage);
+PR #61 zero-failure campaign (cancellation/late-journal lifecycle
+verification, Windows proof descendant containment, silent-failure
+surfacing, STOP honored before preflight with real speech/route
+evidence required, benign-noun spot-check reword, clean-checkout
+actionable refusals, CI discovery hardening); PR #62 review
+follow-up + fix round (GPU probe category recorded, proof cleanup
+failure fails receipt, WhatsApp cleanup/deletion warning retained
+until verified, late journal results surface as review-required,
+node.b connection error categories, GitHub issues #1-13 addressed
+in tested paths, queue/completion counting from verified records,
+Winsock loopback drain before redirect, paid-cloud dollar ceiling
+with verified rates and one-use vault reservations — owner consent
+alone never spends, no invented pricing).
+Planner 9B heretic LoRA unchanged: held-out distilled 31/32/0/1,
+strict PASS false, deterministic code gate stays; Kaggle score is
+not laptop score.
+Honest limits: Windows CI verdict on PR #62 final head not seen at
+packaging time (earlier head was 1014 passed / 1 WinError 10053
+failure, root-cause fix in the fix round); laptop proof still owed
+— real 9B chat/planner load+score, RTX 3060, WebView2, PocketTTS
+sync, endurance, real parking rate. No superiority claim.
+
 ## 0.11.62 (2027-01-01) — planner LoRA moves to 9B heretic (Jero 2027-01-01)
 
 Planner LoRA swapped 4B -> 9B: Qwen3.5-9B heretic adapter GGUF

@@ -1,7 +1,7 @@
 # Mya — CETI Jero Terminal
 
 **A persistent agent who lives on your laptop.** Desktop full branch
-+ Android lite branch · darknet.ca Labs · packaged v0.11.62
++ Android lite branch · darknet.ca Labs · packaged v0.11.63
 
 ![Mya at her command center — image pipeline, voice, research, code, marketplace gigs, personal ledger and Bitcoin wallet](docs/screenshots/mya-command-center-banner.webp)
 
@@ -131,7 +131,7 @@ and the [marketplace manifesto](https://github.com/virtuehearts/node.b/blob/main
 
 ## Download
 
-**Latest packaged release: v0.11.62** (2027-01-01) — planner LoRA moves to the 9B main model: bundled Qwen3.5-9B heretic planner LoRA (58,213,664 B, sha256 cb97335d…, signed-enable only, llama.cpp --lora on the 9B base, held-out distilled 31/32/0/1, strict PASS false, code gate stays; 4B planner LoRA dropped from zip) on v0.11.61 PR #55 parking fix (unnecessary parks 0/24 fixture, protected 48/48) and v0.11.60 fully animated HUD: loops for all nine presence states (16-set manifest), PR #54 loader isolation/state map/frame-diff tests/reduce-motion; on PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
+**Latest packaged release: v0.11.63** (2027-01-01) — Astra PRs #56–#62 merged since v0.11.62: laptop-proof receipts + process-tree kill, planner gate/shadow comparison, endurance/recovery, chat quality harness, laptop test-day companion (runbook, planner spot-check, receipt triage), zero-failure campaign (flake/lifecycle verification, Windows descendant containment, silent-failure surfacing, STOP-before-preflight, spot-check reword, clean-checkout refusals, CI hardening), and review follow-up + fix round (silent-failure fixes, GitHub issues #1–13, WhatsApp deletion warning, queue/completion counting, Winsock drain, paid-cloud ceiling with verified rates + vault reservations). Windows CI verdict on PR #62 final head not seen at packaging; laptop proof still owed. On v0.11.62 planner LoRA on the 9B main model: bundled Qwen3.5-9B heretic planner LoRA (58,213,664 B, sha256 cb97335d…, signed-enable only, llama.cpp --lora on the 9B base, held-out distilled 31/32/0/1, strict PASS false, code gate stays; 4B planner LoRA dropped from zip) on v0.11.61 PR #55 parking fix (unnecessary parks 0/24 fixture, protected 48/48) and v0.11.60 fully animated HUD: loops for all nine presence states (16-set manifest), PR #54 loader isolation/state map/frame-diff tests/reduce-motion; on PR #52 laptop-proof harness + page dedupe, PR #53 chat polish (Astra: quiet metadata, collapsed suggestions, stable streaming, presence sync, signed enable, voice controls; unsigned chat config parks, 0 HTTP) on top of PR #51 honesty fixes, presence v3.2, PR #40 live
 local planner (opt-in, loopback-only, deterministic gates),
 PR #41 local chat brain (opt-in, streaming, recall, Home
 review), PR #42 bounded thinking loop (draft + strict
@@ -168,7 +168,7 @@ the Treasury (router.darknet.ca; Treasury goes towards
 development — AI-led hobbyist project, run as a nonprofit,
 custom harness that puts the SysOp first). SIM sats, local
 board, signet first, mainnet locked. Verify in PowerShell:
-`(Get-FileHash .\CETI-Jero-Terminal-0.11.62.zip -Algorithm SHA256).Hash`
+`(Get-FileHash .\CETI-Jero-Terminal-0.11.63.zip -Algorithm SHA256).Hash`
 must equal
 `c89f397f95b30babf86ed4fdc0dce4796ed66a095b566d0a443ac791eaa52911`.
 Release zip on Google Drive: [release zip](https://drive.google.com/file/d/1ckwRE_GifZ2KX2n7NGv9f58rm0fwoZ10/view?usp=drivesdk)
@@ -179,6 +179,7 @@ credential files in the package. Screenshots + feature-intro
 GIF are fresh v0.11.50 fixture captures with labelled fixture
 data.
 Previous packaged releases:
+[v0.11.62](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.62) ·
 [v0.11.61](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.61) ·
 [v0.11.56](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.56) ·
 [v0.11.54](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.54) ·
@@ -196,7 +197,7 @@ Previous packaged releases:
 [v0.11.30](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.30) ·
 [v0.11.28](https://github.com/virtuehearts/ceti-jero-terminal-desktop/releases/tag/v0.11.28).
 
-Main is **0.11.62 packaged** — command center first (jobs
+Main is **0.11.63 packaged** — command center first (jobs
 queue, Mya + local LLM, MOSS render, workers code,
 Nvidia/AMD/OpenRouter choices), Mya motion, signed SIM
 proposals, SysOp first-run, BOARD //
