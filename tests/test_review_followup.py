@@ -241,3 +241,20 @@ class FollowUp(unittest.TestCase):
         self.assertEqual(bridge.start(), warning)
         self.assertEqual(bridge.unpair()["error"], "")
         self.assertFalse(bridge.session_dir.exists())
+
+    def dashboard(self):
+        import app
+        station = Mock(home=self.bus.root)
+        station.listing.return_value = {"jobs": [{"state": "queued"}]}
+        with patch.object(app, "station", station), patch.object(app, "NODE_ROOT", self.bus.root), \
+                patch("node.identity.identity_status", return_value=dict(
+                    node_id=self.actor.node_id, status="ok", fingerprint="fixture")), \
+                patch.object(app, "signed_dispatch", return_value=self.dispatch):
+            return app.command_center_state()
+
+    def test_desktop_queue(self):
+        self.fixture()
+        state = self.dashboard()
+        self.assertEqual(state["queued"], 1)
+        self.assertIn("1 job queued", str(state["briefing"]))
+        self.assertNotIn("Queue is clear", str(state["briefing"]))

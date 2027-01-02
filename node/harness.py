@@ -49,7 +49,7 @@ def load_wake_files(root):
     return loaded
 
 
-def job_counts(proposals, decisions, results, node_id, now=None):
+def job_counts(proposals, decisions, results, node_id, now=None, desktop_queued=0):
     """Use the same signed local receipts and tier decisions on both surfaces."""
     from . import identity
     policy = policy_mod.load_policy(Path(__file__).with_name("policy.json"))
@@ -69,7 +69,7 @@ def job_counts(proposals, decisions, results, node_id, now=None):
                 terminal[row["envelope_hash"]] = row["status"]
         except (KeyError, ValueError, TypeError, AttributeError):
             continue
-    counts = dict(pending=0, queued=0, completed=0)
+    counts = dict(pending=0, queued=desktop_queued, completed=0)
     seen = set()
     for job in proposals:
         if not envelope_mod.verify_envelope(job, now=now)[0]:
@@ -93,14 +93,14 @@ def job_counts(proposals, decisions, results, node_id, now=None):
 
 
 def run_once(root, identity, transport, ledger=None, goal=None,
-             scheduler=None, dry_run=True, now=None):
+             scheduler=None, dry_run=True, now=None, desktop_queued=0):
     """One harness wake. Returns a report dict; executes nothing real
     in dry-run, and in live mode still only through the executor's
     approval gates (wired by the caller)."""
     root = Path(root)
     report = {"wake_files": load_wake_files(root), "dry_run": dry_run}
     counts = job_counts(transport.proposals(), transport.decisions(), transport.results(),
-                        identity.node_id, now)
+                        identity.node_id, now, desktop_queued)
     pending, queued = counts["pending"], counts["queued"]
     due = []
     if scheduler:

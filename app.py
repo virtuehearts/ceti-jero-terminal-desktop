@@ -310,6 +310,7 @@ def start_persistent_loop(interval_s=60):
         scheduler=scheduler,
         dispatch=dispatch,
         autonomy_home=home,
+        state_provider=station.queue_counts if station else None,
         notifier=Notifier(
             history_path=NODE_ROOT / "node-state" / "notices.sqlite",
             quiet_hours=quiet,
@@ -2025,6 +2026,10 @@ STATE = RUN / "desktop.json"
 
 
 def command_center_state():
+    return _command_center(station.listing() if station else {"jobs": []})
+
+
+def _command_center(listing):
     """Real state for Mya's command center (0.5). Unknown stays
     unknown: quota unchecked, ledger unverified until verified."""
     from node import (command_center, hardware, helper, heartbeat as hb, loras, sysop,
@@ -2035,7 +2040,6 @@ def command_center_state():
     from node.ledger import Ledger
     from node.projects import list_projects
 
-    listing = station.listing() if station else {"jobs": []}
     jobs = listing.get("jobs", [])
     ident = identity_status(station.home / "identity.dat") if station else {
         "status": "missing", "node_id": "", "fingerprint": ""}
@@ -2063,7 +2067,11 @@ def command_center_state():
         decisions = [_by_name[f.name] for f in _files
                      if f.name in _by_name] or decisions
     from node.harness import job_counts
-    counts = job_counts(proposals, decisions, results, ident.get("node_id"))
+    desktop = listing.get("station_queued")
+    if desktop is None:
+        desktop = sum(j.get("state") == "queued" for j in jobs)
+    counts = job_counts(proposals, decisions, results, ident.get("node_id"),
+                        desktop_queued=desktop)
     ledger_path = NODE_ROOT / "node-state" / "ledger.jsonl"
     if ledger_path.exists():
         ledger = Ledger(ledger_path)
@@ -2079,7 +2087,7 @@ def command_center_state():
     voice = voice_status()
     state = {
         **counts,
-        "station_queued": sum(1 for j in jobs if j.get("state") == "queued"),
+        "station_queued": desktop,
         "running": sum(1 for j in jobs if j.get("state") == "running"),
         "heartbeat_label": hb.age_label(record),
         "heartbeat_stale": hb.is_stale(record),
@@ -2513,9 +2521,10 @@ class Bridge:
         from node.identity import identity_status
 
         ident = identity_status(station.home / "identity.dat")
-        return dict(station.listing(), plan=lastplan,
+        listing = station.listing()
+        return dict(listing, plan=lastplan,
                     identity=ident, voice=voice_status(),
-                    command_center=command_center_state())
+                    command_center=_command_center(listing))
 
     def briefing(self):
         """Speak Mya's command-center briefing on open (mute respected
