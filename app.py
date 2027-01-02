@@ -165,7 +165,8 @@ def whatsapp_bridge():
         policy=policy_mod.load_policy(ROOT / "node" / "policy.json"),
         briefing=briefing, gallery=gallery_latest, set_voice=set_voice,
         pause=set_pause(True), resume=set_pause(False))
-    _WA = WhatsAppBridge(root=ROOT, control=control)
+    _WA = WhatsAppBridge(root=ROOT, control=control,
+                         notice_stopped=lambda: LOOP.notifier.stopped() if LOOP else None)
     return _WA
 def load_identity():
     """Identity with a plain notice instead of a raw traceback (Neon)."""
@@ -679,7 +680,8 @@ def binary(k):
         (folder / ".complete").touch()
     exe = next(folder.rglob(name), None)
     if exe is None:
-        raise ValueError("Missing " + name)
+        (folder / ".complete").unlink(missing_ok=True)
+        raise ValueError(f"Missing {name}. Retry with a connection to repair the engine.")
     return exe
 
 
@@ -861,8 +863,16 @@ def start(cpu, gpu="auto", model_key="heretic-9b", residency="full-vram"):
 
 def _start_inner(cpu, gpu, model_key, residency):
     global proc, port, auth, mode, loaded_model, swap_state, last_load
-    exe = binary("chat")
-    path = fetch(LOCAL_MODELS[model_key])
+    if model_key not in LOCAL_MODELS:
+        raise ValueError("Unknown local model. Choose an installed model in Home.")
+    try:
+        exe = binary("chat")
+    except (OSError, zipfile.BadZipFile):
+        raise ValueError("Local engine unavailable. Check storage and connection, then retry setup.") from None
+    try:
+        path = fetch(LOCAL_MODELS[model_key])
+    except OSError:
+        raise ValueError("Local model unavailable. Check storage and connection, then retry the download.") from None
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

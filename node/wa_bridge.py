@@ -12,6 +12,8 @@ returns to not_paired and needs a fresh scan.
 """
 
 import json
+import sqlite3
+from .wa_outbox import Outbox
 from collections import deque
 import uuid
 import subprocess
@@ -39,7 +41,7 @@ def find_node(root=ROOT):
 
 class WhatsAppBridge:
     def __init__(self, root=ROOT, control=None, node=None,
-                 clock=time.time, popen=subprocess.Popen):
+                 clock=time.time, popen=subprocess.Popen, notice_stopped=None):
         self.root = Path(root)
         self.session_dir = self.root / "runtime" / "whatsapp-session"
         self.state_path = self.root / "node-state" / "whatsapp.json"
@@ -60,6 +62,36 @@ class WhatsAppBridge:
         self._timer = None
         self.delete_pending = False
         self._load_state()
+        self.outbox = Outbox(self.state_path.with_name("wa-outbox.sqlite"), self.control.identity)
+        self.queue_error = ""
+        try:
+            row = self.outbox.load()
+            if row and row["queue"]:
+                if not self.paired_number or self.paired_number != row["account"]:
+                    raise ValueError
+                self._outbound.extend((item["cmd"], (notice_stopped or self._unknown_guard)
+                                       if item["guarded"] else None) for item in row["queue"])
+                self._waiting = row["waiting"]
+                if self._waiting:
+                    self.last_error = "Delivery unconfirmed. Replies parked to prevent duplicates."
+        except (OSError, sqlite3.Error, ValueError, TypeError, IndexError, KeyError, AttributeError):
+            self._park()
+
+    def _unknown_guard(self):
+        return None
+
+    def _park(self):
+        self.queue_error = "WhatsApp queue parked. Inspect wa-outbox.sqlite and node identity."
+        return False
+
+    def _persist(self):
+        if self.queue_error:
+            return False
+        try:
+            self.outbox.save(self.paired_number, self._outbound, self._waiting)
+            return True
+        except (OSError, sqlite3.Error, ValueError, TypeError, AttributeError):
+            return self._park()
 
     # -- persisted display state ---------------------------------------
     def _load_state(self):
@@ -107,12 +139,15 @@ class WhatsAppBridge:
             "awaiting_ack": bool(self._waiting),
             "running": bool(self.proc and self.proc.poll() is None),
             "qr": self.qr_payload if self.state == "awaiting_scan" else "",
-            "error": self.last_error,
+            "error": self.queue_error or self.last_error,
+            "queue_parked": bool(self.queue_error or self._waiting),
         }
 
     def label(self):
         if self.delete_pending:
             return self.last_error
+        if self.queue_error:
+            return self.queue_error
         return {
             "cleanup_uncertain": "Cleanup uncertain. Retry stopping WhatsApp.",
             "not_paired": "not paired",
@@ -284,6 +319,8 @@ class WhatsAppBridge:
             if self._waiting and event.get("ref") == self._waiting:
                 self._outbound.popleft()
                 self._waiting = None
+                if not self._persist():
+                    return
                 self.last_error = ""
                 self._flush()
         elif kind == "error":
@@ -307,6 +344,8 @@ class WhatsAppBridge:
             if self.state not in ("paired", "disconnected") or not self.paired_number:
                 self.last_error = "WhatsApp unpaired. Reply not queued."
                 return False
+            if self.queue_error:
+                return False
             if len(self._outbound) >= 100:
                 self.last_error = "WhatsApp queue full. Reply not queued."
                 return False
@@ -315,6 +354,9 @@ class WhatsAppBridge:
             if reply.get("image"):
                 cmd.update(cmd="sendImage", path=str(reply["image"]), caption=cmd.pop("text"))
             self._outbound.append((cmd, stopped))
+            if not self._persist():
+                self._outbound.pop()
+                return False
             self._flush()
             return True
 
@@ -322,6 +364,8 @@ class WhatsAppBridge:
         count = len(self._outbound)
         self._outbound.clear()
         self._waiting = None
+        if count:
+            self._persist()
         return f"{count} pending replies cancelled." if count else ""
 
     def _resume(self):
@@ -331,12 +375,18 @@ class WhatsAppBridge:
 
     def _flush(self):
         # One in flight. Never replay an ambiguous write across a reconnect.
-        if self.state != "paired" or self._waiting or self._timer:
+        if self.queue_error or self.state != "paired" or self._waiting or self._timer:
             return
         while self._outbound:
             cmd, stopped = self._outbound[0]
-            if stopped and stopped():
+            decision = stopped() if stopped else False
+            if decision is None:
+                self.last_error = "Notification parked. Stop status unavailable."
+                return
+            if decision:
                 self._outbound.popleft()
+                if not self._persist():
+                    return
                 self.last_error = "Notification stopped before delivery."
                 continue
             delay = self.limiter.delay_before_next()
@@ -345,9 +395,11 @@ class WhatsAppBridge:
                 self._timer.daemon = True
                 self._timer.start()
                 return
-            if self._send(cmd):
-                self._waiting = cmd["ref"]
-            else:
+            # Commit the ambiguous boundary BEFORE the first byte can leave.
+            self._waiting = cmd["ref"]
+            if not self._persist():
+                return
+            if not self._send(cmd):
                 self.state = "disconnected"
                 self.last_error = "WhatsApp write failed. Replies held."
             return

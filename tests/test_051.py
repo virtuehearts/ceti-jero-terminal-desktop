@@ -224,7 +224,7 @@ class TestSupervisor(unittest.TestCase):
         package.mkdir(parents=True)
         (package / "package.json").write_text("{}")
         self.control = WhatsAppControl(
-            briefing=lambda: ["Briefing line."])
+            identity=Identity(214), briefing=lambda: ["Briefing line."])
         self.bridge = WhatsAppBridge(
             root=self.root, control=self.control, node="node",
             popen=lambda *a, **k: FakeProc())
