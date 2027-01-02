@@ -151,3 +151,21 @@ class RoundThree(unittest.TestCase):
                 self.assertEqual(list(fresh.iterdir()),[])
         self.assertNotIn(phrase.encode(),raw)
         self.assertNotIn((src/"identity.dat").read_bytes(),raw)
+
+    def test_release_notes(self):
+        from tools import release_draft
+        from tools.package_release import package
+        from test_grok_round3 import PackagingTests
+        src = PackagingTests()._synthetic_root(self.root)
+        archive = self.root/"CETI-Jero-Terminal-0.11.64.zip"
+        package(src,archive)
+        text = release_draft.draft(ROOT/"CHANGELOG.md",archive)
+        self.assertIn("0.11.64",text)
+        self.assertNotIn("## 0.11.63",text)
+        self.assertIn("fixture",text.lower())
+        import hashlib
+        self.assertIn(hashlib.sha256(archive.read_bytes()).hexdigest(),text)
+        manifest = archive.with_suffix(".manifest.json")
+        manifest.write_bytes(b"{}")
+        with self.assertRaises(ValueError):
+            release_draft.draft(ROOT/"CHANGELOG.md",archive)
