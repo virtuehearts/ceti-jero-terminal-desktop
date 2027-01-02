@@ -44,7 +44,8 @@ class SignedDispatch:
             self.ledger.append(kind, ref, detail)
 
     def run(self, job_type, payload, cost, handler, *,
-            local_owner=False, envelope=None, now=None, queue_decision=None):
+            local_owner=False, envelope=None, now=None, queue_decision=None,
+            remote_keys=()):
         """Execute handler(envelope) -> detail dict under signed record.
 
         Returns (handler_detail, envelope, result). Raises
@@ -63,6 +64,9 @@ class SignedDispatch:
             if not ok:
                 raise DispatchRefused(
                     "envelope invalid: " + "; ".join(problems))
+        if (envelope["proposer_public_key"] != self.identity.public_key.hex()
+                and envelope["proposer_public_key"] not in remote_keys):
+            raise DispatchRefused("Wrong node for local dispatch")
         if envelope["job_type"] != job_type:
             raise DispatchRefused("Handler kind does not match signed proposal")
         existing = next((r for r in self.transport.results()

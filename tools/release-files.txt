@@ -289,6 +289,7 @@ tests/test_nodeb_panel.py
 tests/test_nodeb_plugin.py
 tests/test_notice_window.py
 tests/test_planner_spotcheck.py
+tests/test_polish2.py
 tests/test_play_sessions.py
 tests/test_proof_cleanup.py
 tests/test_proof_round.py
@@ -330,6 +331,7 @@ tools/fetch_lora.py
 tools/first_run_proof.py
 tools/laptop-trial.ps1
 tools/laptop_proof.py
+tools/laptop_verdict.py
 tools/nodeb_smoke.py
 tools/package_release.py
 tools/planner_holdout.py
@@ -345,3 +347,6 @@ tools/receipt_triage.py
 tools/release-files.txt
 tools/sprite_pack.py
 tools/writing_trial.py
+tools/upgrade_install.py
+tools/node_backup.py
+tools/startup_budget.py

@@ -37,7 +37,8 @@ def next_run_after(spec, after):
     tz = ZoneInfo(spec.get("tz") or "UTC")
     dt = datetime.fromtimestamp(after, tz=tz)
     hh, mm = _parse_time(spec["time"])
-    cand = dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    # First fold only. Spring gaps advance by the offset change.
+    cand = dt.replace(hour=hh, minute=mm, second=0, microsecond=0, fold=0)
     if kind == "daily":
         if cand.timestamp() <= after:
             cand += timedelta(days=1)

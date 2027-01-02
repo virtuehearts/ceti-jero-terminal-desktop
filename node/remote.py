@@ -181,7 +181,8 @@ class RemoteJobs:
             detail, env, result = self.dispatch.run(
                 envelope["job_type"], envelope["payload"],
                 envelope.get("cost") or {}, handler,
-                local_owner=False, envelope=envelope, now=now)
+                local_owner=False, envelope=envelope, now=now,
+                remote_keys=self.allowlist)
         except DispatchRefused as exc:
             return {"status": "review", "tier": tier,
                     "hash": envelope["envelope_hash"],

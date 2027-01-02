@@ -421,14 +421,25 @@ def _secret_shaped_key(key):
     normalized = re.sub(r"[^a-z0-9]+", "_", str(key).lower()).strip("_")
     if normalized in _SECRET_EXACT:
         return True
-    return any(part in normalized for part in _SECRET_KEY_PARTS)
+    compact = normalized.replace("_", "")
+    return any(part.replace("_", "") in compact for part in _SECRET_KEY_PARTS)
+
+
+_SECRET_VALUE = re.compile(
+    r"(?i)(?:\bbearer\s+\S{8,}|\b(?:gh[pousr]_|github_pat_|sk-|hf_)[\w-]{16,}"
+    r"|-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"
+    r"|\b(?:password|access[_-]?token|api[_-]?key)\s*[:=]\s*\S{6,})")
 
 
 def _reject_secret_shaped(obj, path="payload", _depth=0):
+    if isinstance(obj, str) and _SECRET_VALUE.search(obj):
+        raise ValueError("Secret-shaped value refused")
     if _depth > 32:
         raise ValueError(f"{path}: nested too deeply to audit for secrets")
     if isinstance(obj, dict):
         for key, value in obj.items():
+            if _SECRET_VALUE.search(str(key)):
+                raise ValueError("Secret-shaped field refused")
             if _secret_shaped_key(key):
                 raise ValueError(
                     f"{path}.{key}: secrets never belong in an envelope; "

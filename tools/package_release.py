@@ -11,12 +11,13 @@ runtime state, the archive itself) can never ride along, including
 when packaging from a previously used checkout.
 """
 
+import hashlib
 import logging
 import json
 import re
 import sys
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -104,6 +105,8 @@ def _allowed(rel, lora_files=(), video_files=()):
     if rel.suffix.lower() not in _CODE_SUFFIXES \
             and _SECRET_STEM.search(rel.stem):
         return False
+    if rel.suffix.lower() in {".dat", ".key", ".pem", ".sqlite", ".p12", ".token"}:
+        return False
     if parts[:2] == ("assets", "sprites"):
         return False  # local sprite pack never rides a release zip
     if parts[:2] == ("assets", "video"):
@@ -137,6 +140,59 @@ def iter_release_files(root):
             yield rel, path
 
 
+def _digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _manifest(archive):
+    files = {}
+    with zipfile.ZipFile(archive) as z:
+        adapters = {"loras/manifest.json", "loras/README.md"}
+        clips = {"assets/video/manifest.json"}
+        if "loras/manifest.json" in z.namelist():
+            for item in json.loads(z.read("loras/manifest.json"))["loras"]:
+                adapters.update("loras/" + name for name in item["files"].values()
+                                if isinstance(name, str) and name.endswith((".gguf", ".safetensors")))
+        if "assets/video/manifest.json" in z.namelist():
+            for item in json.loads(z.read("assets/video/manifest.json"))["sets"]:
+                clips.update("assets/video/" + spec["path"] for spec in item["clips"].values()
+                             if spec["path"].endswith((".webm", ".mp4")))
+        for info in z.infolist():
+            name = info.filename
+            rel = PurePosixPath(name)
+            if (name in files or rel.is_absolute() or ".." in rel.parts or
+                    rel.as_posix() != name or "\\" in name or ":" in name or
+                    not _allowed(rel, adapters, clips)):
+                raise ValueError("Unexpected or private archive path")
+            with z.open(info) as stream:
+                files[name] = dict(bytes=info.file_size,
+                                   sha256=hashlib.file_digest(stream, "sha256").hexdigest())
+    if not files:
+        raise ValueError("Empty archive")
+    return json.dumps(files, sort_keys=True, indent=2).encode() + b"\n"
+
+
+def _sums(archive, manifest):
+    return "".join(f"{_digest(p)}  {p.name}\n" for p in (archive, manifest)).encode()
+
+
+def package_check(archive):
+    """Verify the archive and separate per-entry manifest against SHA256SUMS."""
+    archive = Path(archive)
+    manifest = archive.with_suffix(".manifest.json")
+    sums = archive.parent/"SHA256SUMS"
+    try:
+        if sums.read_bytes() != _sums(archive, manifest):
+            raise ValueError("SHA256SUMS mismatch")
+        expected = _manifest(archive)
+        if manifest.read_bytes() != expected:
+            raise ValueError("Archive file manifest mismatch")
+        return json.loads(expected)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError("Missing or damaged package evidence") from exc
+
+
 def package(root, out_path):
     root = Path(root).resolve()
     out_path = Path(out_path).resolve()
@@ -144,6 +200,9 @@ def package(root, out_path):
         raise ValueError(
             "release archive must be built outside the source "
             f"directory (got {out_path} inside {root})")
+    if out_path.suffix.lower() != ".zip" or any(p.is_symlink() for p in
+            (out_path.with_suffix(".manifest.json"), out_path.parent/"SHA256SUMS")):
+        raise ValueError("Use a zip path and regular sidecars")
     checked = loras.package_check(root)  # raises if LoRA missing/bad
     out_path.parent.mkdir(parents=True, exist_ok=True)
     # Reproducible archive (0.11.11): sorted entries, fixed
@@ -158,11 +217,19 @@ def package(root, out_path):
             info.create_system = 3
             info.external_attr = 0o644 << 16
             z.writestr(info, path.read_bytes())
+    manifest = out_path.with_suffix(".manifest.json")
+    manifest.write_bytes(_manifest(out_path))
+    (out_path.parent/"SHA256SUMS").write_bytes(_sums(out_path, manifest))
+    package_check(out_path)
     return checked, out_path
 
 
 def main(argv=None):
     argv = argv or sys.argv[1:]
+    if argv and argv[0] == "--check":
+        package_check(argv[1])
+        print("Archive and manifest verified")
+        return 0
     out = argv[0] if argv else str(
         ROOT.parent / "CETI-Jero-Terminal-release.zip")
     try:

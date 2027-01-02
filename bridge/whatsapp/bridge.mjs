@@ -115,13 +115,13 @@ rl.on("line", async (line) => {
   try {
     if (cmd.cmd === "send" && sock) {
       const sent = await sock.sendMessage(cmd.to, { text: cmd.text });
-      emit({ type: "sent", id: sent?.key?.id || "", to: cmd.to });
+      emit({ type: "sent", ref: cmd.ref, id: sent?.key?.id || "", to: cmd.to });
     } else if (cmd.cmd === "sendImage" && sock) {
       const sent = await sock.sendMessage(cmd.to, {
         image: readFileSync(cmd.path),
         caption: cmd.caption || "",
       });
-      emit({ type: "sent", id: sent?.key?.id || "", to: cmd.to });
+      emit({ type: "sent", ref: cmd.ref, id: sent?.key?.id || "", to: cmd.to });
     } else if (cmd.cmd === "logout" && sock) {
       await sock.logout().catch(() => {});
       emit({ type: "logged_out" });
