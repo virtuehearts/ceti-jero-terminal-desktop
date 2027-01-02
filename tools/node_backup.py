@@ -17,6 +17,7 @@ from node import envelope, identity
 from node.ledger import Ledger
 
 MAGIC = b"CETI-backup-v1\0"
+V2 = b"CETI-backup-v2\0"
 FILES = ("node/policy.json", "node-state/ledger.jsonl", "node-state/schedules.json",
          "node-state/heartbeat.json", "node-state/sysop.json", "node-state/router-peers.json",
          "node-state/desktop-routes.json", "node-state/seen-nonces.json")
@@ -25,7 +26,7 @@ CLAIMS = "node-state/claims.sqlite"
 
 def cipher(phrase, salt):
     if len(phrase) < 16:
-        raise ValueError("Use a strong recovery passphrase of at least 16 characters")
+        raise ValueError("Use at least 16 characters. Prefer five unrelated random words and save them separately.")
     return AESGCM(Scrypt(salt=salt, length=32, n=2**16, r=8, p=1).derive(phrase.encode()))
 
 
@@ -63,21 +64,41 @@ def export(root, home, archive, phrase):
     body = dict(node=actor.node_id, files=files, claims=claims, seed=key.read_bytes().hex())
     body["signature"] = actor.sign(envelope.canonical(body))
     salt, nonce = os.urandom(16), os.urandom(12)
-    sealed = cipher(phrase, salt).encrypt(nonce, envelope.canonical(body), MAGIC)
+    sealed = cipher(phrase, salt).encrypt(nonce, envelope.canonical(body), V2)
+    # Authenticate the encrypted file independently of the passphrase.
+    data = salt + nonce + sealed
+    record = V2 + len(data).to_bytes(8,"big") + actor.public_key + data
     with archive.open("xb") as stream:
-        stream.write(MAGIC + salt + nonce + sealed)
+        stream.write(record + bytes.fromhex(actor.sign(record)))
     return actor.node_id
 
 
 def restore(root, home, archive, phrase, expected):
     raw = archive.read_bytes()
-    if not raw.startswith(MAGIC) or len(raw) < len(MAGIC)+44:
-        raise ValueError("Invalid backup")
-    data = raw[len(MAGIC):]
+    if len(raw) < len(MAGIC)+44:
+        raise ValueError("Backup truncated. Copy the complete file again.")
+    if raw.startswith(V2):
+        header = len(V2)+8+33
+        size = int.from_bytes(raw[len(V2):len(V2)+8],"big")
+        if len(raw) < header+size+64:
+            raise ValueError("Backup truncated. Copy the complete file again.")
+        pub = raw[header-33:header]
+        if len(raw) != header+size+64 or not identity.verify(
+                pub.hex(), raw[:-64], raw[-64:].hex()):
+            raise ValueError("Backup tampered with or damaged. Use a trusted copy.")
+        if identity.node_id_for_public_key(pub) != expected:
+            raise ValueError("Wrong node ID. Check the ID recorded at export.")
+        data, version = raw[header:-64], V2
+    elif raw.startswith(MAGIC):
+        data, version = raw[len(MAGIC):], MAGIC
+    else:
+        raise ValueError("Backup tampered with or unrecognized. Check the file.")
     try:
-        body = json.loads(cipher(phrase, data[:16]).decrypt(data[16:28], data[28:], MAGIC))
+        body = json.loads(cipher(phrase, data[:16]).decrypt(data[16:28], data[28:], version))
     except InvalidTag:
-        raise ValueError("Backup damaged or wrong passphrase") from None
+        if version == MAGIC:
+            raise ValueError("Legacy backup damaged or wrong passphrase.") from None
+        raise ValueError("Wrong passphrase. Check spaces and capitalization.") from None
     signature = body.pop("signature")
     seed = bytes.fromhex(body["seed"])
     actor = identity.Identity(int.from_bytes(seed, "big"))
@@ -136,10 +157,18 @@ if __name__ == "__main__":
     parser.add_argument("--home", required=True, type=Path)
     parser.add_argument("--expected-node")
     args = parser.parse_args()
+    print("Use five unrelated random words, at least 16 characters. Keep them separate from the file.")
     params = (Path.cwd(), args.home, args.archive, getpass.getpass("Recovery passphrase: "))
-    if args.action == "export":
-        print(export(*params))
-    elif args.expected_node:
-        print(restore(*params, args.expected_node))
-    else:
-        parser.error("Restore requires --expected-node")
+    try:
+        if args.action == "export":
+            if getpass.getpass("Repeat passphrase: ") != params[-1]:
+                parser.exit(1, "Passphrases differ. No backup written.\n")
+            print("Backup saved. Record this node ID separately:", export(*params))
+        elif args.expected_node:
+            print("Restored node:", restore(*params, args.expected_node))
+        else:
+            parser.error("Restore requires --expected-node")
+    except ValueError as exc:
+        parser.exit(1, f"Backup operation refused. {exc}\n")
+    except (OSError, sqlite3.Error, EOFError):
+        parser.exit(1, "Check file permissions, available space and the identity folder. Use a new output filename.\n")

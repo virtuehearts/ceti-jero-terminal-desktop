@@ -127,3 +127,27 @@ class RoundThree(unittest.TestCase):
         (resumed/"checkpoint.json").write_bytes(b"bad")
         with self.assertRaises(ValueError):
             soak.run(resumed,721)
+
+    def test_backup_drill(self):
+        from tools import node_backup as backup
+        from node.identity import Identity
+        src, fresh = self.root/"source", self.root/"fresh"
+        src.mkdir()
+        fresh.mkdir()
+        actor = Identity.load_or_create(src/"identity.dat")
+        path = self.root/"fixture.backup"
+        phrase = "fixture only synthetic passphrase"
+        backup.export(src,src,path,phrase)
+        raw = path.read_bytes()
+        for data, password, expected, error in [
+            (raw,phrase+"!",actor.node_id,"passphrase"),
+            (raw,phrase,"hub"+"0"*12,"Wrong node"),
+            (raw[:-8],phrase,actor.node_id,"truncated"),
+            (raw[:90]+bytes([raw[90]^1])+raw[91:],phrase,actor.node_id,"tampered")]:
+            with self.subTest(error=error):
+                path.write_bytes(data)
+                with self.assertRaisesRegex(ValueError,error):
+                    backup.restore(fresh,fresh,path,password,expected)
+                self.assertEqual(list(fresh.iterdir()),[])
+        self.assertNotIn(phrase.encode(),raw)
+        self.assertNotIn((src/"identity.dat").read_bytes(),raw)
