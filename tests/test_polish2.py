@@ -132,3 +132,39 @@ class Polish(unittest.TestCase):
                 self.assertFalse(Scheduler(path).tick(late))
                 if day=="11-07":
                     self.assertGreater(next_run_after(spec, fire+2000), fire+3600)
+
+    def test_signed_fuzz(self):
+        from node import envelope as e
+        from node.identity import Identity
+        from node.transport import RepoTransport
+        from node.dispatch import SignedDispatch, DispatchRefused
+        actor = Identity(211)
+        dispatch = SignedDispatch(actor, RepoTransport(self.root))
+        def build(owner):
+            return e.make_envelope(owner, "research", {"topic":"fixture"},
+                                   cost={"minutes":1}, now=1000, ttl_seconds=60)
+        def invoke(job, handler, now=1001):
+            return dispatch.run("research", {}, {}, handler, envelope=job, now=now)
+        bad = Mock(return_value={})
+        good = build(actor)
+        for job, now in [(good, 1061), (dict(good, payload={"topic":"edited"}),1001),
+                         (build(Identity(212)), 1001)]:
+            with self.subTest(now=now), self.assertRaises(DispatchRefused):
+                invoke(job, bad, now)
+        for field,value in [("apiKey","fixture"), ("accessToken","fixture"),
+                            ("privateKey","fixture"), ("note","Bearer "+"z"*24),
+                            ("note","ghp_"+"x"*36), ("note","sk-"+"y"*32),
+                            ("note","-----BEGIN PRIVATE KEY-----")]:
+            job = build(actor)
+            job["payload"] = {"nested":[{field:value}]}
+            job["payload_hash"] = e.sha256_hex(job["payload"])
+            job["envelope_hash"] = e.envelope_hash(job)
+            job["signature"] = actor.sign(e.canonical(e._unsigned(job)))
+            with self.subTest(field=field), self.assertRaises(DispatchRefused):
+                invoke(job, bad)
+        handler = Mock(return_value={})
+        invoke(good, handler)
+        with self.assertRaises(DispatchRefused):
+            invoke(good, bad)
+        handler.assert_called_once()
+        bad.assert_not_called()
