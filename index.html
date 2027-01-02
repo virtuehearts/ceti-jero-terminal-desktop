@@ -1755,6 +1755,14 @@
         #chat .message { font-size:14px; margin-block:8px }
         #chat #thread { padding:8px }
       }
+      #emotionFace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:6}
+      #ccHeadStage.rigged>:not(#emotionFace){visibility:hidden!important}
+      #ccHeadStage.rigged{height:128px;overflow:hidden}
+      #vnMood,#railMood{font:11px Consolas,monospace;color:#99ebf5;letter-spacing:0;text-transform:uppercase}
+      #railMood{display:block;line-height:1.45}
+      #ccHeadStage.rigged+#railPortraitLabel{display:none}
+      @media(max-width:760px){#railMood{grid-column:2}}
+      @media(max-width:760px){#ccHeadStage.rigged{height:60px}}
     </style>
   </head>
   <body data-theme="sun" data-tab="home" data-screen="home">
@@ -1765,7 +1773,7 @@
       <div class="vents"></div>
       <div class="presence-rail" id="presenceRail">
         <span class="cc-head-stage" id="ccHeadStage" data-state="idle"><img class="cc-mya-head" id="ccMyaHead" data-sprite="heads/neutral" data-state="idle" data-asset="headNeutral" alt="" /></span>
-        <div class="rail-portrait-label" id="railPortraitLabel">idle · neutral</div>
+        <div class="rail-portrait-label" id="railPortraitLabel">idle · neutral</div><span id="railMood"></span>
         <img class="avatar" id="railAvatar" data-asset="portraitTerminalAvatar" alt="Mya" />
         <div class="rail-state" id="railState" role="status">● MYA — connecting</div>
         <span class="presence-audio" id="railAudio">SILENT / FLAT</span>
@@ -1860,7 +1868,7 @@
             <details id="briefMore"><summary>More detail</summary><div id="briefMoreLines"></div></details>
             <div class="vn-box" id="vnBox" data-state="idle" data-mode="standing" title="Tap to complete line">
               <img class="vn-head" id="vnHead" data-asset="headNeutral" alt="" />
-              <div><div class="vn-plate">MYA</div>
+              <div><div class="vn-plate">MYA <span id="vnMood"></span></div>
                 <div class="vn-line"><span id="vnLine" aria-hidden="true"></span><span class="sr-only" id="vnLineFull" role="status"></span> <span class="vn-next" id="vnNext" hidden>▼</span></div></div>
               <div class="vn-choices" id="morningHelper"></div>
             </div>
@@ -2844,12 +2852,17 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         go(chip.target);
         $("n" + chip.target).focus();
       }
+      /*EMOTION_RIG*/
+      let signalMood=()=>{}, offered="";
       function renderHelper() {
         const card = $("helperCard");
         const mount = $(helperScreen === "home" ? "morningHelper" : "sidebarHelper");
         if (card.parentElement !== mount) mount.append(card);
         const snoozed = Date.now() < helperSnoozedUntil;
         const chips = visibleChips();
+        const offer=snoozed?"":chips.map(c=>c.label).join("|");
+        if(offer && offered!==offer) signalMood("suggestion");
+        offered=offer;
         $("suggestCount").textContent = snoozed ? "paused" : String(chips.length);
         const key = JSON.stringify([helperScreen, snoozed, chips, helperSnoozedUntil]);
         if (helperKey === key) return;
@@ -3360,6 +3373,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         if (!cc) return;
         // The media element is authoritative even between dashboard polls.
         lastHudUpdate = performance.now();
+        const firstSnapshot=!ccState, ledgerBefore=ccState?.ledger_ok;
+        const priorTask=ccState?.mya_home?.task_state;
         ccState = cc = {...cc, get voice_speaking(){ return VoiceWave.speaking; }};
         window.__syncMya?.();
         helperData = cc.helper || {}; renderHelper();
@@ -3394,6 +3409,12 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
           const dismissed = lsGet("firstRunDismissed") === "1";
           const ready = cc.identity_status === "present" && cc.node_id && cc.voice_on && cc.model_label;
           fr.hidden = dismissed || !!ready;
+          if(!firstSnapshot && priorTask!==cc.mya_home?.task_state){
+            if(cc.mya_home?.task_state==="running") signalMood("started",false,1300);
+            if(cc.mya_home?.task_state==="done") signalMood("done");
+          }
+          if(firstSnapshot && !fr.hidden) signalMood("greeting");
+          if(!firstSnapshot && ledgerBefore!==true && cc.ledger_ok===true) signalMood("verified");
           $("frModel").textContent = cc.model_label
             ? cc.model_label + ((cc.models_loaded &&
                 Object.values(cc.models_loaded).some(Boolean))
@@ -4560,6 +4581,11 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
             stage.animate?.([{translate:"0 0"},{translate:"0 -4px",offset:.34},
               {translate:"0 0",offset:.68},{translate:"0 -1px"},{translate:"0 0"}],{duration:500});
         }
+        if(previousQueue) for(const j of jobs){
+          if(!j.id || previousQueue.get(j.id)===j.state) continue;
+          if(j.state==="running") signalMood("started",false,1300);
+          if(["done","failed"].includes(j.state) && previousQueue.has(j.id)) signalMood(j.state);
+        }
         previousQueue=new Map(jobs.map(j=>[j.id,j.state]));
       }
 
@@ -4724,7 +4750,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       window.__syncMya=()=>{
         const requested=derivePresenceState();
         const st=requested === "unknown" ? "idle" : requested;
-        const [bodyLoop, still, expression, label] = HUD_POSES[st];
+        const [bodyLoop, fallback, expression, label] = HUD_POSES[st];
+        const still=["parked","error","empty","empty_queue"].includes(st)?"standing":fallback;
         const rail=$("presenceRail"); if(window.__hudGaze)window.__hudGaze();
         const descriptions={
           idle:"idle",
@@ -5715,6 +5742,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       async function converse(question) {
         if ($("send").disabled) return false;
         busy = brainActive = true;
+        const thanks=/^(thanks|thank you|great job|well done|nice work)\b/i.test(question.trim());
+        signalMood("started",true,1300);
         activeTurn = null;
         stopRequested = false;
         $("stop").hidden = false;
@@ -5754,6 +5783,8 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
                 reply.stopped = true;
               }
               brainState = data;
+              if(data.done) signalMood(data.state==="online"?(thanks?"thanks":"done"):
+                data.state==="proposed"?"suggestion":"",true);
               reply.expression = chatExpression(data);
               window.__syncMya?.();
               const follow = following();
@@ -6164,11 +6195,15 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
         }
       };
       $("idFolder").onclick = () => job("identityFolder");
+      let lastIncoming;
       async function whatsapp(action = "whatsappStatus") {
         if (!api) return;
         try {
           const s = await api.execute({ action });
           if (s.error) throw Error(s.error);
+          if(lastIncoming!==undefined && s.last_message_at>lastIncoming)
+            signalMood("message",!!window.__chatPresence?.());
+          lastIncoming=s.last_message_at || 0;
           $("waState").textContent = "WhatsApp: " + s.label +
             (s.running ? " · bridge running" : " · bridge stopped");
           $("waMeta").textContent =
@@ -6608,6 +6643,7 @@ Jero, the archive survived. There's one message left on the carrier.</textarea
       for (const id of ["scratch", "language", "editor"])
         $(id).addEventListener("change", () => persist());
 
+      if(typeof installEmotions==="function") signalMood=installEmotions();
       window.addEventListener("pywebviewready", async () => {
         api = window.pywebview.api; { document.body.dataset.fixture="0"; const fb=$("fixtureBadge"); if(fb) fb.hidden=true; }
         state = {

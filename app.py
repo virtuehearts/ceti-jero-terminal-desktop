@@ -2666,10 +2666,17 @@ class Bridge:
             GATE.release()
 
 
+EMOTION_FILES = frozenset("assets/emotions/" + name + ".webp" for name in
+    ("neutral joy sadness anger surprise fear disgust smug confused excited "
+     "worried shy tired determined mischievous love").split())
+
+
 def desktop_url(directory):
     """Use a disposable file because WebView2 limits NavigateToString to 2 MiB."""
     target = Path(directory).resolve() / "desktop.html"
-    target.write_bytes(html().encode("utf8"))
+    # Resolve only the portrait prefix against the installed assets directory.
+    sprites = (ROOT / "assets/emotions").as_uri() + "/"
+    target.write_bytes(html().replace('"assets/emotions/"', json.dumps(sprites)).encode("utf8"))
     return target.as_uri()
 
 
@@ -2724,7 +2731,14 @@ def html():
     page = page.replace("/*HUD_PACK*/null", json.dumps(load(ROOT)))
     page = page.replace("/*HUD_VIDEO_PACK*/null",
                         embed(load_video(ROOT)))
-    return page.replace("/*MUSIC_ENGINE_JS*/", engine)
+    # Remove indentation only inside the static stylesheet, never JS templates.
+    style, end, rest = page.partition("</style>")
+    page = re.sub(r"(?m)^ +", "", style) + end + rest
+    try:
+        rig = (ROOT / "assets/emotions.js").read_text("utf8")
+    except OSError:
+        rig = ""
+    return page.replace("/*EMOTION_RIG*/", rig).replace("/*MUSIC_ENGINE_JS*/", engine)
 
 
 def serve_worker_http():
@@ -2802,6 +2816,11 @@ def serve_worker_http():
                     self._send(200, html(), "text/html; charset=utf-8")
                 except Exception as exc:
                     self._send(500, {"error": str(exc)[:300]})
+            elif path[1:] in EMOTION_FILES:
+                try:
+                    self._send(200, (ROOT / path[1:]).read_bytes(), "image/webp")
+                except OSError:
+                    self._send(404, {"error": "portrait unavailable"})
             elif path in android_files:
                 name, ctype = android_files[path]
                 try:
